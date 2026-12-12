@@ -1,8 +1,8 @@
 # Eye Prosthetics
 
-Prosthetics Plus adds two eye prosthetics worn in the Health Interface slot (the same slot as the Home & Harbor DLC eye prosthetics and the Gene Splicer). Neither requires Lua For Barotrauma (LuaCs), and neither uses a battery.
+Prosthetics Plus adds three eye prosthetics worn in the Health Interface slot (the same slot as the Home & Harbor DLC eye prosthetics and the Gene Splicer). None requires Lua For Barotrauma (LuaCs), and none uses a battery.
 
-Neither eye prosthetic has been run in game yet.
+None of the eye prosthetics has been run in game yet.
 
 ## Ocular Thermal Illuminators
 
@@ -84,6 +84,49 @@ They share the single Health Interface slot with other eye prosthetics, the Gene
 | Fabricate | Fabricator, 10 s, Mechanical 30 + Medical 50, 1 FPGA Circuit + 1 Plastic (Health Scanner HUD) | Medical Fabricator or Fabricator (Descendants), 20 s, Medical 40; 1 Health Scanner HUD + 1 FPGA Circuit + 2 Plastic | Adds implant parts and medical skill on top of a vanilla scanner |
 | Base value | 150 (Health Scanner HUD) | 250 (not sold, not loot) | Vanilla scanner value plus 100 for extra materials |
 | Deconstruct | 20 s -> 1 Copper, 2 Plastic (Health Scanner HUD) | 20 s -> 1 FPGA Circuit, 1 Plastic | Returns part of the added materials |
+
+## Ocular Omni-Peepers
+
+Ocular Omni-Peepers (new in 1.0.4) combine this mod's **Ocular Thermal Illuminators** and **Ocular Medical Scanners** into one item: everything the Illuminators do plus the Medical Scanners' health readouts. They are tinted violet. Not run in game: that the two health displays, the beam and the readouts work together is read from the game's code.
+
+### What they do
+
+- **Thermal view:** Active automatically while worn: red overlay at range 3000, hides dead characters, as the Ocular Thermal Illuminators.
+- **Health scanner:** Active automatically while worn: health readouts for nearby characters (range 500, fade-out range 50), as the Ocular Medical Scanners. Its green screen-edge glow is turned off (overlay alpha 0), so only the thermal view's red glow shows.
+- **Eye beam:** Hold the aim key (right mouse button) while worn for the red directional beam at range 800. No battery is needed.
+- **Face glow and visibility:** The faint red face glow (range 2), and monsters notice you at sight range 3000 (provocative), as the Illuminators.
+- **Two health displays:** the item carries two StatusHUD components, the scanner's first. The game loads each as its own component and equips and draws every one (`Item.cs:1447-1453`, `Item.cs:4089-4099`, `CharacterHUD.cs:259-262`, `:666-669`); it reads the first one to decide whether the health readouts replace the hover texts (`CharacterHUD.cs:759`), which is why the scanner's comes first.
+
+### How to get them
+
+- **Fabricator:** Fabricator (Descendants)
+- **Time:** 20 seconds
+- **Skill:** Medical 40
+- **Research required:** None
+- **Ingredients:** 1 Ocular Thermal Illuminators, 1 Ocular Medical Scanners (both undamaged; eyes you are currently wearing count if undamaged)
+- **Store and loot:** Not sold in stores (base value 1300) and does not spawn as loot
+- **Deconstruct:** 20 seconds -> 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium, 1 FPGA Circuit, 1 Plastic
+
+### How to use them
+
+1. Open the health window and place the item in the Health Interface slot.
+2. Thermal vision and health readouts turn on automatically while worn.
+3. Hold the aim key (right mouse button) whenever you want the red eye beam.
+
+They share the single Health Interface slot with other eye prosthetics, the Gene Splicer, and [chest implants](Chest-Implants.md).
+
+### Compared with vanilla
+
+| Stat | Vanilla / Home & Harbor DLC / this mod's eyes | Ocular Omni-Peepers | Why |
+|---|---|---|---|
+| Slot | Health Interface (one slot; the DLC eyes, the Illuminators and the Medical Scanners each take it) | Health Interface (all three effects in one item) | Thermal view, eye beam and health readouts together |
+| Thermal view | Range 3000, red overlay, hides dead bodies (Ocular Thermal Sensors, Illuminators) | Range 3000, red overlay, hides dead bodies | Unchanged |
+| Health scanner HUD | Range 500, fade-out 50, green screen-edge glow (Health Scanner HUD, Medical Scanners) | Range 500, fade-out 50, no green glow | One screen glow, the thermal view's |
+| Eye beam (hold aim) | Range 800, red directional beam, no battery (Ocular Illuminators) | Range 800, red directional beam, no battery | Unchanged |
+| Monster detection | Sight range 3000, provocative (Ocular Illuminators); none (Medical Scanners) | Sight range 3000, provocative | Keeps the eye beam's drawback |
+| Fabricate | Illuminators: Descendant Fabricator, 10 s, Mechanical 25; Medical Scanners: Medical or Descendant Fabricator, 20 s, Medical 40 | Descendant Fabricator, 20 s, Medical 40, no research; 1 of each | Combines two eyes you already own |
+| Base value | 1050 (Illuminators) + 250 (Medical Scanners) | 1300 (not sold, not loot) | Sum of the two ingredients; craft-only upgrade |
+| Deconstruct | 20 s each: the Illuminators' 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium; the Medical Scanners' 1 FPGA Circuit, 1 Plastic | 20 s -> both lists together | Returns both eyes' materials |
 
 See also: [Chest Implants](Chest-Implants.md), [Balance](Balance.md), [Install and Multiplayer](Install-and-Multiplayer.md), [Home](Home.md).
 

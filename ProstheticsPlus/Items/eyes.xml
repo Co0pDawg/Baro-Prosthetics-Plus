@@ -102,4 +102,71 @@
     </Wearable>
     <StatusHUD drawhudwhenequipped="true"/>
   </Item>
+
+  <!--
+    Ocular Omni-Peepers. A new item (no override): the Ocular Thermal Illuminators above with the Ocular Medical
+    Scanners' health readouts added. From thermallighteyes: its item Sprite, InventoryIcon, Body, Wearable (with
+    AllowUseWhenWorn and the face glow), Holdable (the eye beam on aim), AiTarget sightrange="3000" and the
+    provocative tag, and its thermal StatusHUD (range 3000, showtexts="false"), unchanged.
+    Two StatusHUD components: Item.cs:1447-1453 loads each child element as its own component, Item.Equip calls
+    Equip on every component (Item.cs:4089-4099; StatusHUD.Equip, client StatusHUD.cs:163-168, sets its equipper
+    and makes it active), and CharacterHUD.cs:259-262 and :666-669 add and draw every component with
+    drawhudwhenequipped of an item in a worn slot. Each StatusHUD updates its own visible characters
+    (StatusHUD.cs:110-161) and draws its own glow, texts and thermal view (StatusHUD.cs:181-225). The scanner one
+    comes FIRST: CharacterHUD.cs:759 reads the item's first StatusHUD (Item.GetComponent, Item.cs:1874-1879) to tell
+    whether the health texts replace the hover texts, and the thermal one has showtexts="false".
+    The scanner StatusHUD is medicscannereyes' (the vanilla health scanner's, medic_gear.xml:30: default range 500,
+    texts on) with overlaycolor "72,119,72,0": the default colour (StatusHUD.cs:77) at alpha 0, so its green screen
+    glow is not drawn (StatusHUD.cs:187-191) and only the thermal view's red glow shows.
+    Tinted violet 170,120,255,255 so it tells apart from the two eyes above and the chest implants.
+    Category Equipment,Medical as the Medical Scanners'; the other root attributes are thermallighteyes'.
+    Fabricate: at the Descendant fabricator (where both eyes are made), 20 s, medical 40, from one Ocular Thermal
+    Illuminators and one Ocular Medical Scanners, by identifier, at full condition (ItemPrefab.cs:322-323), no
+    requiresrecipe. Deconstruct: the two eyes' outputs together, 20 s as both eyes. Price: the two base prices
+    summed (1050 + 250), sold="false" and no store entry; no PreferredContainer spawns it. Not run in game.
+  -->
+  <Item identifier="omnipeepereyes" category="Equipment,Medical" Tags="smallitem,tool,provocative,prosthetic" cargocontaineridentifier="metalcrate" Scale="0.5" impactsoundtag="impact_soft" InventoryIconColor="170,120,255,255" SpriteColor="170,120,255,255">
+    <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
+    <Price baseprice="1300" sold="false"/>
+    <Fabricate suitablefabricators="descendantfabricator" requiredtime="20">
+      <RequiredSkill identifier="medical" level="40" />
+      <RequiredItem identifier="thermallighteyes" />
+      <RequiredItem identifier="medicscannereyes" />
+    </Fabricate>
+    <Deconstruct time="20">
+      <Item identifier="aluminium" />
+      <Item identifier="lightcomponent" />
+      <Item identifier="copper" />
+      <Item identifier="plastic" amount="2" />
+      <Item identifier="fulgurium" />
+      <Item identifier="fpgacircuit" />
+      <Item identifier="plastic" />
+    </Deconstruct>
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="5,0" />
+    <Sprite name="Basic Flashlight Eye Prosthetic" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="480,32,26,17" depth="0.6" origin="0.5,0.5" scale="0.4"/>
+    <Body width="48" height="15" density="15" />
+    <Wearable limbtype="Head" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect" displaycontainedstatus="true" AllowUseWhenWorn="true">
+      <sprite name="Basic Flashlight Eye Prosthetic" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/EyeAugments.png" limb="Head" hidelimb="false" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="0.5" hideotherwearables="false" sourcerect="0,0,128,128" origin="0.5,0.5">
+        <!-- decorative light on the character's face -->
+        <LightComponent range="2.0" lightcolor="255,100,100,255" allowingameediting="false">
+          <LightTexture texture="Content/Lights/light.png" origin="-0.8,0.5" size="1.0,1.0" />
+          <IsActive targetcontaineditem="true" condition="gt 1.0" />
+        </LightComponent>
+      </sprite>
+      <Sound file="Content/Sounds/Damage/Gore8.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <Holdable slots="Any,HealthInterface" holdpos="30,-50" aimpos="60,0" handle1="-20,0" msg="ItemMsgPickUpSelect">
+      <!-- power up the light components when holding RMB -->
+      <StatusEffect type="OnSecondaryUse" targettype="This" Voltage="1.0" setvalue="true" />
+      <LightComponent LightColor="255,100,100,255" directional="true" Flicker="0.02" range="800" powerconsumption="1" IsOn="true">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.008, 0.5" size="1.0,1.0" />
+      </LightComponent>
+      <LightComponent LightColor="255,100,100,255" directional="true" range="800" powerconsumption="1" IsOn="true" flicker="0.8" flickerspeed="1.0" pulsefrequency="0.1" pulseamount="0.5">
+        <LightTexture texture="Content/Lights/light.png" origin="0.008, 0.5" size="1.0,1.0" />
+      </LightComponent>
+    </Holdable>
+    <AiTarget sightrange="3000" />
+    <StatusHUD drawhudwhenequipped="true" overlaycolor="72,119,72,0"/>
+    <StatusHUD drawhudwhenequipped="true" overlaycolor="176,0,0,120" range="3000" thermalgoggles="true" showdeadcharacters="false" showtexts="false" />
+  </Item>
 </Items>

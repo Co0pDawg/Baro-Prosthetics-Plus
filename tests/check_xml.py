@@ -58,11 +58,14 @@ Checks, against the real game and Home & Harbor DLC files:
    own, every arm has the shared flashlight (its last tool but for the Diver's Arm's flare launcher), the flashlight tool, the
    tools' beams, the DLC welder override's drift), the eye items' rules
    (``checks/eyes.py``: each copied part against the installed DLC eyes and health
-   scanner, recipe, price, loot and tint) and the scooter leg's (``checks/legs.py``:
+   scanner, and the Omni-Peepers' against the mod's two eyes, recipe, price, loot and
+   tint) and the scooter leg's (``checks/legs.py``:
    the Descendant leg's look and Wearables plus the scooter leg's parts against the
    installed DLC legs, the motor sprite, recipe and price) and the chest implants'
    (``checks/chest.py``: slots, protection at two thirds of the installed originals',
-   limbs, the port and its glow, recipe, price, loot and tint);
+   limbs, the port and its glow, recipe, price, loot and tint; the medical implants'
+   effects against the installed afflictions Vanilla.xml registers and the installed
+   antibiotics);
 7. the bundle: the filelist is named ``Prosthetics Plus``, lists the old package
    names ``Prosthetic Arms Plus`` (this package's development name), ``Utility Arm
    Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and

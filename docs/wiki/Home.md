@@ -9,7 +9,7 @@ Download it from the [Steam Workshop](https://steamcommunity.com/sharedfiles/fil
 - Expands the DLC **Utility Arm Prosthetic** (and **Worn Utility Arm Prosthetic**) with a plasma cutter, a crowbar, and a flashlight.
 - Adds four new multi-mode arms: **Medic Arm Prosthetic**, **Advanced Medic Arm Prosthetic**, **Diver's Arm Prosthetic**, and **Security Arm Prosthetic**.
 - Gives five DLC weapon arms (**Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm**) a flashlight mode, and gives the Flamer, HMG, and Kinetic Hammer arms a bare hand.
-- Adds two eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), and one leg (**Cybernetic Descendant Scooter Leg**).
+- Adds three eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**, **Ocular Omni-Peepers**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), three medical implants (**Subdermal Regenerator**, **Subdermal Immuno-Enhancer**, **Tracheal Calyxanide Infuser**), and one leg (**Cybernetic Descendant Scooter Leg**).
 - Gives every arm in the mod a built-in flashlight mode and quality levels. With LuaCs, every arm also gets tool lights, one shared battery, a tool wheel, an automatic hand, and arm-in-front drawing.
 - With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for arms already in a save.
 
@@ -35,9 +35,9 @@ Prosthetics Plus is the continuation of two earlier mods by the same author, Uti
 
 ### Other prosthetics and implants
 
-- [Eyes](Eyes.md) — Ocular Thermal Illuminators and Ocular Medical Scanners.
+- [Eyes](Eyes.md) — Ocular Thermal Illuminators, Ocular Medical Scanners, and Ocular Omni-Peepers.
 - [Leg](Leg.md) — Cybernetic Descendant Scooter Leg.
-- [Chest Implants](Chest-Implants.md) — Subdermal Body Armor, Subdermal Descendant Armor, Integrated Safety Harness, and the harness cap.
+- [Chest Implants](Chest-Implants.md) — Subdermal Body Armor, Subdermal Descendant Armor, Integrated Safety Harness, the harness cap, and the medical implants (Subdermal Regenerator, Subdermal Immuno-Enhancer, Tracheal Calyxanide Infuser).
 
 ### Arm features
 

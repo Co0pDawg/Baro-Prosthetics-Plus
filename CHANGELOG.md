@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.4 (unreleased)
+
+For Barotrauma 1.15.38.1. Four new craft-only items: no store sells them, none spawns as loot, none needs research or LuaCs, and no existing item changes. **Not run in game.** Every copied number is read from the installed game by `tests/check_xml.py` (`tests/checks/eyes.py`, `tests/checks/chest.py`); TESTING.md rows E9-E13 and C9-C16.
+
+- **Ocular Omni-Peepers** (`omnipeepereyes`, `Items/eyes.xml`): the Ocular Thermal Illuminators and the Ocular Medical Scanners in one eye prosthetic, tinted violet: the thermal view (range 3000), the red eye beam on the aim key, the face glow, sight range 3000 (provocative), and the health scanner's readouts (range 500). Two StatusHUD components, the scanner's first (the game reads the first one for the hover texts) with its green screen glow off (overlay alpha 0), then the thermal view's. Descendant fabricator, 20 s, medical 40, from one of each eye; deconstructs into both eyes' outputs; base price 1300 (1050 + 250).
+- **Subdermal Regenerator** (`chestimplant_regenerator`, `Items/chest.xml`): heals while worn at the Hammerhead Matriarch gene's weakest tier (healdamage strength 0-20: every 0.1 s, 0.01 damage and 0.0025 bleeding) and burns at the damage rate. Medical fabricator, 30 s, medical 50, from 2 titanium-aluminium alloy, an FPGA circuit, 2 Plastiseal (`antibleeding2`) and 2 Stabilozine; deconstructs into the 2 alloy and the circuit; base price 560; Plastiseal's icon, tinted green.
+- **Subdermal Immuno-Enhancer** (`chestimplant_immunoenhancer`): keeps husk infection resistance full (600), clears infected wounds at the antibiotics' 1.25 per second, and holds Drunk Vulnerability at about 10 (a slight alcohol sensitivity). It does not reduce husk infection itself. Medical fabricator, 20 s, medical 40, from 2 antibiotics, an FPGA circuit and an alloy; deconstructs into the circuit and the alloy; base price 350.
+- **Tracheal Calyxanide Infuser** (`throatimplant_calyxanide`): worn at the throat (a port on the head limb); full husk immunity while worn, removing husk infection as Husk Symbiosis does (1000 per second) and keeping the resistance full. Medical fabricator, 30 s, medical 60, from a Subdermal Immuno-Enhancer, 2 Calyxanide and an FPGA circuit; deconstructs into the circuit and an alloy; base price 1450.
+- All three implants take the health interface slot, as the chest implants do, and work through Wearable `OnWearing` status effects on the wearer. Neither husk implant reduces or blocks Husk Symbiosis (they name `huskinfection` by identifier, never the `alieninfection` type), and no implant applies organ damage.
+- **No upgrade step:** the four are new identifiers, so no saved item needs converting.
+
 ## 1.0.3 (unreleased)
 
 For Barotrauma 1.15.38.1. The package version follows the published Workshop item, which the game had raised to 1.0.2.

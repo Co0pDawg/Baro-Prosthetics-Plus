@@ -1,4 +1,5 @@
-"""The eye items' checks: Ocular Thermal Illuminators and Ocular Medical Scanners.
+"""The eye items' checks: Ocular Thermal Illuminators, Ocular Medical Scanners and
+Ocular Omni-Peepers.
 
 Both are new items (no override, no variant) built from the Home & Harbor DLC's eye
 prosthetics, so each copied part is compared with the installed item it came from and a
@@ -28,10 +29,23 @@ DLC update that changes one fails the check:
   item of the installed game, and deconstructing gives back no more than went in and
   at most ``DECONSTRUCT_SHARE`` of its own price.
 
+``omnipeepereyes`` (1.0.4) is made from the two eyes above, so it is compared with the
+mod's own items (the game index merged with the mod's items, ``with_mod_items``):
+
+* it has ``thermallighteyes``' item Sprite, InventoryIcon, Body, Wearable (with
+  ``AllowUseWhenWorn``), Holdable and AiTarget, and two StatusHUDs: first
+  ``medicscannereyes``' (the health scanner's) with an ``overlaycolor`` of alpha 0 and
+  nothing else changed, then ``thermallighteyes``' (the thermal view) unchanged;
+* its root attributes are ``thermallighteyes``' but for the pinned ``OMNI_ROOT``
+  category, its Deconstruct time is ``thermallighteyes``', its recipe ``OMNI_RECIPE``
+  (one of each eye), its outputs the two eyes' outputs together and its price the two
+  base prices summed, with the loot, tint and slot rules above.
+
 The recipe, price, loot and tint rules here are shared with ``checks/legs.py``.
 """
 
 import copy
+import dataclasses
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -55,7 +69,8 @@ MEDIC_ID = "medicscannereyes"
 FLASHLIGHT_EYES = "flashlighteyes"
 THERMAL_EYES = "thermaleyes"
 HEALTH_SCANNER = "healthscanner"
-REQUIRED_IDS = (THERMAL_LIGHT_ID, MEDIC_ID)
+OMNI_ID = "omnipeepereyes"
+REQUIRED_IDS = (THERMAL_LIGHT_ID, MEDIC_ID, OMNI_ID)
 OVERRIDE_IDS: tuple[str, ...] = ()
 # The folder of the DLC's Prosthetics.xml: a bare texture name there ("EyeAugments.png")
 # resolves against it (Wearable.cs ParseSpritePath); the mod writes the full DLC path.
@@ -85,6 +100,27 @@ MEDIC_SKILLS = [("medical", 40.0)]
 MEDIC_INGREDIENTS = [(HEALTH_SCANNER, 1), ("fpgacircuit", 1), ("plastic", 2)]
 MEDIC_DECONSTRUCT = [("fpgacircuit", 1), ("plastic", 1)]
 MEDIC_PRICE_EXTRA = 100
+# What the Omni-Peepers copy from the mod's own eyes: every part of the illuminators but
+# the StatusHUD, which comes twice (OMNI_HUDS).
+OMNI_PARTS = (
+    ("Sprite", THERMAL_LIGHT_ID),
+    ("InventoryIcon", THERMAL_LIGHT_ID),
+    ("Body", THERMAL_LIGHT_ID),
+    ("Wearable", THERMAL_LIGHT_ID),
+    ("Holdable", THERMAL_LIGHT_ID),
+    ("AiTarget", THERMAL_LIGHT_ID),
+)
+# The StatusHUDs in order: the scanner's first (CharacterHUD.cs:759 reads the first one
+# for the hover texts), then the thermal view.
+OMNI_HUDS = (MEDIC_ID, THERMAL_LIGHT_ID)
+OMNI_INGREDIENTS = [(THERMAL_LIGHT_ID, 1), (MEDIC_ID, 1)]
+OMNI_FABRICATORS = ["descendantfabricator"]
+OMNI_TIME = 20.0
+OMNI_SKILLS = [("medical", 40.0)]
+OMNI_ROOT = {"category": "Equipment,Medical"}
+# The scanner StatusHUD's overlay: the default colour (client StatusHUD.cs:77) at alpha
+# 0, so its green screen glow is not drawn (StatusHUD.cs:187-191).
+OMNI_SCANNER_OVERLAY = "72,119,72,0"
 # The root attributes every new item keeps from the item it was copied from, unless
 # pinned (names case-insensitive; tags and category compared as lists, scale as a
 # number).
@@ -113,6 +149,7 @@ PACKAGE_TINTS = {
     "diverarmprosthetic": "165,215,205,255",
     THERMAL_LIGHT_ID: "255,210,160,255",
     MEDIC_ID: "175,230,190,255",
+    OMNI_ID: "170,120,255,255",
     "scooterleg_descendant": "225,205,170,255",
 }
 UNTINTED = "255,255,255,255"
@@ -457,6 +494,79 @@ def check_medic(item: ET.Element, index: GameIndex, label: str) -> Iterator[str]
     )
 
 
+def with_mod_items(index: GameIndex, defined: Defined) -> GameIndex:
+    """Return a copy of the index whose items also hold the mod's own items.
+
+    An item made from the mod's own items (the Omni-Peepers from the two eyes, the
+    Calyxanide Infuser from the Immuno-Enhancer) reads their recipes, prices and
+    deconstruct outputs from it. The index passed in is not changed.
+    """
+    mod = {identifier: element for identifier, (_, element, _) in defined.items()}
+    return dataclasses.replace(index, items={**index.items, **mod})
+
+
+def check_omni_huds(
+    item: ET.Element, index: GameIndex, label: str
+) -> Iterator[str]:
+    """Yield a problem unless the StatusHUDs are ``OMNI_HUDS``' in that order.
+
+    The first is the Medical Scanners' with ``OMNI_SCANNER_OVERLAY``, the second the
+    Thermal Illuminators' unchanged.
+    """
+    huds = children(item, "StatusHUD")
+    if len(huds) != len(OMNI_HUDS):
+        yield (
+            f"{label}: want {len(OMNI_HUDS)} StatusHUDs (the scanner's, then the "
+            f"thermal view), found {len(huds)}"
+        )
+        return
+    for number, (hud, source) in enumerate(zip(huds, OMNI_HUDS), 1):
+        eye = index.items.get(source)
+        theirs = children(eye, "StatusHUD") if eye is not None else []
+        if len(theirs) != 1:
+            yield f"{label}: cannot read {source}'s one StatusHUD"
+            continue
+        want = copy.deepcopy(theirs[0])
+        if source == MEDIC_ID:
+            want.set("overlaycolor", OMNI_SCANNER_OVERLAY)
+        difference = diff_elements(hud, want)
+        if difference is not None:
+            yield f"{label}: StatusHUD {number} differs from {source}'s: {difference}"
+
+
+def check_omni(item: ET.Element, index: GameIndex, label: str) -> Iterator[str]:
+    """Yield the Ocular Omni-Peepers' problems (see the module docstring).
+
+    Args:
+        item: The mod's item.
+        index: The game index merged with the mod's items (``with_mod_items``).
+        label: How to name the item in messages.
+    """
+    yield from check_new_item(item, label)
+    yield from check_slots(item, label)
+    yield from check_copied_parts(item, OMNI_PARTS, index, label)
+    yield from check_omni_huds(item, index, label)
+    light = index.items.get(THERMAL_LIGHT_ID)
+    medic = index.items.get(MEDIC_ID)
+    if light is None or medic is None:
+        yield f"{label}: the mod lacks {THERMAL_LIGHT_ID} or {MEDIC_ID} to build it from"
+        return
+    yield from check_root(item, light, THERMAL_LIGHT_ID, label, OMNI_ROOT)
+    yield from check_deconstruct_time(item, light, THERMAL_LIGHT_ID, label)
+    prices = [base_price(light), base_price(medic)]
+    total = None if None in prices else sum(p for p in prices if p is not None)
+    yield from check_price(item, total, label)
+    want = Recipe(OMNI_FABRICATORS, OMNI_TIME, OMNI_SKILLS, OMNI_INGREDIENTS)
+    yield from check_recipe(item, want, index, label)
+    outputs = [
+        entry
+        for eye in (light, medic)
+        for d in children(eye, "Deconstruct")
+        for entry in recipe_entries(d, "Item", ("amount",))
+    ]
+    yield from check_deconstruct(item, outputs, OMNI_INGREDIENTS, index, label)
+
+
 def check_part(
     defined: Defined,
     game_dir: Path,
@@ -478,3 +588,8 @@ def check_part(
         if identifier in defined:
             source, item, _ = defined[identifier]
             yield from check(item, index, f"{source}: {identifier}")
+    if OMNI_ID in defined:
+        source, item, _ = defined[OMNI_ID]
+        yield from check_omni(
+            item, with_mod_items(index, defined), f"{source}: {OMNI_ID}"
+        )

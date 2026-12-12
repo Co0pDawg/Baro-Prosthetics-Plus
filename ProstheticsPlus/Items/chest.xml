@@ -120,4 +120,162 @@
       <StatValue stattype="FlowResistance" value="0.60" />
     </Wearable>
   </Item>
+
+  <!--
+    Medical implants (1.0.4): three new items with no original, worn in the same health interface slot, with the
+    same slots, port, glow, depth, root tags, cargo crate and impact sound as the implants above. Category
+    Equipment,Medical. Not run in game.
+    Their effects are Wearable StatusEffects type="OnWearing" target="Character". OnWearing fires in that slot:
+    Wearable.Equip goes on when the item sits in every non-Any slot it lists (Wearable.cs:546-560); equipping the
+    port sprite on its limb makes the Wearable active (WearableSprite.Equip, Wearable.cs:304-310); and the active
+    Wearable's Update applies every OnWearing effect to the wearer each frame (Wearable.cs:748-777). The wearer is
+    passed as the target only, not as the user (Wearable.cs:773), so the effects give no medical skill
+    (StatusEffect.cs:2411-2413). Without interval and disabledeltatime an amount is per second (it is multiplied by
+    the frame time, StatusEffect.cs:3376-3378); with interval="t" disabledeltatime="true" it is that amount every
+    t seconds (StatusEffect.cs:1882-1909, :2846-2850). The tags carry no "medical", so no talent stat scales the
+    amounts (StatusEffect.cs:3379-3392).
+    Afflictions named by identifier: a ReduceAffliction matches an affliction's identifier or its type
+    (CharacterHealth.cs:525-538), and Husk Symbiosis (husksymbiosis, Afflictions.xml:725-779) is of type
+    alieninfection, so naming identifier="huskinfection" leaves it alone, and so does huskinfectionresistance,
+    whose resistancefor="huskinfection" also matches by identifier or type (Affliction.cs:364-366). No implant
+    applies organdamage. tests/checks/chest.py reads the copied numbers below (the gene's heal, the resistance
+    maximum, the drunk decay, the antibiotics' rate, the symbiosis purge), the ingredients' prices and the icons
+    from the installed game; the recipes, times, tints and the drunk hold (10, 2 per second) are fixed in the tests.
+    Fabricate, deconstruct and price: no requiresrecipe, sold="false", no store entry, not loot; the base price is
+    the ingredients' base prices summed; deconstructing gives back no more than 90% of it.
+    Inventory icon: the main medical ingredient's, tinted. Floor sprite: the port at Scale 1.
+  -->
+  <!--
+    Subdermal Regenerator: heals while worn at the Hammerhead Matriarch gene's weakest tier, healdamage strength 0-20
+    (Content/AfflictionsGeneticMaterial.xml:174-179): every 0.1 s, damage 0.01 and bleeding 0.0025, and burns at the
+    damage rate, 0.01 (burn is its own affliction type, Afflictions.xml:327-329, which type="damage" does not
+    reach). Icon: Plastiseal's (antibleeding2, Content/Items/Medical/medical.xml:60, :76). Fabricate: medical
+    fabricator, 30 s, medical 50; 2 titanium-aluminium alloy (150 each), 1 FPGA circuit (80), 2 Plastiseal (50 each,
+    medical.xml:67) and 2 Stabilozine (40 each, medical.xml:1408, :1412), so 560. Deconstruct 40 s: the 2 alloy and
+    the circuit (380).
+  -->
+  <Item identifier="chestimplant_regenerator" category="Equipment,Medical" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="120,235,120,255" SpriteColor="120,235,120,255">
+    <Price baseprice="560" sold="false"/>
+    <Fabricate suitablefabricators="medicalfabricator" requiredtime="30">
+      <RequiredSkill identifier="medical" level="50" />
+      <RequiredItem identifier="titaniumaluminiumalloy" amount="2" />
+      <RequiredItem identifier="fpgacircuit" />
+      <RequiredItem identifier="antibleeding2" amount="2" />
+      <RequiredItem identifier="stabilozine" amount="2" />
+    </Fabricate>
+    <Deconstruct time="40">
+      <Item identifier="titaniumaluminiumalloy" amount="2" />
+      <Item identifier="fpgacircuit" />
+    </Deconstruct>
+    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="959,771,63,59" origin="0.5,0.5" />
+    <Sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="166,1,15,13" depth="0.6" origin="0.5,0.5" />
+    <Body width="15" height="13" density="15" />
+    <Wearable limbtype="Torso" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect">
+      <StatusEffect type="OnWearing" target="Character" interval="0.1" disabledeltatime="true">
+        <ReduceAffliction type="damage" amount="0.01" />
+        <ReduceAffliction type="bleeding" amount="0.0025" />
+        <ReduceAffliction type="burn" amount="0.01" />
+      </StatusEffect>
+      <sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="Torso" hidelimb="false" hideotherwearables="false" inheritlimbdepth="true" depth="0.001" inheritscale="true" scale="0.8" inheritorigin="false" inheritsourcerect="false" sourcerect="166,1,15,13" origin="-0.333,2.808">
+        <LightComponent range="12" lightcolor="90,255,90,150" castshadows="false" allowingameediting="false" />
+      </sprite>
+    </Wearable>
+  </Item>
+
+  <!--
+    Subdermal Immuno-Enhancer: trickles broad-spectrum antibiotics into the bloodstream while worn.
+    (1) Husk resistance: huskinfectionresistance (Afflictions.xml:2542-2558: halves husk infection at any strength,
+    max 600, decays 1 per second) topped up to its maximum once a second, as a broad-spectrum antibiotics shot gives
+    it (600, disabledeltatime, Content/Items/Medical/medical.xml:1362-1364); an add is capped at the affliction's
+    maximum (CharacterHealth.cs:823-832). It does not reduce huskinfection itself.
+    (2) Infected wounds: ReduceAffliction identifier="infection" 1.25 per second, the antibiotics' success rate
+    (medical.xml:1386-1388, duration 60, so per second).
+    (3) Alcohol sensitivity: drunkweakness (Afflictions.xml:3028-3052: resistancefor drunk 0 to -5 over strength
+    0-100, decays 1 per second) held at about 10, so drunk resistance about -0.5. The add runs only while the
+    strength is below 10 (<Conditional drunkweakness="lt 10"/>: a Conditional named after an affliction compares
+    the target's strength of it, PropertyConditional.cs:404-414) and adds 2 per second against the 1 per second
+    decay, so it climbs about 1 per second to 10 and stops there (at most one frame's 2/60 over). The
+    sensitivity a shot of antibiotics gives (medical.xml:1392-1394) still adds on top and decays back to 10.
+    Icon: the antibiotics' (medical.xml:1346). Fabricate: medical fabricator, 20 s, medical 40; 2 antibiotics (60
+    each), 1 FPGA circuit (80), 1 titanium-aluminium alloy (150), so 350. Deconstruct 40 s (as the regenerator):
+    the circuit and the alloy (230).
+  -->
+  <Item identifier="chestimplant_immunoenhancer" category="Equipment,Medical" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="255,235,140,255" SpriteColor="255,235,140,255">
+    <Price baseprice="350" sold="false"/>
+    <Fabricate suitablefabricators="medicalfabricator" requiredtime="20">
+      <RequiredSkill identifier="medical" level="40" />
+      <RequiredItem identifier="antibiotics" amount="2" />
+      <RequiredItem identifier="fpgacircuit" />
+      <RequiredItem identifier="titaniumaluminiumalloy" />
+    </Fabricate>
+    <Deconstruct time="40">
+      <Item identifier="fpgacircuit" />
+      <Item identifier="titaniumaluminiumalloy" />
+    </Deconstruct>
+    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="576,704,64,64" origin="0.5,0.5" />
+    <Sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="166,1,15,13" depth="0.6" origin="0.5,0.5" />
+    <Body width="15" height="13" density="15" />
+    <Wearable limbtype="Torso" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect">
+      <StatusEffect type="OnWearing" target="Character" interval="1" disabledeltatime="true">
+        <Affliction identifier="huskinfectionresistance" amount="600" />
+      </StatusEffect>
+      <StatusEffect type="OnWearing" target="Character">
+        <ReduceAffliction identifier="infection" amount="1.25" />
+      </StatusEffect>
+      <StatusEffect type="OnWearing" target="Character">
+        <Conditional drunkweakness="lt 10" />
+        <Affliction identifier="drunkweakness" amount="2" />
+      </StatusEffect>
+      <sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="Torso" hidelimb="false" hideotherwearables="false" inheritlimbdepth="true" depth="0.001" inheritscale="true" scale="0.8" inheritorigin="false" inheritsourcerect="false" sourcerect="166,1,15,13" origin="-0.333,2.808">
+        <LightComponent range="12" lightcolor="255,220,90,150" castshadows="false" allowingameediting="false" />
+      </sprite>
+    </Wearable>
+  </Item>
+
+  <!--
+    Tracheal Calyxanide Infuser: the husk parasite settles in the throat; the implant releases trace Calyxanide
+    there. While worn: full husk immunity, huskinfection removed as Husk Symbiosis removes it,
+    <ReduceAffliction identifier="huskinfection" amount="1000" /> every frame (Afflictions.xml:757-759, the
+    symbiosis' OnActive effect; per second, so about 17 a frame at 60 fps, against the infection's maximum of 100,
+    Afflictions.xml:662), and huskinfectionresistance topped up as the Immuno-Enhancer does. No infected-wound
+    clearing and no alcohol sensitivity. Husk Symbiosis is not touched (see above): it is given by an event
+    (Content/Events/FactionEvents.xml:1723, :1730), not grown from huskinfection.
+    Worn on the head: limbtype Head and one port sprite on the head limb, tinted near the husk-resistance icon's
+    green (10,193,114, Afflictions.xml:2557). The head limb's own Scale is 0.5 where the torso's is 1
+    (Content/Characters/Human/Ragdolls/HumanDefaultRagdoll.xml:4, :11), so the sprite sets ignorelimbscale="true"
+    (as the eye sprites do; client Limb.cs:1306-1318) and draws the port at the torso port's size, about 6 by 5 world
+    pixels. LOOK (tune here, untested in game): origin="0.167,-0.846" puts it about 2 px forward of and 7 px below
+    the head's centre, near the neck joint's head anchor (HumanDefaultRagdoll.xml:120, -10.7,-12.6 at joint scale
+    0.5), at the throat; the x mirrors with the facing.
+    Icon: Calyxanide's (medical.xml:712). Fabricate: medical fabricator, 30 s, medical 60; 1 Subdermal
+    Immuno-Enhancer (350), 2 Calyxanide (510 each), 1 FPGA circuit (80), so 1450. Deconstruct 40 s (as the
+    regenerator): the circuit and 1 titanium-aluminium alloy (230).
+  -->
+  <Item identifier="throatimplant_calyxanide" category="Equipment,Medical" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="10,193,114,255" SpriteColor="10,193,114,255">
+    <Price baseprice="1450" sold="false"/>
+    <Fabricate suitablefabricators="medicalfabricator" requiredtime="30">
+      <RequiredSkill identifier="medical" level="60" />
+      <RequiredItem identifier="chestimplant_immunoenhancer" />
+      <RequiredItem identifier="calyxanide" amount="2" />
+      <RequiredItem identifier="fpgacircuit" />
+    </Fabricate>
+    <Deconstruct time="40">
+      <Item identifier="fpgacircuit" />
+      <Item identifier="titaniumaluminiumalloy" />
+    </Deconstruct>
+    <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="897,449,63,63" origin="0.5,0.5" />
+    <Sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="166,1,15,13" depth="0.6" origin="0.5,0.5" />
+    <Body width="15" height="13" density="15" />
+    <Wearable limbtype="Head" slots="Any,HealthInterface" msg="ItemMsgPickUpSelect">
+      <StatusEffect type="OnWearing" target="Character" interval="1" disabledeltatime="true">
+        <Affliction identifier="huskinfectionresistance" amount="600" />
+      </StatusEffect>
+      <StatusEffect type="OnWearing" target="Character">
+        <ReduceAffliction identifier="huskinfection" amount="1000" />
+      </StatusEffect>
+      <sprite name="Chest Implant Port" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" limb="Head" hidelimb="false" hideotherwearables="false" inheritlimbdepth="true" depth="0.001" inheritscale="true" ignorelimbscale="true" scale="0.8" inheritorigin="false" inheritsourcerect="false" sourcerect="166,1,15,13" origin="0.167,-0.846">
+        <LightComponent range="12" lightcolor="10,193,114,150" castshadows="false" allowingameediting="false" />
+      </sprite>
+    </Wearable>
+  </Item>
 </Items>

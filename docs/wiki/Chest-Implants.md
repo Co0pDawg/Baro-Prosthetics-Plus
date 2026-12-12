@@ -1,16 +1,16 @@
 # Chest Implants
 
-Prosthetics Plus adds three chest implants built from the vanilla **Body Armor**, the Home & Harbor DLC's **Body Armor (Descendants)**, and the vanilla **Safety Harness**. They are worn in the **Health Interface** slot, leaving your Outer Clothing slot free for a diving suit or another vest.
+Prosthetics Plus adds three chest implants built from the vanilla **Body Armor**, the Home & Harbor DLC's **Body Armor (Descendants)**, and the vanilla **Safety Harness**. They are worn in the **Health Interface** slot, leaving your Outer Clothing slot free for a diving suit or another vest. Version 1.0.4 adds three [medical implants](#medical-implants) for the same slot, the **Subdermal Regenerator**, the **Subdermal Immuno-Enhancer** and the **Tracheal Calyxanide Infuser**, which treat the wearer instead of protecting.
 
-The chest implants were run in game on 2026-12-10 (single player, Barotrauma 1.15.38.1): each showed its port and description, installed in the health window, worked under a diving suit, and two were worn together with the Health Interface Second Slot mod. The harness cap has not been run in game yet.
+The three armor and harness implants were run in game on 2026-12-10 (single player, Barotrauma 1.15.38.1): each showed its port and description, installed in the health window, worked under a diving suit, and two were worn together with the Health Interface Second Slot mod. The harness cap and the three medical implants have not been run in game yet.
 
 ## How they work
 
 - **Slot:** Health Interface (the same slot as eye prosthetics and the Gene Splicer). You install and remove them by hand in the health window; no amputation or surgery is required.
 - **One slot in vanilla:** Because Barotrauma has one Health Interface slot, you cannot wear a chest implant at the same time as an [eye prosthetic](Eyes.md) or a Gene Splicer. A separate mod, Health Interface Second Slot (not yet published), is planned to add a second slot.
-- **Two-thirds protection:** Every chest implant provides two-thirds of the original item's damage reduction and water-flow resistance.
+- **Two-thirds protection:** Every armor or harness implant provides two-thirds of the original item's damage reduction and water-flow resistance.
 - **Look:** Each implant adds a small tinted port on the chest with a faint glow (range 12, no shadows). It does not attract monsters. Outer armor draws over the port, and a diving suit hides the port (its faint glow still shows).
-- **LuaCs requirement:** All three implants work without Lua For Barotrauma (LuaCs). With LuaCs enabled, the **harness cap** applies when wearing both the Integrated Safety Harness and a vanilla Safety Harness.
+- **LuaCs requirement:** All six implants work without Lua For Barotrauma (LuaCs). With LuaCs enabled, the **harness cap** applies when wearing both the Integrated Safety Harness and a vanilla Safety Harness.
 
 ## How to get them
 
@@ -79,6 +79,63 @@ With Lua For Barotrauma (LuaCs) enabled:
 - In multiplayer, every machine (the server and each player's game) calculates the cap locally, so every machine needs LuaCs for it. See [Install and Multiplayer](Install-and-Multiplayer.md).
 - Without LuaCs, wearing both items together reaches 100% water-flow resistance.
 
+## Medical implants
+
+New in 1.0.4. Three implants for the Health Interface slot that treat the wearer instead of protecting: they give no damage reduction. Each wears the small port with a faint glow (range 12, no shadows, no monster attraction): the Regenerator and the Immuno-Enhancer on the chest, the Calyxanide Infuser at the throat. Every effect runs while the implant is worn (a Wearable `OnWearing` effect on the wearer, which the game applies every frame while the item is worn in that slot, `Wearable.cs:546-560`, `:748-777`). None needs LuaCs, none causes lasting organ damage, and none touches Husk Symbiosis. `tests/check_xml.py` reads these from the installed game: the gene's heal, the husk infection resistance maximum, Drunk Vulnerability's decay, the antibiotics' infection rate, Husk Symbiosis' purge, the ingredients' prices and the icons. The recipes, times, tints and the alcohol hold (10, added at 2 per second) are fixed in the tests. **Not run in game.**
+
+All three are craft-only at the **Medical Fabricator** with no research: none is sold in stores and none spawns as loot. All ingredients must be undamaged.
+
+| Implant | Time | Skill | Ingredients | Deconstruct | Base value | Port |
+|---|---|---|---|---|---|---|
+| **Subdermal Regenerator** | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit | 560 | Chest, green |
+| **Subdermal Immuno-Enhancer** | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 350 | Chest, pale yellow |
+| **Tracheal Calyxanide Infuser** | 30 s | Medical 60 | 1 Subdermal Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 1450 | Throat, husk-resistance green |
+
+The base value is the ingredients' base values summed. The inventory icon is the main medicine's (Plastiseal, Antibiotics, Calyxanide), tinted.
+
+**Two at once** (with the Health Interface Second Slot mod; read from the code, not run in game): each copy runs its own effects, so two Regenerators heal twice as fast (0.2 wound damage and 0.2 burns per second, still below the gene's next tier at 0.35), and two Immuno-Enhancers still hold the alcohol sensitivity near 10.
+
+### Subdermal Regenerator
+
+Heals slowly while worn, at the Hammerhead Matriarch gene's weakest strength (healdamage, strength 0-20), and heals burns at the same rate as wounds.
+
+| Stat | Hammerhead Matriarch gene, weakest (vanilla) | Subdermal Regenerator | Why |
+|---|---|---|---|
+| Slot | Gene Splicer (Health Interface) | Health Interface | Same slot, no gene needed |
+| Wound damage healed | 0.01 every 0.1 s (0.1 per second) | 0.01 every 0.1 s (0.1 per second) | Copied from the gene |
+| Bleeding healed | 0.0025 every 0.1 s (0.025 per second) | 0.0025 every 0.1 s (0.025 per second) | Copied from the gene |
+| Burns healed | None | 0.01 every 0.1 s (0.1 per second) | Burns at the wound rate |
+| Medical skill gained | None | None (the wearer heals themselves) | No skill farming |
+
+### Subdermal Immuno-Enhancer
+
+Trickles broad-spectrum antibiotics into the bloodstream.
+
+| Stat | Broad-spectrum Antibiotics (vanilla, one shot) | Subdermal Immuno-Enhancer | Why |
+|---|---|---|---|
+| Husk infection resistance | 600 on use, then down 1 per second (halves new husk infection while above 0) | Topped up to 600 every second while worn | A standing antibiotic dose |
+| Husk infection already there | Reduced 0.5 per second for 60 s (below 75) | Not reduced | Resistance only; the Calyxanide Infuser cures |
+| Infected wounds | Reduced 1.25 per second for 60 s | Reduced 1.25 per second while worn | The antibiotics' rate |
+| Organ damage | 0.55 per second for 60 s on the treated limb | None | No lasting harm |
+| Alcohol sensitivity | Drunk Vulnerability +10 per second for 5 s | Drunk Vulnerability held at about 10 (drunk resistance -0.5: drinks about 50% stronger) | The catch |
+
+The alcohol sensitivity is added only while Drunk Vulnerability is below 10, at 2 per second against its 1 per second decay, so it climbs to 10 and stays there; a shot of antibiotics still adds its own on top, which wears off back to 10.
+
+### Tracheal Calyxanide Infuser
+
+The husk parasite settles in the throat; the implant releases trace Calyxanide there. The port sits at the throat (about 2 px forward of and 7 px below the head's centre; tune by its origin in `Items/chest.xml`, untested in game).
+
+| Stat | Vanilla | Tracheal Calyxanide Infuser | Why |
+|---|---|---|---|
+| Husk infection | Calyxanide: reduced 100 over one second on a successful injection; Husk Symbiosis: reduced 1000 per second | Reduced 1000 per second while worn, as Husk Symbiosis does | Full husk immunity |
+| Husk infection resistance | 600 from a shot of antibiotics | Topped up to 600 every second while worn | As the Immuno-Enhancer |
+| Husk Symbiosis | Given by a husk cult event | Not touched: only `huskinfection` is reduced, by identifier | Keeps the symbiosis path open |
+| Infected wounds, alcohol sensitivity | None | None | Husk immunity only |
+
+## Upgrading saves
+
+The six implants are new items; nothing in a saved game needs converting, so there is no upgrade step for them.
+
 See also: [Eye Prosthetics](Eyes.md), [Balance](Balance.md), [Install and Multiplayer](Install-and-Multiplayer.md), [Home](Home.md).
 
-Source: ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Texts/English.xml, tests/checks/chest.py

@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WIKI_DIR = REPO_ROOT / "docs" / "wiki"
 README_PATH = REPO_ROOT / "README.md"
+PACKAGE_DIR = REPO_ROOT / "ProstheticsPlus"
+# Each item file and the wiki page that documents every item in it (Balance.md lists
+# them all too).
+ITEM_PAGES: dict[str, str] = {
+    "eyes.xml": "Eyes.md",
+    "chest.xml": "Chest-Implants.md",
+}
 
 ARM_PAGES: frozenset[str] = frozenset(
     {
@@ -167,6 +175,24 @@ class WikiTest(unittest.TestCase):
             missing,
             f"Home.md is missing links to: {', '.join(missing)}",
         )
+
+    def test_item_pages_name_every_item(self) -> None:
+        """Verify the eye and implant pages, Balance and README name every such item."""
+        texts = ET.parse(PACKAGE_DIR / "Texts" / "English.xml").getroot()
+        balance = (WIKI_DIR / "Balance.md").read_text(encoding="utf-8")
+        readme = README_PATH.read_text(encoding="utf-8")
+        for item_file, page in ITEM_PAGES.items():
+            root = ET.parse(PACKAGE_DIR / "Items" / item_file).getroot()
+            text = (WIKI_DIR / page).read_text(encoding="utf-8")
+            identifiers = [item.get("identifier") for item in root]
+            self.assertTrue(identifiers, f"{item_file} defines no items")
+            for identifier in identifiers:
+                name = texts.findtext(f"entityname.{identifier}") or ""
+                with self.subTest(item=identifier):
+                    self.assertTrue(name, f"{identifier} has no English name")
+                    self.assertIn(name, text, f"{page} does not name {name}")
+                    self.assertIn(name, balance, f"Balance.md does not name {name}")
+                    self.assertIn(name, readme, f"README.md does not name {name}")
 
     def test_no_drive_letter_paths_in_wiki_pages(self) -> None:
         """Verify no wiki page contains a Windows drive-letter path."""

@@ -2,7 +2,7 @@
 
 This page collects every item in Prosthetics Plus and compares its stats, crafting cost, value, and trade-offs against the vanilla Barotrauma or Home & Harbor DLC item it extends or matches.
 
-Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the chest implants; most items and Lua features listed here have not been run in game yet.
+Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants; the items new in 1.0.4 (Ocular Omni-Peepers and the three medical implants) and most items and Lua features listed here have not been run in game yet.
 
 ## Overview of all craftable and wearable items
 
@@ -20,10 +20,14 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 | **Propulsion Arm** (DLC override) | Left or Right Hand Prosthetic | Fabricator, research required | 20 s | Weapons 50 | 4 Titanium-Aluminum Alloy, 1 Physicorium, 1 Incendium Fuel Tank | Not sold; no loot | 1200 | 15 s -> 3 Alloy |
 | **Ocular Thermal Illuminators** | Health Interface | Fabricator (Descendants) | 10 s | Mechanical 25 | 1 Ocular Illuminators, 1 Ocular Thermal Sensors | Not sold; no loot | 1050 | 20 s -> 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium |
 | **Ocular Medical Scanners** | Health Interface | Medical Fabricator or Fabricator (Descendants) | 20 s | Medical 40 | 1 Health Scanner HUD, 1 FPGA Circuit, 2 Plastic | Not sold; no loot | 250 | 20 s -> 1 FPGA Circuit, 1 Plastic |
+| **Ocular Omni-Peepers** | Health Interface | Fabricator (Descendants) | 20 s | Medical 40 | 1 Ocular Thermal Illuminators, 1 Ocular Medical Scanners | Not sold; no loot | 1300 | 20 s -> 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium, 1 FPGA Circuit, 1 Plastic |
 | **Cybernetic Descendant Scooter Leg** | Left or Right Leg Prosthetic | Fabricator (Descendants) | 20 s | Medical 50 | 1 Cybernetic Descendant Leg, 1 Underwater Scooter Leg Prosthetic | Not sold; no loot | 1200 | 15 s -> 2 Alloy, 2 Steel Bar, 1 FPGA Circuit |
 | **Subdermal Body Armor** | Health Interface | Fabricator | 30 s | Weapons 50 | 1 Body Armor, 2 Titanium-Aluminum Alloy | Not sold; no loot | 780 | 40 s -> 1 Body Armor |
 | **Subdermal Descendant Armor** | Health Interface | Fabricator (Descendants) | 30 s | Weapons 50 | 1 Body Armor (Descendants), 2 Titanium-Aluminum Alloy | Not sold; no loot | 800 | 40 s -> 1 Body Armor (Descendants) |
 | **Integrated Safety Harness** | Health Interface | Fabricator | 30 s | Mechanical 50 | 1 Safety Harness, 2 Titanium-Aluminum Alloy | Not sold; no loot | 420 | 20 s -> 1 Safety Harness |
+| **Subdermal Regenerator** | Health Interface | Medical Fabricator | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | Not sold; no loot | 560 | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit |
+| **Subdermal Immuno-Enhancer** | Health Interface | Medical Fabricator | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | Not sold; no loot | 350 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
+| **Tracheal Calyxanide Infuser** | Health Interface | Medical Fabricator | 30 s | Medical 60 | 1 Subdermal Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit | Not sold; no loot | 1450 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
 
 ## Utility Arm and tools
 
@@ -247,6 +251,7 @@ See [Eyes](Eyes.md) for full details.
 |---|---|---|---|
 | **Ocular Thermal Illuminators** | DLC Ocular Illuminators (250) + DLC Ocular Thermal Sensors (800) | Both effects in one Health Interface slot: thermal view (range 3000) + aim beam (range 800, no battery) + sight range 3000; craft-only (1050 base value, Mechanical 25, 10 s); deconstructs into 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium | Lets a player use both DLC eye effects without needing two eye slots |
 | **Ocular Medical Scanners** | Vanilla Health Scanner HUD (150, Head slot) | Moves the range-500 Health Scanner HUD (fade-out 50, no battery) to the Health Interface slot; no thermal view, no beam, no monster alert; craft-only (250 base value, Medical 40, 20 s) | Frees the Head slot for a helmet at the cost of the Health Interface slot |
+| **Ocular Omni-Peepers** | Ocular Thermal Illuminators (1050) + Ocular Medical Scanners (250) | Both in one Health Interface slot: thermal view (range 3000) + aim beam (range 800, no battery) + sight range 3000 + health readouts (range 500, no green glow); craft-only (1300 base value, Medical 40, 20 s); deconstructs into both eyes' outputs | Every eye effect of the mod in the one eye slot, at the cost of both eyes |
 
 ## Leg prosthetic
 
@@ -258,13 +263,23 @@ See [Leg](Leg.md) for full details.
 
 ## Chest implants and harness cap
 
-See [Chest Implants](Chest-Implants.md) for full details. Every chest implant gives two-thirds of the original item's protection in the Health Interface slot (freeing Outer Clothing) and costs the original item plus 2 Titanium-Aluminum Alloy.
+See [Chest Implants](Chest-Implants.md) for full details. Every armor or harness implant gives two-thirds of the original item's protection in the Health Interface slot (freeing Outer Clothing) and costs the original item plus 2 Titanium-Aluminum Alloy.
 
 | Implant | Original item | Protection comparison (original -> implant) | Special rule |
 |---|---|---|---|
 | **Subdermal Body Armor** | Vanilla Body Armor (480, Outer Clothing) | Torso only, deflects projectiles; burn 0.90x -> 0.93x; blunt/lacerations/gunshot 0.30x -> 0.53x; bite/explosions 0.50x -> 0.67x; bleeding 0.20x -> 0.47x | Craft-only (780, Weapons 50, 30 s); deconstructs back to Body Armor |
 | **Subdermal Descendant Armor** | DLC Body Armor (Descendants) (500, Outer Clothing) | Identical to Subdermal Body Armor (originals share identical stats) | Craft-only at Descendant Fabricator (800, Weapons 50, 30 s); deconstructs back to Body Armor (Descendants) |
 | **Integrated Safety Harness** | Vanilla Safety Harness (120, Outer Clothing, Safety First talent) | Torso + all 6 arm/hand limbs; lacerations 0.10x -> 0.40x; burns 0.10x -> 0.40x; stun 0.25x -> 0.50x; flow resistance 90% -> 60% | No talent needed (420, Mechanical 50, 30 s); deconstructs back to Safety Harness; **with LuaCs, wearing both harnesses caps their combined flow resistance at 95%** (100% without LuaCs) |
+
+## Medical implants
+
+See [Chest Implants](Chest-Implants.md#medical-implants) for full details. They take the Health Interface slot, give no protection, and are craft-only at the Medical Fabricator. Not run in game.
+
+| Implant | Compared with | Key difference | Cost |
+|---|---|---|---|
+| **Subdermal Regenerator** | Hammerhead Matriarch gene at its weakest (healdamage, strength 0-20) | Heals 0.01 wound damage and 0.0025 bleeding every 0.1 s as the gene does, plus 0.01 burns (the gene heals none) | 560; Medical 50, 30 s; 2 Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine |
+| **Subdermal Immuno-Enhancer** | Broad-spectrum Antibiotics (60) | Husk infection resistance kept at 600 and infected wounds cleared at 1.25 per second while worn; no organ damage; does not reduce husk infection; Drunk Vulnerability held at about 10 (drinks about 50% stronger) | 350; Medical 40, 20 s; 2 Antibiotics, 1 FPGA Circuit, 1 Alloy |
+| **Tracheal Calyxanide Infuser** | Calyxanide (510); Husk Symbiosis | Husk infection removed at 1000 per second, as Husk Symbiosis does, and resistance kept at 600: full husk immunity while worn; Husk Symbiosis untouched; no wound clearing, no alcohol sensitivity | 1450; Medical 60, 30 s; 1 Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit |
 
 See also: [Home](Home.md), [Install and Multiplayer](Install-and-Multiplayer.md).
 

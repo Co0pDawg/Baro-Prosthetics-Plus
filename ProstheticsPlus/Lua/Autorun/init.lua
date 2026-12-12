@@ -67,7 +67,7 @@
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
-ProstheticsPlus.VERSION = "1.0.3"
+ProstheticsPlus.VERSION = "1.0.4"
 
 function ProstheticsPlus.Log(message)
     print("[ProstheticsPlus] " .. message)

@@ -74,12 +74,20 @@
   <entitydescription.thermallighteyes>Eye prosthetics with thermal vision and a built in flashlight: hold the aim key to light the beam. Made from flashlight eyes and thermal eyes.</entitydescription.thermallighteyes>
   <entityname.medicscannereyes>Ocular Medical Scanners</entityname.medicscannereyes>
   <entitydescription.medicscannereyes>Eye prosthetics with a built in health scanner: shows the health of nearby characters while worn, leaving the head slot free.</entitydescription.medicscannereyes>
+  <entityname.omnipeepereyes>Ocular Omni-Peepers</entityname.omnipeepereyes>
+  <entitydescription.omnipeepereyes>Eye prosthetics with thermal vision, a built in flashlight and a health scanner: hold the aim key to light the beam; shows the health of nearby characters while worn. Made from Ocular Thermal Illuminators and Ocular Medical Scanners.</entitydescription.omnipeepereyes>
   <entityname.chestimplant_bodyarmor>Subdermal Body Armor</entityname.chestimplant_bodyarmor>
   <entitydescription.chestimplant_bodyarmor>Body armor plating set under the skin, with two thirds of a body armor's protection. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_bodyarmor>
   <entityname.chestimplant_bodyarmordescendant>Subdermal Descendant Armor</entityname.chestimplant_bodyarmordescendant>
   <entitydescription.chestimplant_bodyarmordescendant>Descendant armor plating set under the skin, with two thirds of a Descendant body armor's protection. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_bodyarmordescendant>
   <entityname.chestimplant_safetyharness>Integrated Safety Harness</entityname.chestimplant_safetyharness>
   <entitydescription.chestimplant_safetyharness>A safety harness built into the body, with two thirds of a safety harness's protection and flow resistance. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_safetyharness>
+  <entityname.chestimplant_regenerator>Subdermal Regenerator</entityname.chestimplant_regenerator>
+  <entitydescription.chestimplant_regenerator>A regenerative implant set under the skin that slowly heals wounds, bleeding and burns while worn. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_regenerator>
+  <entityname.chestimplant_immunoenhancer>Subdermal Immuno-Enhancer</entityname.chestimplant_immunoenhancer>
+  <entitydescription.chestimplant_immunoenhancer>Trickles broad-spectrum antibiotics into the bloodstream while worn: clears infected wounds and keeps up a resistance to husk infection, but leaves a slight sensitivity to alcohol. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_immunoenhancer>
+  <entityname.throatimplant_calyxanide>Tracheal Calyxanide Infuser</entityname.throatimplant_calyxanide>
+  <entitydescription.throatimplant_calyxanide>The husk parasite settles in the throat; this implant releases trace Calyxanide there, so the wearer cannot be infected by husks while it is worn. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.throatimplant_calyxanide>
   <entityname.scooterleg_descendant>Cybernetic Descendant Scooter Leg</entityname.scooterleg_descendant>
   <entitydescription.scooterleg_descendant>A Descendant leg prosthetic with an underwater scooter motor attached. Walks and swims faster while it holds a charged battery cell.</entitydescription.scooterleg_descendant>
   <!-- The DLC's arm description names three tools; this lists all six (DLC Content/Texts/English/EnglishDLCFinal.xml). -->

@@ -1,4 +1,4 @@
-"""Tests for tests/checks/eyes.py (the two eye items) on the real item file.
+"""Tests for tests/checks/eyes.py (the three eye items) on the real item file.
 
 Run from the repo root with ``python -m unittest discover -s tests -p "test_*.py"``
 (or pytest, or ``python tests/test_eyes.py``). Most tests run the checks on the real
@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticsPlus"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
 DLC = "%ModDir%/Content"
-LIGHT, MEDIC = eyes.THERMAL_LIGHT_ID, eyes.MEDIC_ID
+LIGHT, MEDIC, OMNI = eyes.THERMAL_LIGHT_ID, eyes.MEDIC_ID, eyes.OMNI_ID
 
 # The DLC eyes (DLC Prosthetics.xml:155-231, loot entries and comments left out) and the
 # vanilla health scanner (medic_gear.xml:3-31): the parts the checks read.
@@ -144,17 +144,20 @@ def problems_of(
     """Return the problems of a copy of an eye item after ``change``.
 
     Args:
-        identifier: ``thermallighteyes`` or ``medicscannereyes``.
+        identifier: ``thermallighteyes``, ``medicscannereyes`` or ``omnipeepereyes``.
         change: Breaks the copy of the item.
-        game: Changes the stand-in game items, as a game update would.
+        game: Changes the stand-in game items, as a game update would; for the
+            Omni-Peepers the mod's two eyes are among them.
     """
     element = item(identifier)
     change(element)
     items = stand_ins()
+    if identifier == OMNI:
+        items.update({LIGHT: item(LIGHT), MEDIC: item(MEDIC)})
     game(items)
     index = engine.GameIndex(items=items)
-    check = eyes.check_thermal_light if identifier == LIGHT else eyes.check_medic
-    return list(check(element, index, identifier))
+    checks = {LIGHT: eyes.check_thermal_light, MEDIC: eyes.check_medic, OMNI: eyes.check_omni}
+    return list(checks[identifier](element, index, identifier))
 
 
 def has(problems: list[str], text: str) -> bool:
@@ -165,15 +168,17 @@ def has(problems: list[str], text: str) -> bool:
 class CleanTest(unittest.TestCase):
     """The real item file passes every check against the stand-ins."""
 
-    def test_both_eyes_are_clean(self) -> None:
+    def test_every_eye_is_clean(self) -> None:
         """Each eye item passes its checks."""
         assert problems_of(LIGHT) == []
         assert problems_of(MEDIC) == []
+        assert problems_of(OMNI) == []
 
     def test_written_as_new_items(self) -> None:
-        """No eye is an <Override> or a variant."""
+        """Three eyes, none an <Override> or a variant."""
         root = engine.parse_xml(PACKAGE / "Items" / "eyes.xml")
-        assert [o for _, o in engine.loaded_prefabs(root)] == [False, False]
+        assert [o for _, o in engine.loaded_prefabs(root)] == [False, False, False]
+        assert sorted(EYES) == sorted(eyes.REQUIRED_IDS)
 
 
 class ThermalLightTest(unittest.TestCase):
@@ -481,6 +486,127 @@ class MedicTest(unittest.TestCase):
         assert has(problems_of(MEDIC, more), "want one Deconstruct giving [('fpgacircuit'")
 
 
+class OmniTest(unittest.TestCase):
+    """Each Ocular Omni-Peepers rule names its break."""
+
+    def test_copied_parts(self) -> None:
+        """The illuminators' look, Wearable, beam and AI target, unchanged."""
+        problems = problems_of(
+            OMNI, lambda e: e.find("Holdable/LightComponent").set("range", "600")
+        )
+        assert has(problems, "<Holdable> differs from thermallighteyes'")
+        problems = problems_of(
+            OMNI, lambda e: e.find("Wearable").attrib.pop("AllowUseWhenWorn")
+        )
+        assert has(problems, "<Wearable> differs from thermallighteyes'")
+        problems = problems_of(OMNI, lambda e: e.remove(e.find("AiTarget")))
+        assert has(problems, "<AiTarget> count 0 vs thermallighteyes's 1")
+
+        def dimmer(items: dict[str, ET.Element]) -> None:
+            items[LIGHT].find("Holdable/LightComponent").set("range", "700")
+
+        assert has(problems_of(OMNI, game=dimmer), "<Holdable> differs from thermall")
+
+    def test_two_status_huds_scanner_first(self) -> None:
+        """The scanner's HUD (glow off) first, then the thermal view, each unchanged."""
+        huds = EYES[OMNI].findall("StatusHUD")
+        assert [h.get("thermalgoggles") for h in huds] == [None, "true"]
+        assert huds[0].get("overlaycolor") == eyes.OMNI_SCANNER_OVERLAY
+        assert eyes.OMNI_SCANNER_OVERLAY.split(",")[3] == "0"
+
+        def swapped(element: ET.Element) -> None:
+            first, second = element.findall("StatusHUD")
+            element.remove(first)
+            element.append(first)
+            assert element.findall("StatusHUD")[0] is second
+
+        problems = problems_of(OMNI, swapped)
+        assert has(problems, "StatusHUD 1 differs from medicscannereyes'")
+        assert has(problems, "StatusHUD 2 differs from thermallighteyes'")
+        problems = problems_of(
+            OMNI, lambda e: e.find("StatusHUD").set("overlaycolor", "72,119,72,120")
+        )
+        assert has(problems, "StatusHUD 1 differs from medicscannereyes'")
+        problems = problems_of(
+            OMNI, lambda e: e.findall("StatusHUD")[1].set("range", "2000")
+        )
+        assert has(problems, "StatusHUD 2 differs from thermallighteyes'")
+        problems = problems_of(OMNI, lambda e: e.remove(e.findall("StatusHUD")[1]))
+        assert has(problems, "want 2 StatusHUDs (the scanner's, then the thermal view), found 1")
+
+        def scanner(items: dict[str, ET.Element]) -> None:
+            items[MEDIC].find("StatusHUD").set("range", "800")
+
+        assert has(problems_of(OMNI, game=scanner), "StatusHUD 1 differs from medicsc")
+
+    def test_price(self) -> None:
+        """The two eyes' base prices summed, sold nowhere."""
+        problems = problems_of(OMNI, lambda e: e.find("Price").set("baseprice", "1250"))
+        assert has(problems, "want one Price with baseprice 1300")
+
+        def dearer(items: dict[str, ET.Element]) -> None:
+            items[MEDIC].find("Price").set("baseprice", "300")
+
+        assert has(problems_of(OMNI, game=dearer), "baseprice 1350")
+        problems = problems_of(OMNI, lambda e: e.find("Price").attrib.pop("sold"))
+        assert has(problems, 'its Price needs sold="false"')
+
+    def test_recipe(self) -> None:
+        """Descendant fabricator, 20 s, medical 40, one of each mod eye."""
+        problems = problems_of(
+            OMNI, lambda e: e.find("Fabricate").set("suitablefabricators", "medicalfabricator")
+        )
+        assert has(problems, "want ['descendantfabricator']")
+        problems = problems_of(
+            OMNI, lambda e: e.find("Fabricate/RequiredSkill").set("level", "30")
+        )
+        assert has(problems, "RequiredSkills are [('medical', 30.0)], want [('medical', 40.0)]")
+        problems = problems_of(
+            OMNI, lambda e: e.find("Fabricate").set("requiredtime", "10")
+        )
+        assert has(problems, "requiredtime is 10.0, want 20.0")
+        problems = problems_of(
+            OMNI, lambda e: e.find("Fabricate/RequiredItem[2]").set("identifier", "healthscanner")
+        )
+        assert has(problems, "want [('thermallighteyes', 1), ('medicscannereyes', 1)]")
+
+    def test_deconstruct(self) -> None:
+        """Both eyes' outputs together, at the illuminators' time."""
+        problems = problems_of(
+            OMNI, lambda e: e.find("Deconstruct").remove(e.findall("Deconstruct/Item")[-1])
+        )
+        assert has(problems, "want one Deconstruct giving [('aluminium', 1)")
+        problems = problems_of(OMNI, lambda e: e.find("Deconstruct").set("time", "10"))
+        assert has(problems, "Deconstruct time is [10.0], want thermallighteyes's [20.0]")
+
+    def test_root_and_tint(self) -> None:
+        """The illuminators' root but a medical category; its own violet tint."""
+        problems = problems_of(OMNI, lambda e: e.set("category", "Equipment"))
+        assert has(problems, "category is 'Equipment', want 'Equipment,Medical' (pinned)")
+        problems = problems_of(OMNI, lambda e: e.set("Tags", "smallitem,tool,prosthetic"))
+        assert has(problems, "want 'smallitem,tool,provocative,prosthetic' (thermallighteyes)")
+
+        def amber(element: ET.Element) -> None:
+            for key in ("InventoryIconColor", "SpriteColor"):
+                element.set(key, eyes.PACKAGE_TINTS[LIGHT])
+
+        assert has(problems_of(OMNI, amber), "no other item's")
+
+    def test_missing_eye(self) -> None:
+        """Without the mod's eyes to compare with, the check says so."""
+        def gone(items: dict[str, ET.Element]) -> None:
+            del items[MEDIC]
+
+        assert has(problems_of(OMNI, game=gone), "the mod lacks thermallighteyes or medicscannereyes")
+
+    def test_with_mod_items_leaves_the_index(self) -> None:
+        """The merged index holds the mod's items; the game index is not changed."""
+        index = engine.GameIndex(items=stand_ins())
+        defined = {LIGHT: ("Items/eyes.xml", item(LIGHT), False)}
+        merged = eyes.with_mod_items(index, defined)
+        assert LIGHT in merged.items and LIGHT not in index.items
+
+
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
 class InstalledGameTest(unittest.TestCase):
     """The real eyes against the installed game and DLC."""
@@ -497,7 +623,7 @@ class InstalledGameTest(unittest.TestCase):
         return list(eyes.check_part(defined, GAME_DIR, PACKAGE, self.index, set()))
 
     def test_clean(self) -> None:
-        """Both eyes pass against the installed DLC eyes and health scanner."""
+        """All three eyes pass against the installed DLC eyes and health scanner."""
         assert self.run_part() == []
 
     def test_only_eyes(self) -> None:
