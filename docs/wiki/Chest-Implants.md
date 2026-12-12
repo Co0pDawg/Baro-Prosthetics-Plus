@@ -9,7 +9,7 @@ The three armor and harness implants were run in game on 2026-12-10 (single play
 - **Slot:** Health Interface (the same slot as eye prosthetics and the Gene Splicer). You install and remove them by hand in the health window; no amputation or surgery is required.
 - **One slot in vanilla:** Because Barotrauma has one Health Interface slot, you cannot wear a chest implant at the same time as an [eye prosthetic](Eyes.md) or a Gene Splicer. A separate mod, Health Interface Second Slot (not yet published), is planned to add a second slot.
 - **Two-thirds protection:** Every armor or harness implant provides two-thirds of the original item's damage reduction and water-flow resistance.
-- **Look:** Each implant adds a small tinted port on the chest with a faint glow (range 12, no shadows). It does not attract monsters. Outer armor draws over the port, and a diving suit hides the port (its faint glow still shows).
+- **Look:** Each implant adds a small tinted port on the chest (the Calyxanide Infuser's at the throat) with a faint glow (range 12, no shadows). It does not attract monsters. Outer armor draws over the port, and a diving suit hides the port (its faint glow still shows).
 - **LuaCs requirement:** All six implants work without Lua For Barotrauma (LuaCs). With LuaCs enabled, the **harness cap** applies when wearing both the Integrated Safety Harness and a vanilla Safety Harness.
 
 ## How to get them

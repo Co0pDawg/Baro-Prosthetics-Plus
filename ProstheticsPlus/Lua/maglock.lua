@@ -7,8 +7,10 @@
 -- it does nothing (:1008); otherwise, for each character in the impacted submarine whose KnockbackCooldownTimer is
 -- not above 0 (:1046-1049), it sets the timer to Character.KnockbackCooldown (:1051, 5 s, Character.cs:1120),
 -- pushes every limb and, unless the character holds a ladder or sits at a Controller, its collider, and at
--- MaxCollisionImpact or more adds impact damage and up to 2 s of stun (:1053-1077). The timer counts down each
--- update (Character.cs:3778). So a character whose timer is above 0 is skipped whole.
+-- MaxCollisionImpact or more adds impact damage and up to 1 s of stun (:1053-1077: the stun is 0.2 x the impulse's
+-- length, at most 2, :1076, and the impulse is clamped to length MaxCollisionImpact, 5, :1011; the engine's comment
+-- at :1072 says 2 s). The timer counts down each update (Character.cs:3778). So a character whose timer is above
+-- 0 is skipped whole.
 --   * A Before-patch on ApplyImpact (private; Hook.Patch resolves non-public instance methods, LuaPatcherService.cs:
 --     300, 327, and hands the arguments over by name, :476-490) looks, for that impact, at each character in the
 --     instance's submarine (SubmarineBody.Submarine, SubmarineBody.cs:112-114) that wears the leg in a leg prosthetic
@@ -21,9 +23,11 @@
 --     a Controller whose LimbPositions is not empty) the collider push, the impact damage and the stun
 --     (SubmarineBody.cs:1059-1068). Such a wearer absorbs nothing, so it is neither braced nor charged and is left
 --     to the game. The members are Character.SelectedItem and SelectedSecondaryItem (Character.cs:1331, :1386),
---     Item.IsLadder (Item.cs:1282) and Controller.LimbPositions (Controller.cs:93, a List`1 that reaches Lua as a
---     table, LuaUserDataService.cs:41-45); the Controller is found by its Name in Item.Components, as
---     Lua/flare.lua finds a RangedWeapon.
+--     Item.IsLadder (Item.cs:1282) and Controller.LimbPositions (Controller.cs:93, declared IEnumerable<LimbPos>; its
+--     getter returns the same List`1 field each time, :38, which MoonSharp converts to a table unless a mod has
+--     registered that List type: LuaUserDataService.cs:41-45 notes registering List`1 changes the default
+--     conversion). The game reads only the item's first Controller (Item.GetComponent, Item.cs:1874-1878), so the
+--     first component whose Name is "Controller" in any case decides, as Lua/flare.lua finds a RangedWeapon by Name.
 --   * The cost, a share of the cell's full condition: M.MIN_COST at MinCollisionImpact rising linearly to
 --     M.MAX_COST at MaxCollisionImpact and above. A cell that cannot pay the whole cost pays nothing and the
 --     character is thrown as normal; with two legs worn, the first leg (right, then left) whose cell can pay pays.
@@ -37,8 +41,10 @@
 -- MinCollisionImpact and MaxCollisionImpact are private constants, unreachable from Lua, so they are copied here
 -- (SubmarineBody.cs:37, :39; tests/lua/maglock.lua pins them); KnockbackCooldown is public and read from the game,
 -- with the copied 5 as a fallback. Without LuaCs the leg is a plain Cybernetic Leg with an unused battery slot.
--- Every engine read is wrapped: a failure for one character skips that character (logged once); a failure in the
--- install or outside a character logs "mag-lock leg off: <error>" once and turns the feature off.
+-- Every engine read is wrapped: a failure for one character skips that character (each distinct error logged once,
+-- up to M.MAX_WARNINGS of them); a list from the game that is neither a table nor readable by Count is read as
+-- empty (logged once); a failure in the install or outside a character logs "mag-lock leg off: <error>" once and
+-- turns the feature off.
 
 local UAP = ProstheticsPlus
 local M = UAP.MagLock or {}
@@ -58,6 +64,8 @@ M.KNOCKBACK_COOLDOWN = 5.0
 -- The share of a full cell one absorbed impact costs, at MIN_IMPACT and at MAX_IMPACT and above.
 M.MIN_COST = 0.05
 M.MAX_COST = 0.15
+-- How many distinct "skipped a character" errors are logged per install.
+M.MAX_WARNINGS = 5
 
 -- Turns the Mag-Lock leg off for the session, logging the reason once.
 function M.fail(err)
@@ -104,11 +112,32 @@ local function has_any(list)
     return list() ~= nil
 end
 
--- Whether `item` has a Controller component with limb positions.
+-- A list from the game as an array. A table (MoonSharp's default conversion) goes through UAP.to_array; anything
+-- else non-nil (a CLR list another mod registered as userdata) is walked by Count with 0-based indexing. When it
+-- has no Count or the walk fails, `what` is logged once (M.list_warned) and the list is read as empty.
+local function list_of(value, what)
+    if value == nil then return {} end
+    if type(value) == "table" then return UAP.to_array(value) end
+    local out = {}
+    local ok = pcall(function()
+        local count = tonumber(value.Count)
+        if count == nil then error("no Count") end
+        for i = 0, count - 1 do out[#out + 1] = value[i] end
+    end)
+    if ok then return out end
+    if not M.list_warned then
+        M.list_warned = true
+        UAP.Log("mag-lock leg could not read " .. what)
+    end
+    return {}
+end
+
+-- Whether `item`'s first Controller component (Name compared in any case) has limb positions.
 local function has_limb_positions(item)
     if item == nil then return false end
-    for _, component in ipairs(UAP.to_array(item.Components)) do
-        if tostring(component.Name) == "Controller" and has_any(component.LimbPositions) then return true end
+    local what = "an item's components; that item does not count as a station"
+    for _, component in ipairs(list_of(item.Components, what)) do
+        if tostring(component.Name):lower() == "controller" then return has_any(component.LimbPositions) end
     end
     return false
 end
@@ -140,18 +169,19 @@ function M.paying_cell(character, share)
         if cell ~= nil and cell.Removed ~= true then
             local condition = tonumber(cell.Condition) or 0
             local cost = share * (tonumber(cell.MaxCondition) or 0)
-            if condition > 0 and cost > 0 and condition >= cost then return cell, cost end
+            if cost > 0 and condition >= cost then return cell, cost end
         end
     end
     return nil
 end
 
--- Absorbs the impact for `character` when it qualifies; returns true when it did.
+-- Absorbs the impact for `character` when it qualifies; returns true when it did. The worn leg's cell is found
+-- first, so a character without one is never read further.
 function M.brace(character, share)
     if (tonumber(character.KnockbackCooldownTimer) or 0) > 0 then return false end
-    if not M.is_standing(character) or M.is_holding_on(character) then return false end
     local cell, cost = M.paying_cell(character, share)
     if cell == nil then return false end
+    if not M.is_standing(character) or M.is_holding_on(character) then return false end
     character.KnockbackCooldownTimer = M.cooldown()
     if M.authoritative then cell.Condition = (tonumber(cell.Condition) or 0) - cost end
     return true
@@ -178,16 +208,21 @@ function M.on_impact(instance, ptable)
         if submarine == nil then return end
         local sub_id = submarine.ID
         local share = M.cost_share(impact)
-        for _, character in ipairs(UAP.to_array(Character.CharacterList)) do
+        local characters = list_of(Character.CharacterList, "the character list; no one is braced")
+        for _, character in ipairs(characters) do
             local done, bad = pcall(function()
                 if character.Removed == true then return end
                 local where = character.Submarine
                 if where == nil or where.ID ~= sub_id then return end
                 M.brace(character, share)
             end)
-            if not done and not M.warned then
-                M.warned = true
-                UAP.Log("mag-lock leg skipped a character: " .. tostring(bad))
+            if not done then
+                local text = tostring(bad)
+                if M.warned[text] == nil and M.warned_count < M.MAX_WARNINGS then
+                    M.warned[text] = true
+                    M.warned_count = M.warned_count + 1
+                    UAP.Log("mag-lock leg skipped a character: " .. text)
+                end
             end
         end
     end)
@@ -200,7 +235,9 @@ end
 -- A failure turns the feature off.
 function M.install(authoritative)
     M.enabled = true
-    M.warned = false
+    M.warned = {}
+    M.warned_count = 0
+    M.list_warned = false
     M.cooldown_value = nil
     M.authoritative = authoritative == true
     local ok, err = pcall(function()

@@ -10,6 +10,8 @@
 --     MaxCondition, Removed).
 --   * A selected item (SelectedItem, SelectedSecondaryItem) has IsLadder and Components, each with a Name; a
 --     Controller's LimbPositions is a table (a List`1 converted by MoonSharp) or an iterator function.
+--   * world.character_list, when set, gives Character.CharacterList (a userdata from clr_list, or io.stdout as a
+--     value that cannot be read as a list).
 --   * impact(sub, strength) is the game's SubmarineBody.ApplyImpact (SubmarineBody.cs:1006-1080): the Before-patches
 --     run first with the instance and the arguments by name; then, unless the strength is below
 --     MinCollisionImpact or the direction is invalid, each character in that submarine whose timer is not above 0
@@ -74,6 +76,7 @@ local function install_stubs()
         __index = function(_, key)
             if key == "CharacterList" then
                 if world.list_fails then error("character list unreadable", 0) end
+                if world.character_list then return world.character_list() end
                 local out = {}
                 for i, character in ipairs(world.characters) do out[i] = character end
                 return out
@@ -395,7 +398,8 @@ test("a wearer the game treats as holding on is left to the game and pays nothin
             c.SelectedItem = selected({ controller({ { LimbType = 1 }, { LimbType = 2 } }) })
         end },
         { "at a station (limb positions as an iterator)", function(c)
-            -- Each read of the property hands over a fresh enumerator, as the game's getter does.
+            -- Each read of the property hands over a fresh iterator; this stub models only the iterator shape (the
+            -- game's getter itself returns the same List each time, Controller.cs:93 and :38).
             local station = setmetatable({ Name = "Controller" }, { __index = function(_, key)
                 if key ~= "LimbPositions" then return nil end
                 local given = false
@@ -406,6 +410,9 @@ test("a wearer the game treats as holding on is left to the game and pays nothin
                 end
             end })
             c.SelectedItem = selected({ station })
+        end },
+        { "at a station (Controller named in lower case)", function(c)
+            c.SelectedItem = selected({ { Name = "controller", LimbPositions = { { LimbType = 1 } } } })
         end },
     }
     for _, case in ipairs(cases) do
@@ -430,6 +437,9 @@ test("a selected item without a placing Controller does not count as holding on"
         end },
         { "a ladder as the selected item, not the secondary one", function(c)
             c.SelectedItem = selected({}, true)
+        end },
+        { "a first Controller without limb positions before one with them (the game reads the first)", function(c)
+            c.SelectedItem = selected({ controller({}), controller({ { LimbType = 1 } }) })
         end },
     }
     for _, case in ipairs(cases) do
@@ -462,6 +472,102 @@ test("a multiplayer client braces the wearer but leaves the cell to the server",
 end)
 
 -- Failures ----------------------------------------------------------------------------------------------------
+
+-- A userdata answering Count and 0-based entries, as a CLR list reaches Lua when a mod has registered its type
+-- (MoonSharp then hands it over as userdata, not a table). A closed file handle is the userdata; its metatable is
+-- replaced for that one object only.
+local function clr_list(entries)
+    local handle = assert(io.open(mod_dir .. "/Lua/maglock.lua", "r"))
+    handle:close()
+    debug.setmetatable(handle, { __index = function(_, key)
+        if key == "Count" then return #entries end
+        if type(key) == "number" then return entries[key + 1] end
+        return nil
+    end })
+    return handle
+end
+
+-- Makes `character`'s AnimController read raise `text`, as a userdata member read can.
+local function unreadable_anim(character, text)
+    character.AnimController = nil
+    setmetatable(character, { __index = function(_, key)
+        if key == "AnimController" then error(text, 0) end
+        return nil
+    end })
+end
+
+test("a character list that reaches Lua as a registered CLR list is walked by Count", function()
+    local _, sub, crew, cell = setup()
+    local other = add_character("other", sub)
+    world.character_list = function() return clr_list({ other, crew }) end
+    impact(sub, 5)
+    check("crew braced", not thrown("crew"))
+    near("crew paid", cell.Condition, 85)
+    check("other thrown", thrown("other"))
+    eq("nothing logged", logged("could not read"), 0)
+end)
+
+test("components that reach Lua as a registered CLR list are walked by Count", function()
+    local M, _, crew = setup()
+    crew.SelectedItem = { IsLadder = false, Components = clr_list({ controller({ { LimbType = 1 } }) }) }
+    check("holding on", M.is_holding_on(crew))
+    crew.SelectedItem = { IsLadder = false, Components = clr_list({ controller({}) }) }
+    check("no limb positions: not holding on", not M.is_holding_on(crew))
+    eq("nothing logged", logged("could not read"), 0)
+end)
+
+test("a character list that cannot be read is empty and logged once", function()
+    local M, sub, _, cell = setup()
+    world.character_list = function() return io.stdout end
+    for _ = 1, 3 do impact(sub, 5) end
+    check("thrown as the game has it", thrown("crew"))
+    near("cell untouched", cell.Condition, 100)
+    eq("logged once", logged("mag-lock leg could not read the character list"), 1)
+    eq("still on", M.enabled, true)
+end)
+
+test("components that cannot be read count as no station, logged once", function()
+    local M, sub, crew, cell = setup()
+    crew.SelectedItem = { IsLadder = false, Components = io.stdout }
+    check("not holding on", not M.is_holding_on(crew))
+    crew.KnockbackCooldownTimer = 0
+    impact(sub, 5)
+    check("braced", not thrown("crew"))
+    near("paid", cell.Condition, 85)
+    eq("logged once", logged("mag-lock leg could not read an item's components"), 1)
+end)
+
+test("a character without the leg is not read past its inventory: no error, no log", function()
+    local _, sub = setup()
+    local plain = add_character("plain", sub)
+    unreadable_anim(plain, "anim unreadable")
+    impact(sub, 5)
+    check("thrown as the game has it", thrown("plain"))
+    eq("nothing logged", logged("mag-lock leg skipped a character"), 0)
+end)
+
+test("each distinct character error is logged once, up to five", function()
+    local M, sub = setup()
+    world.read_fails = "bad"
+    add_character("bad", sub)
+    add_character("bad", sub)
+    local wearer = add_character("wearer", sub)
+    wearer.slots.RightLegProsthetic = new_leg("maglockleg", new_cell(100))
+    unreadable_anim(wearer, "anim unreadable")
+    impact(sub, 5)
+    eq("the same text twice: once", logged("mag-lock leg skipped a character: inventory unreadable"), 1)
+    eq("a wearer's later, different error: logged", logged("mag-lock leg skipped a character: anim unreadable"), 1)
+    for i = 1, M.MAX_WARNINGS + 1 do
+        local c = add_character("w" .. i, sub)
+        c.slots.RightLegProsthetic = new_leg("maglockleg", new_cell(100))
+        unreadable_anim(c, "error " .. i)
+    end
+    for _, c in ipairs(world.characters) do rawset(c, "KnockbackCooldownTimer", 0) end
+    impact(sub, 5)
+    eq("five distinct texts in all", logged("mag-lock leg skipped a character"), 5)
+    eq("the cap is five", M.MAX_WARNINGS, 5)
+    eq("still on", M.enabled, true)
+end)
 
 test("one unreadable character is skipped, logged once; the others are braced", function()
     local M, sub = setup()

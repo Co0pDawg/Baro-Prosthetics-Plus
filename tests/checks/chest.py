@@ -42,6 +42,9 @@ the installed afflictions (the ``<Afflictions>`` files Vanilla.xml registers, re
 * its Wearable holds only OnWearing StatusEffects on the Character and its port sprite,
   in the health interface slot only, with the port, glow and root rules above (the
   Infuser's port on the head, at the torso port's size, ``ignorelimbscale``);
+* each StatusEffect holds only Affliction, ReduceAffliction and Conditional children
+  (``EFFECT_CHILDREN``), the first two setting only ``ENTRY_ATTRIBUTES``, so nothing the
+  comparison below ignores can change what it does;
 * its effects are ``wanted_effects``: the Regenerator the ``healdamage`` gene's weakest
   tick plus burns at its damage rate; the Immuno-Enhancer ``huskinfectionresistance``
   topped up to its maximum, ``infection`` cleared at the antibiotics' success rate and
@@ -78,10 +81,12 @@ from checks.eyes import (
     PACKAGE_TINTS,
     UNTINTED,
     Recipe,
+    check_copied_parts,
     check_deconstruct,
     check_price,
     check_recipe,
     comparable,
+    deconstruct_times,
     with_mod_items,
 )
 from checks.medic_arm import TINT_ATTRIBUTES, base_price
@@ -170,6 +175,10 @@ MEDICAL_CHILDREN = ("statuseffect", "sprite")
 EFFECT_TYPE = "onwearing"
 EFFECT_TARGET = "character"
 EFFECT_ATTRIBUTES = ("type", "target", "interval", "disabledeltatime")
+# A medical implant's StatusEffect children (the ones ``effect_of`` compares), and the
+# Affliction and ReduceAffliction attributes ``entry_of`` reads.
+EFFECT_CHILDREN = ("affliction", "reduceaffliction", "conditional")
+ENTRY_ATTRIBUTES = ("identifier", "type", "amount")
 # The afflictions the effects are read from or must leave alone.
 HEAL_GENE = "healdamage"
 HUSK = "huskinfection"
@@ -653,6 +662,17 @@ def check_effects(
         extra = sorted(k for k in effect.attrib if k.lower() not in EFFECT_ATTRIBUTES)
         if extra:
             yield f"{label}: StatusEffect {number} sets {extra}"
+        for child in effect:
+            tag = child.tag.lower()
+            if tag not in EFFECT_CHILDREN:
+                yield (
+                    f"{label}: StatusEffect {number} has <{child.tag}>; only Affliction, "
+                    "ReduceAffliction and Conditional are compared"
+                )
+            elif tag != "conditional":
+                unread = sorted(k for k in child.attrib if k.lower() not in ENTRY_ATTRIBUTES)
+                if unread:
+                    yield f"{label}: StatusEffect {number} <{child.tag}> sets {unread}"
     want, problems = wanted_effects(identifier, afflictions, index)
     yield from (f"{label}: {problem}" for problem in problems)
     mine = [effect_of(e) for e in effects]
@@ -729,24 +749,13 @@ def check_medical(
     yield from check_afflictions_named(item, afflictions, label)
     root = ET.Element("Item", MEDICAL_ROOT)
     yield from check_root_and_tint(item, root, identifier, label)
-    icon = index.items.get(spec.icon)
-    mine_icon = children(comparable(item), "InventoryIcon")
-    their_icon = children(comparable(icon), "InventoryIcon") if icon is not None else []
-    if len(mine_icon) != 1 or len(their_icon) != 1:
-        yield (
-            f"{label}: <InventoryIcon> count {len(mine_icon)} vs {spec.icon}'s "
-            f"{len(their_icon)}"
-        )
-    else:
-        difference = diff_elements(mine_icon[0], their_icon[0])
-        if difference is not None:
-            yield f"{label}: <InventoryIcon> differs from {spec.icon}'s: {difference}"
+    yield from check_copied_parts(item, [("InventoryIcon", spec.icon)], index, label)
     yield from check_price(item, ingredient_price(spec.recipe.ingredients, index), label)
     yield from check_recipe(item, spec.recipe, index, label)
     yield from check_deconstruct(
         item, spec.deconstruct, spec.recipe.ingredients, index, label
     )
-    times = [parse_float(attr(d, "time")) for d in children(item, "Deconstruct")]
+    times = deconstruct_times(item)
     if times != [spec.deconstruct_time]:
         yield f"{label}: Deconstruct time is {times}, want [{spec.deconstruct_time}]"
 

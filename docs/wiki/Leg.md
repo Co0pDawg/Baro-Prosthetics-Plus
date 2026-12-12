@@ -91,7 +91,7 @@ The server needs LuaCs and the mod; it charges the cell, and the game sends the 
 | Stat | Cybernetic Leg (vanilla) | Mag-Lock Cybernetic Leg | Why |
 |---|---|---|---|
 | Slot, walking, look | Left or Right Leg Prosthetic | The same, tinted steel blue | A copy of the vanilla leg |
-| Submarine impacts | Thrown, and at the strongest impacts damaged and stunned up to 2 s (not on a ladder or at a station) | Not thrown while standing on a deck with a charged cell (LuaCs); on a ladder or at a station as vanilla, no charge | The clamps |
+| Submarine impacts | Thrown, and at the strongest impacts damaged and stunned up to 1 s (not on a ladder or at a station) | Not thrown while standing on a deck with a charged cell (LuaCs); on a ladder or at a station as vanilla, no charge | The clamps |
 | Battery | None | 1 cell; 5% to 15% of a full cell per absorbed impact | The cost of bracing |
 | Fabricate | Not craftable (bought or looted) | Fabricator, 20 s, Mechanical 40; 1 Cybernetic Leg + 2 Steel Bar + 1 FPGA Circuit | Craft-only upgrade |
 | Base value | 1000 | 1136 (not sold, not loot) | Sum of the ingredients |

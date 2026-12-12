@@ -54,6 +54,7 @@ from checks.engine import (
     parse_ints,
     resolve_item,
 )
+from checks.chest import ingredient_price
 from checks.eyes import (
     Defined,
     Recipe,
@@ -364,15 +365,8 @@ def check_maglock(leg: ET.Element, index: GameIndex, label: str) -> Iterator[str
             difference = diff_elements(wearable, theirs[limb])
             if difference is not None:
                 yield f"{label}: Wearable {limb} differs from {BASIC_LEG}'s: {difference}"
-    prices = [
-        (base_price(index.items.get(i)), n) for i, n in MAGLOCK_RECIPE.ingredients
-    ]
-    total = (
-        None
-        if any(p is None for p, _ in prices)
-        else sum(p * n for p, n in prices if p is not None)
-    )
-    yield from check_price(leg, total, label)
+    price = ingredient_price(MAGLOCK_RECIPE.ingredients, index)
+    yield from check_price(leg, price, label)
     yield from check_recipe(leg, MAGLOCK_RECIPE, index, label)
     yield from check_deconstruct(
         leg, MAGLOCK_DECONSTRUCT, MAGLOCK_RECIPE.ingredients, index, label

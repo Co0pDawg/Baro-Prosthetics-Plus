@@ -826,6 +826,25 @@ class MedicalRulesTest(unittest.TestCase):
         assert sorted(found) == ["one", "two"]
         assert len(problems) == 1 and "C.xml: cannot read the installed afflictions" in problems[0]
 
+    def test_an_uncompared_child_is_named(self) -> None:
+        """A StatusEffect child the comparison does not read (a RequiredItem) is named."""
+        problems = medical_problems(
+            IMMUNO,
+            lambda e: ET.SubElement(effect(e, 2), "RequiredItem", {"items": "antibiotics"}),
+        )
+        assert has(problems, "StatusEffect 2 has <RequiredItem>"), problems
+
+    def test_an_uncompared_entry_attribute_is_named(self) -> None:
+        """An Affliction or ReduceAffliction attribute entry_of does not read is named."""
+        problems = medical_problems(
+            IMMUNO, lambda e: effect(e, 1).find("Affliction").set("probability", "0")
+        )
+        assert has(problems, "StatusEffect 1 <Affliction> sets ['probability']"), problems
+        problems = medical_problems(
+            REGEN, lambda e: effect(e, 1).find("ReduceAffliction").set("probability", "0")
+        )
+        assert has(problems, "StatusEffect 1 <ReduceAffliction> sets ['probability']"), problems
+
 
 class PackageTest(unittest.TestCase):
     """The texts and the filelist of the real package."""
