@@ -163,7 +163,7 @@
     does not run (Holdable.cs:1686) and a light on it is never lit (LightComponent.cs:445-451). The Body is not
     in ClearAll, because a cleared element is removed even when the variant redefines it.
     The Body changes nothing else. Their Holdable has no holdpos or aimpos, so the held tool just follows the
-    hand, which is neither posed nor hidden (AnimController.cs:634-641, 719); the arm's Wearable sprites still
+    hand, which is not posed (AnimController.cs:634-641, 719); the arm's Wearable sprites still
     draw the tool, and the item's own sprite is the DLC's 1x1 transparent pixel. A repair asks only which items
     are in the hands (Repairable.cs:401-405, ItemComponent.cs:950-965), not for their bodies.
     They keep no quality: the DLC clears their Quality, and the vanilla screwdriver's and wrench's one stat,
