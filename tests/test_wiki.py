@@ -16,6 +16,7 @@ PACKAGE_DIR = REPO_ROOT / "ProstheticsPlus"
 ITEM_PAGES: dict[str, str] = {
     "eyes.xml": "Eyes.md",
     "chest.xml": "Chest-Implants.md",
+    "legs.xml": "Leg.md",
 }
 
 ARM_PAGES: frozenset[str] = frozenset(

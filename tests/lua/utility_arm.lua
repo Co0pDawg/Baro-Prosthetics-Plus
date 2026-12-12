@@ -1034,8 +1034,9 @@ scenario("the field is made accessible before it is written", function()
 end)
 
 -- The registered patches as "identifier=class.method:kind(params)", without the weapon mount's
--- (Lua/mount.lua), arm quality's (Lua/quality.lua) and the arm in front's (Lua/armdepth.lua), whose
--- registrations per game mode tests/lua/bundle.lua pins.
+-- (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in front's (Lua/armdepth.lua), the arm battery's
+-- (Lua/battery.lua) and the Mag-Lock leg's (Lua/maglock.lua), whose registrations per game mode
+-- tests/lua/bundle.lua pins.
 local MOUNT_PATCHES = {
     ["ProstheticsPlus.mountCanPut"] = true, ["ProstheticsPlus.mountSellable"] = true,
     ["ProstheticsPlus.mountContained"] = true, ["ProstheticsPlus.mountRemoved"] = true, ["ProstheticsPlus.mountSetModeBefore"] = true,
@@ -1048,6 +1049,7 @@ local MOUNT_PATCHES = {
     ["ProstheticsPlus.batteryContained"] = true, ["ProstheticsPlus.batteryRemoved"] = true,
     ["ProstheticsPlus.batteryHitBefore"] = true, ["ProstheticsPlus.batteryHitAfter"] = true,
     ["ProstheticsPlus.batteryUseBefore"] = true, ["ProstheticsPlus.batteryUseAfter"] = true,
+    ["ProstheticsPlus.maglockImpact"] = true,
 }
 -- The arm in front's client hooks (Lua/armdepth.lua), left out of the counts below.
 local DEPTH_HOOKS = {

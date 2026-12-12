@@ -90,6 +90,8 @@
   <entitydescription.throatimplant_calyxanide>The husk parasite settles in the throat; this implant releases trace Calyxanide there, so the wearer cannot be infected by husks while it is worn. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.throatimplant_calyxanide>
   <entityname.scooterleg_descendant>Cybernetic Descendant Scooter Leg</entityname.scooterleg_descendant>
   <entitydescription.scooterleg_descendant>A Descendant leg prosthetic with an underwater scooter motor attached. Walks and swims faster while it holds a charged battery cell.</entitydescription.scooterleg_descendant>
+  <entityname.maglockleg>Mag-Lock Cybernetic Leg</entityname.maglockleg>
+  <entitydescription.maglockleg>A cybernetic leg with magnetic clamps in the foot that lock to the deck when the submarine is hit, so the wearer is not thrown. Each impact drains the battery cell in the leg. Needs Lua For Barotrauma; does nothing while swimming or outside the submarine, and on a ladder or at a station it leaves you to your own grip and costs no charge.</entitydescription.maglockleg>
   <!-- The DLC's arm description names three tools; this lists all six (DLC Content/Texts/English/EnglishDLCFinal.xml). -->
   <Override>
     <entitydescription.utilityarmprosthetic>An arm prosthetic with a built in wrench, screwdriver, welding tool, plasma cutter, crowbar and flashlight.</entitydescription.utilityarmprosthetic>

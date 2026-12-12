@@ -151,6 +151,7 @@ PACKAGE_TINTS = {
     MEDIC_ID: "175,230,190,255",
     OMNI_ID: "170,120,255,255",
     "scooterleg_descendant": "225,205,170,255",
+    "maglockleg": "150,185,225,255",
 }
 UNTINTED = "255,255,255,255"
 

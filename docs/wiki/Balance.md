@@ -2,7 +2,7 @@
 
 This page collects every item in Prosthetics Plus and compares its stats, crafting cost, value, and trade-offs against the vanilla Barotrauma or Home & Harbor DLC item it extends or matches.
 
-Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants; the items new in 1.0.4 (Ocular Omni-Peepers and the three medical implants) and most items and Lua features listed here have not been run in game yet.
+Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants; the items new in 1.0.4 (Ocular Omni-Peepers, the three medical implants and the Mag-Lock Cybernetic Leg) and most items and Lua features listed here have not been run in game yet.
 
 ## Overview of all craftable and wearable items
 
@@ -22,6 +22,7 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 | **Ocular Medical Scanners** | Health Interface | Medical Fabricator or Fabricator (Descendants) | 20 s | Medical 40 | 1 Health Scanner HUD, 1 FPGA Circuit, 2 Plastic | Not sold; no loot | 250 | 20 s -> 1 FPGA Circuit, 1 Plastic |
 | **Ocular Omni-Peepers** | Health Interface | Fabricator (Descendants) | 20 s | Medical 40 | 1 Ocular Thermal Illuminators, 1 Ocular Medical Scanners | Not sold; no loot | 1300 | 20 s -> 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium, 1 FPGA Circuit, 1 Plastic |
 | **Cybernetic Descendant Scooter Leg** | Left or Right Leg Prosthetic | Fabricator (Descendants) | 20 s | Medical 50 | 1 Cybernetic Descendant Leg, 1 Underwater Scooter Leg Prosthetic | Not sold; no loot | 1200 | 15 s -> 2 Alloy, 2 Steel Bar, 1 FPGA Circuit |
+| **Mag-Lock Cybernetic Leg** | Left or Right Leg Prosthetic | Fabricator | 20 s | Mechanical 40 | 1 Cybernetic Leg, 2 Steel Bar, 1 FPGA Circuit | Not sold; no loot | 1136 | 20 s -> 2 Steel Bar, 1 FPGA Circuit |
 | **Subdermal Body Armor** | Health Interface | Fabricator | 30 s | Weapons 50 | 1 Body Armor, 2 Titanium-Aluminum Alloy | Not sold; no loot | 780 | 40 s -> 1 Body Armor |
 | **Subdermal Descendant Armor** | Health Interface | Fabricator (Descendants) | 30 s | Weapons 50 | 1 Body Armor (Descendants), 2 Titanium-Aluminum Alloy | Not sold; no loot | 800 | 40 s -> 1 Body Armor (Descendants) |
 | **Integrated Safety Harness** | Health Interface | Fabricator | 30 s | Mechanical 50 | 1 Safety Harness, 2 Titanium-Aluminum Alloy | Not sold; no loot | 420 | 20 s -> 1 Safety Harness |
@@ -253,13 +254,14 @@ See [Eyes](Eyes.md) for full details.
 | **Ocular Medical Scanners** | Vanilla Health Scanner HUD (150, Head slot) | Moves the range-500 Health Scanner HUD (fade-out 50, no battery) to the Health Interface slot; no thermal view, no beam, no monster alert; craft-only (250 base value, Medical 40, 20 s) | Frees the Head slot for a helmet at the cost of the Health Interface slot |
 | **Ocular Omni-Peepers** | Ocular Thermal Illuminators (1050) + Ocular Medical Scanners (250) | Both in one Health Interface slot: thermal view (range 3000) + aim beam (range 800, no battery) + sight range 3000 + health readouts (range 500, no green glow); craft-only (1300 base value, Medical 40, 20 s); deconstructs into both eyes' outputs | Every eye effect of the mod in the one eye slot, at the cost of both eyes |
 
-## Leg prosthetic
+## Leg prosthetics
 
 See [Leg](Leg.md) for full details.
 
 | Item | Compared with | Key difference | Why |
 |---|---|---|---|
 | **Cybernetic Descendant Scooter Leg** | DLC Cybernetic Descendant Leg (800) + DLC Underwater Scooter Leg Prosthetic (400) | Combines 0.9x bite damage, +10% movement speed, +50% swimming speed, encumbered fast-swim, -0.2/s fast-swim battery drain, and 3000 sound/sight detection; **both speed bonuses require a charged battery** (Descendant Leg needs none); craft-only (1200 base value, Medical 50, 20 s); deconstructs as Descendant Leg | Combines land and underwater leg prosthetics into one slot with the scooter leg's battery requirement |
+| **Mag-Lock Cybernetic Leg** | Vanilla Cybernetic Leg (1000) | With LuaCs, a wearer standing on a deck is not thrown, damaged or stunned by a submarine impact; each absorbed impact costs 5% to 15% of a full cell in its one battery slot; otherwise the vanilla leg; craft-only (1136 base value, Mechanical 40, 20 s); deconstructs into 2 Steel Bar and 1 FPGA Circuit; not run in game | Rewards staying on your feet in a collision, paid in battery charge |
 
 ## Chest implants and harness cap
 
@@ -283,4 +285,4 @@ See [Chest Implants](Chest-Implants.md#medical-implants) for full details. They 
 
 See also: [Home](Home.md), [Install and Multiplayer](Install-and-Multiplayer.md).
 
-Source: ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/eyes.xml, ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Lua/flare.lua, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/quality.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/eyes.xml, ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Lua/flare.lua, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Lua/maglock.lua, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/quality.lua, ProstheticsPlus/Texts/English.xml

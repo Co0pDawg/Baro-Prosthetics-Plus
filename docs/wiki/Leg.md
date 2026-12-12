@@ -1,10 +1,13 @@
-# Cybernetic Descendant Scooter Leg
+# Leg prosthetics
+
+Two leg prosthetics: the **Cybernetic Descendant Scooter Leg** and, new in 1.0.4, the **Mag-Lock Cybernetic Leg**. Neither has been run in game yet.
+
+## Cybernetic Descendant Scooter Leg
 
 The **Cybernetic Descendant Scooter Leg** combines the Home & Harbor DLC's **Cybernetic Descendant Leg** and **Underwater Scooter Leg Prosthetic** into one leg prosthetic. It looks like the Cybernetic Descendant Leg tinted warm grey, with the scooter motor mounted behind the calf. It requires no Lua For Barotrauma (LuaCs).
 
-This leg has not been run in game yet.
 
-## What it does
+### What it does
 
 - Fits either the left or right leg prosthetic slot (replacing a missing leg and foot).
 - **Bite protection:** Cuts bite-wound damage on that leg by 10% (0.9x multiplier). This works even without a battery.
@@ -17,7 +20,7 @@ This leg has not been run in game yet.
 - **Battery requirement:** Unlike the plain Cybernetic Descendant Leg, **both** speed bonuses (+10% movement and +50% swimming) require a charged, unbroken battery inside the leg. Without a battery, walking and swimming speeds are normal, and only the 10% bite-wound reduction stays active.
 - **Monster detection:** Attracts monsters at sound range 3000 and sight range 3000, matching the Underwater Scooter Leg Prosthetic.
 
-## How to get it
+### How to get it
 
 - **Fabricator:** Fabricator (Descendants)
 - **Time:** 20 seconds
@@ -28,14 +31,14 @@ This leg has not been run in game yet.
 - **Store and loot:** Not sold in stores (base value 1200) and does not spawn as loot
 - **Deconstruct:** 15 seconds -> 2 Titanium-Aluminum Alloy, 2 Steel Bar, 1 FPGA Circuit (same output as the Cybernetic Descendant Leg; any battery inside comes out with the materials)
 
-## How to use it
+### How to use it
 
 1. Equip the leg in your Left Leg or Right Leg prosthetic slot (after amputation, as with any leg prosthetic).
 2. Open the leg's single battery slot and insert a Battery Cell or Fulgurium Battery Cell.
 3. With a charged battery the leg gives +10% movement speed and +50% swimming speed. Hold sprint while swimming to swim fast, also when carrying something heavy; fast swimming is what drains the battery.
 4. Recharge or swap the battery cell when it runs dry. You can wear two scooter legs if both legs are replaced.
 
-## Compared with vanilla
+### Compared with vanilla
 
 | Stat | Home & Harbor DLC | Cybernetic Descendant Scooter Leg | Why |
 |---|---|---|---|
@@ -48,7 +51,52 @@ This leg has not been run in game yet.
 | Fabricate | Not craftable (both DLC legs are bought or looted) | Descendant Fabricator, 20 s, Medical 50; 1 Descendant Leg + 1 Scooter Leg | Craft-only combination of both DLC legs |
 | Base value | 800 (Descendant Leg) + 400 (Scooter Leg) | 1200 (not sold, not loot) | Sum of both ingredients |
 | Deconstruct | 15 s -> 2 Titanium-Aluminum Alloy, 2 Steel Bar, 1 FPGA Circuit (Descendant); 20 s -> 1 Alloy, 1 Copper, 1 Tin, 1 Plastic (Scooter) | 15 s -> 2 Titanium-Aluminum Alloy, 2 Steel Bar, 1 FPGA Circuit | Matches the Descendant Leg's deconstruct output |
+## Mag-Lock Cybernetic Leg
+
+New in 1.0.4. The vanilla **Cybernetic Leg** with magnetic clamps in the foot and a battery slot, tinted steel blue. With Lua For Barotrauma (LuaCs), the clamps lock to the deck when the submarine takes an impact, so the wearer is not thrown, at a cost to the leg's battery cell for each impact. **Not run in game:** everything below is read from the game's code.
+
+### What it does
+
+- Fits either the left or right leg prosthetic slot, like the Cybernetic Leg, and walks the same: no speed bonus, no damage protection.
+- **Holds you on the deck** (needs LuaCs): when the submarine you are in takes an impact strong enough to throw the crew, a wearer **standing on a deck** is not thrown: no shove, no impact damage, no stun. "Standing" means alive, on your feet with the floor under you, not in water, not climbing a ladder, not knocked down, stunned or unconscious. Swimming, climbing, a flooded room, being outside the submarine or in another one: the leg does nothing.
+- **On a ladder or at a station** (holding a ladder, or seated at a periscope, helm or other station that places your limbs), the game already keeps you from being thrown, damaged or stunned (it still jolts your limbs), so the leg leaves you to the game and costs no charge.
+- **Battery cost per impact:** each impact it absorbs costs the cell in the leg 5% of a full cell for the weakest impact that throws anyone, rising evenly to 15% for the strongest (the game's impact strengths 3 to 5 and above). A full cell absorbs 6 to 20 impacts, a Fulgurium Battery Cell the same number (the cost is a share of whichever cell is in it). A cell that cannot pay the whole cost pays nothing, and you are thrown as normal. Walking and standing cost nothing.
+- **Two legs:** with a Mag-Lock leg on each side, the right leg's cell pays if it can, otherwise the left's.
+- **One impact at a time:** after a throw the game leaves a character alone for 5 seconds (its knockback cooldown); an absorbed impact starts the same 5 seconds, and nothing is paid for an impact the game would have skipped anyway.
+- **Camera:** your screen does not shake for an absorbed impact (the game skips the shake while that cooldown runs).
+- **Without LuaCs** it is a plain Cybernetic Leg with an unused battery slot.
+
+### How to get it
+
+- **Fabricator:** Fabricator
+- **Time:** 20 seconds
+- **Skill:** Mechanical 40
+- **Research required:** None
+- **Ingredients:** 1 Cybernetic Leg, 2 Steel Bar, 1 FPGA Circuit (all undamaged; a leg you are wearing counts if undamaged)
+- **Store and loot:** Not sold in stores (base value 1136) and does not spawn as loot
+- **Deconstruct:** 20 seconds -> 2 Steel Bar, 1 FPGA Circuit (not the Cybernetic Leg; any battery inside comes out with the materials)
+
+### How to use it
+
+1. Equip the leg in your Left Leg or Right Leg prosthetic slot.
+2. Open the leg's battery slot and insert a Battery Cell or Fulgurium Battery Cell.
+3. Stay on your feet when the submarine is about to hit something. Recharge or swap the cell when it runs low.
+
+### Multiplayer
+
+The server needs LuaCs and the mod; it charges the cell, and the game sends the charge to every player. Every player's game braces its wearers too, so your game does not show a throw the server skipped. If your game sees a cell the server has just emptied, it can show one wrong throw; the server's positions win.
+
+### Compared with vanilla
+
+| Stat | Cybernetic Leg (vanilla) | Mag-Lock Cybernetic Leg | Why |
+|---|---|---|---|
+| Slot, walking, look | Left or Right Leg Prosthetic | The same, tinted steel blue | A copy of the vanilla leg |
+| Submarine impacts | Thrown, and at the strongest impacts damaged and stunned up to 2 s (not on a ladder or at a station) | Not thrown while standing on a deck with a charged cell (LuaCs); on a ladder or at a station as vanilla, no charge | The clamps |
+| Battery | None | 1 cell; 5% to 15% of a full cell per absorbed impact | The cost of bracing |
+| Fabricate | Not craftable (bought or looted) | Fabricator, 20 s, Mechanical 40; 1 Cybernetic Leg + 2 Steel Bar + 1 FPGA Circuit | Craft-only upgrade |
+| Base value | 1000 | 1136 (not sold, not loot) | Sum of the ingredients |
+| Deconstruct | None | 20 s -> 2 Steel Bar, 1 FPGA Circuit | Gives back what was added |
 
 See also: [Balance](Balance.md), [Install and Multiplayer](Install-and-Multiplayer.md), [Home](Home.md).
 
-Source: ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Lua/maglock.lua, ProstheticsPlus/Texts/English.xml

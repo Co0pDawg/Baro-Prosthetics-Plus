@@ -354,8 +354,8 @@ end
 
 -- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
 -- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in
--- front's (Lua/armdepth.lua), the flare launcher's (Lua/flare.lua) and the harness cap's (Lua/chest.lua),
--- registered by the same init.lua.
+-- front's (Lua/armdepth.lua), the flare launcher's (Lua/flare.lua), the harness cap's (Lua/chest.lua) and the
+-- Mag-Lock leg's (Lua/maglock.lua), registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
     ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
@@ -389,6 +389,7 @@ local UTILITY_PART = {
     ["ProstheticsPlus.chestThink"] = true, ["ProstheticsPlus.chestRoundStart"] = true,
     ["ProstheticsPlus.chestRoundEnd"] = true, ["ProstheticsPlus.chestStop"] = true,
     ["ProstheticsPlus.chestWearables"] = true, ["ProstheticsPlus.chestResetTalents"] = true,
+    ["ProstheticsPlus.maglockImpact"] = true,
 }
 
 local function hook_count(event)
