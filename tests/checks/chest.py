@@ -35,13 +35,14 @@ merged item gives the Wearable, recipe and root) and its base price is read from
 own definition.
 
 The medical implants (``MEDICAL``, 1.0.4: Subdermal Regenerator, Subdermal
-Immuno-Enhancer, Tracheal Calyxanide Infuser) have no original. Each is checked against
-the installed afflictions (the ``<Afflictions>`` files Vanilla.xml registers, read by
-``load_afflictions``) and medicines:
+Immuno-Enhancer, Tracheal Calyxanide Infuser, Subdermal Panacea Weave) have no
+original. Each is checked against the installed afflictions (the ``<Afflictions>``
+files Vanilla.xml registers, read by ``load_afflictions``) and medicines:
 
 * its Wearable holds only OnWearing StatusEffects on the Character and its port sprite,
   in the health interface slot only, with the port, glow and root rules above (the
-  Infuser's port on the head, at the torso port's size, ``ignorelimbscale``);
+  Infuser's and the Weave's port on the head, at the torso port's size,
+  ``ignorelimbscale``);
 * each StatusEffect holds only Affliction, ReduceAffliction and Conditional children
   (``EFFECT_CHILDREN``), the first two setting only ``ENTRY_ATTRIBUTES``, so nothing the
   comparison below ignores can change what it does;
@@ -49,7 +50,9 @@ the installed afflictions (the ``<Afflictions>`` files Vanilla.xml registers, re
   tick plus burns at its damage rate; the Immuno-Enhancer ``huskinfectionresistance``
   topped up to its maximum, ``infection`` cleared at the antibiotics' success rate and
   ``drunkweakness`` held below ``DRUNK_HOLD`` at a rate that beats its decay; the
-  Infuser the same top-up and Husk Symbiosis' ``huskinfection`` purge;
+  Infuser the same top-up and Husk Symbiosis' ``huskinfection`` purge; the Weave the
+  Infuser's effects followed by the Immuno-Enhancer's it lacks (the union, the top-up
+  once), each read as for those two;
 * no effect names ``organdamage``, ``husksymbiosis`` or the ``alieninfection`` type
   (which would reach Husk Symbiosis), and every affliction named is installed;
 * its recipe, deconstruct output and time are its ``MedicalSpec``'s, its price the
@@ -100,6 +103,7 @@ IMPLANTS = {
 REGENERATOR = "chestimplant_regenerator"
 IMMUNO = "chestimplant_immunoenhancer"
 INFUSER = "throatimplant_calyxanide"
+WEAVE = "throatimplant_panaceaweave"
 OVERRIDE_IDS: tuple[str, ...] = ()
 SLOTS = ["any", "healthinterface"]
 # The share of the original's protection the implant gives.
@@ -111,6 +115,8 @@ PLASTISEAL = "antibleeding2"
 STABILOZINE = "stabilozine"
 ANTIBIOTICS = "antibiotics"
 CALYXANIDE = "calyxanide"
+ALIEN_CELL = "alienpowercell"
+ANTIBIOTIC_GLUE = "antibleeding3"
 
 
 @dataclass(frozen=True)
@@ -157,6 +163,18 @@ MEDICAL = {
             30.0,
             [("medical", 60.0)],
             [(IMMUNO, 1), (CALYXANIDE, 2), (FPGA, 1)],
+        ),
+        [(FPGA, 1), (ALLOY, 1)],
+        40.0,
+    ),
+    WEAVE: MedicalSpec(
+        "head",
+        ANTIBIOTIC_GLUE,
+        Recipe(
+            ["medicalfabricator"],
+            30.0,
+            [("medical", 60.0)],
+            [(INFUSER, 1), (ANTIBIOTICS, 2), (ALIEN_CELL, 1)],
         ),
         [(FPGA, 1), (ALLOY, 1)],
         40.0,
@@ -211,6 +229,7 @@ TINTS = {
     REGENERATOR: "120,235,120,255",
     IMMUNO: "255,235,140,255",
     INFUSER: "10,193,114,255",
+    WEAVE: "90,215,230,255",
 }
 # The worn look: a DLC arm joint disc on the torso, the other limbs' sprites blank.
 PORT_TEXTURE = (
@@ -637,6 +656,11 @@ def wanted_effects(
             Effect(None, False, (), (("reduce", INFECTION, rate),)),
             Effect(None, False, (hold,), (("add", DRUNK_WEAKNESS, DRUNK_RATE),)),
         ], problems
+    if identifier == WEAVE:
+        infuser, problems = wanted_effects(INFUSER, afflictions, index)
+        immuno, more = wanted_effects(IMMUNO, afflictions, index)
+        effects = [*infuser, *(e for e in immuno if e not in infuser)]
+        return effects, [*problems, *(p for p in more if p not in problems)]
     purge = symbiosis_purge(afflictions)
     if purge is None:
         return [top_up], [*problems, f"the installed {SYMBIOSIS} has no OnActive purge"]

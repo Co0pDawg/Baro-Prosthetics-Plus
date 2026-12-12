@@ -2,15 +2,15 @@
 
 Prosthetics Plus adds three chest implants built from the vanilla **Body Armor**, the Home & Harbor DLC's **Body Armor (Descendants)**, and the vanilla **Safety Harness**. They are worn in the **Health Interface** slot, leaving your Outer Clothing slot free for a diving suit or another vest. Version 1.0.4 adds three [medical implants](#medical-implants) for the same slot, the **Subdermal Regenerator**, the **Subdermal Immuno-Enhancer** and the **Tracheal Calyxanide Infuser**, which treat the wearer instead of protecting.
 
-The three armor and harness implants were run in game on 2026-12-10 (single player, Barotrauma 1.15.38.1): each showed its port and description, installed in the health window, worked under a diving suit, and two were worn together with the Health Interface Second Slot mod. The harness cap and the three medical implants have not been run in game yet.
+The three armor and harness implants were run in game on 2026-12-10 (single player, Barotrauma 1.15.38.1): each showed its port and description, installed in the health window, worked under a diving suit, and two were worn together with the Health Interface Second Slot mod. The harness cap and the four medical implants have not been run in game yet.
 
 ## How they work
 
 - **Slot:** Health Interface (the same slot as eye prosthetics and the Gene Splicer). You install and remove them by hand in the health window; no amputation or surgery is required.
 - **One slot in vanilla:** Because Barotrauma has one Health Interface slot, you cannot wear a chest implant at the same time as an [eye prosthetic](Eyes.md) or a Gene Splicer. A separate mod, Health Interface Second Slot (not yet published), is planned to add a second slot.
 - **Two-thirds protection:** Every armor or harness implant provides two-thirds of the original item's damage reduction and water-flow resistance.
-- **Look:** Each implant adds a small tinted port on the chest (the Calyxanide Infuser's at the throat) with a faint glow (range 12, no shadows). It does not attract monsters. Outer armor draws over the port, and a diving suit hides the port (its faint glow still shows).
-- **LuaCs requirement:** All six implants work without Lua For Barotrauma (LuaCs). With LuaCs enabled, the **harness cap** applies when wearing both the Integrated Safety Harness and a vanilla Safety Harness.
+- **Look:** Each implant adds a small tinted port on the chest (the Calyxanide Infuser's and the Panacea Weave's at the throat) with a faint glow (range 12, no shadows). It does not attract monsters. Outer armor draws over the port, and a diving suit hides the port (its faint glow still shows).
+- **LuaCs requirement:** All seven implants work without Lua For Barotrauma (LuaCs). With LuaCs enabled, the **harness cap** applies when wearing both the Integrated Safety Harness and a vanilla Safety Harness.
 
 ## How to get them
 
@@ -81,17 +81,18 @@ With Lua For Barotrauma (LuaCs) enabled:
 
 ## Medical implants
 
-New in 1.0.4. Three implants for the Health Interface slot that treat the wearer instead of protecting: they give no damage reduction. Each wears the small port with a faint glow (range 12, no shadows, no monster attraction): the Regenerator and the Immuno-Enhancer on the chest, the Calyxanide Infuser at the throat. Every effect runs while the implant is worn (a Wearable `OnWearing` effect on the wearer, which the game applies every frame while the item is worn in that slot, `Wearable.cs:546-560`, `:748-777`). None needs LuaCs, none causes lasting organ damage, and none touches Husk Symbiosis. `tests/check_xml.py` reads these from the installed game: the gene's heal, the husk infection resistance maximum, Drunk Vulnerability's decay, the antibiotics' infection rate, Husk Symbiosis' purge, the ingredients' prices and the icons. The recipes, times, tints and the alcohol hold (10, added at 2 per second) are fixed in the tests. **Not run in game.**
+New in 1.0.4. Four implants for the Health Interface slot that treat the wearer instead of protecting: they give no damage reduction. Each wears the small port with a faint glow (range 12, no shadows, no monster attraction): the Regenerator and the Immuno-Enhancer on the chest, the Calyxanide Infuser and the Panacea Weave at the throat. Every effect runs while the implant is worn (a Wearable `OnWearing` effect on the wearer, which the game applies every frame while the item is worn in that slot, `Wearable.cs:546-560`, `:748-777`). None needs LuaCs, none causes lasting organ damage, and none touches Husk Symbiosis. `tests/check_xml.py` reads these from the installed game: the gene's heal, the husk infection resistance maximum, Drunk Vulnerability's decay, the antibiotics' infection rate, Husk Symbiosis' purge, the ingredients' prices and the icons. The recipes, times, tints and the alcohol hold (10, added at 2 per second) are fixed in the tests. **Not run in game.**
 
-All three are craft-only at the **Medical Fabricator** with no research: none is sold in stores and none spawns as loot. All ingredients must be undamaged.
+All four are craft-only at the **Medical Fabricator** with no research: none is sold in stores and none spawns as loot. All ingredients must be undamaged (for the Panacea Weave's Alien Power Cell, whose condition is its charge, that means a full cell; read from the item files, not run in game).
 
 | Implant | Time | Skill | Ingredients | Deconstruct | Base value | Port |
 |---|---|---|---|---|---|---|
 | **Subdermal Regenerator** | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit | 560 | Chest, green |
 | **Subdermal Immuno-Enhancer** | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 350 | Chest, pale yellow |
 | **Tracheal Calyxanide Infuser** | 30 s | Medical 60 | 1 Subdermal Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 1450 | Throat, husk-resistance green |
+| **Subdermal Panacea Weave** | 30 s | Medical 60 | 1 Tracheal Calyxanide Infuser, 2 Broad-spectrum Antibiotics, 1 Alien Power Cell | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 1790 | Throat, cyan |
 
-The base value is the ingredients' base values summed. The inventory icon is the main medicine's (Plastiseal, Antibiotics, Calyxanide), tinted.
+The base value is the ingredients' base values summed. The inventory icon is the main medicine's (Plastiseal, Antibiotics, Calyxanide), tinted; the Panacea Weave's is Antibiotic Glue's, which no other implant uses.
 
 **Two at once** (with the Health Interface Second Slot mod; read from the code, not run in game): each copy runs its own effects, so two Regenerators heal twice as fast (0.2 wound damage and 0.2 burns per second, still below the gene's next tier at 0.35), and two Immuno-Enhancers still hold the alcohol sensitivity near 10.
 
@@ -132,9 +133,22 @@ The husk parasite settles in the throat; the implant releases trace Calyxanide t
 | Husk Symbiosis | Given by a husk cult event | Not touched: only `huskinfection` is reduced, by identifier | Keeps the symbiosis path open |
 | Infected wounds, alcohol sensitivity | None | None | Husk immunity only |
 
+### Subdermal Panacea Weave
+
+A mesh woven under the skin of the throat and chest: the Tracheal Calyxanide Infuser and the Subdermal Immuno-Enhancer in one implant. It is made from an Infuser, two Broad-spectrum Antibiotics and an Alien Power Cell. Its port sits at the throat, where the Infuser's does, tinted cyan (`90,215,230,255`). **Not run in game.** `tests/check_xml.py` checks that its effects are exactly the two implants' together, read from the same installed values, with the resistance top-up once.
+
+| Stat | Tracheal Calyxanide Infuser | Subdermal Immuno-Enhancer | Subdermal Panacea Weave |
+|---|---|---|---|
+| Husk infection | Reduced 1000 per second while worn | Not reduced | Reduced 1000 per second while worn |
+| Husk infection resistance | Topped up to 600 every second | Topped up to 600 every second | Topped up to 600 every second (once, not twice) |
+| Infected wounds | None | Reduced 1.25 per second | Reduced 1.25 per second |
+| Alcohol sensitivity | None | Drunk Vulnerability held at about 10 | Drunk Vulnerability held at about 10 |
+| Husk Symbiosis | Not touched | Not touched | Not touched: only `huskinfection` is reduced, by identifier |
+| Organ damage | None | None | None |
+
 ## Upgrading saves
 
-The six implants are new items; nothing in a saved game needs converting, so there is no upgrade step for them.
+The seven implants are new items; nothing in a saved game needs converting, so there is no upgrade step for them.
 
 See also: [Eye Prosthetics](Eyes.md), [Balance](Balance.md), [Install and Multiplayer](Install-and-Multiplayer.md), [Home](Home.md).
 

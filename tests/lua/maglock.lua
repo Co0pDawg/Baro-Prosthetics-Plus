@@ -516,6 +516,17 @@ test("components that reach Lua as a registered CLR list are walked by Count", f
     eq("nothing logged", logged("could not read"), 0)
 end)
 
+test("a registered CLR list with Count 0 is an empty list, and nothing is logged", function()
+    local M, sub, _, cell = setup()
+    world.character_list = function() return clr_list({}) end
+    impact(sub, 5)
+    check("no one braced: thrown as the game has it", thrown("crew"))
+    near("cell untouched", cell.Condition, 100)
+    eq("nothing logged", logged("could not read"), 0)
+    check("no warning recorded", not M.list_warned)
+    eq("still on", M.enabled, true)
+end)
+
 test("a character list that cannot be read is empty and logged once", function()
     local M, sub, _, cell = setup()
     world.character_list = function() return io.stdout end

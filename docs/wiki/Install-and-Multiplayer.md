@@ -96,7 +96,7 @@ Multiplayer has not been played in game yet. The table below reflects how the mo
 ## Compatibility
 
 - **Overrides:** Prosthetics Plus overrides these Home & Harbor DLC items: the **Utility Arm Prosthetic** (`utilityarmprosthetic`, plus its description text) and its built-in **welding tool** (`utilityarm_weldingtool`), and the five [Descendant Arms](Descendant-Arms.md) with their weapons: `flamerarmprosthetic` and `flamerarm_flamer`, `prosthetichmgarm` and `prosthetichmgarm_hmg`, `kinetichammerprosthetic` and `kinetichammer`, `armbladeprosthetic` and `armblade_blade`, `prosthetic_propulsionarm` and `prosthetic_propulsionarm_propulsionitem` (plus the description texts of the Flamer, HMG and Kinetic Hammer arms and of the kinetic hammer). Another mod that also overrides any of those will conflict, and the mod higher in the load order wins. If another mod's arm wins and has fewer tool slots than this mod's version (6 on the Utility Arm, 2 on the Descendant Arms), Prosthetics Plus's Lua leaves that arm alone and logs a notice in the console. The crude DLC arms are not overridden.
-- **New items (no overrides):** The Medic Arm, Advanced Medic Arm, Diver's Arm, Security Arm, the three eye prosthetics, the scooter leg, the Mag-Lock leg, and the six chest and throat implants are new items. They do not override vanilla or DLC items, texts, or research files, and work alongside other prosthetic mods. You can wear any prosthetic arm on either side.
+- **New items (no overrides):** The Medic Arm, Advanced Medic Arm, Diver's Arm, Security Arm, the three eye prosthetics, the scooter leg, the Mag-Lock leg, and the seven chest and throat implants are new items. They do not override vanilla or DLC items, texts, or research files, and work alongside other prosthetic mods. You can wear any prosthetic arm on either side.
 - **Do not enable Utility Arm Plus or Medic Arm** alongside Prosthetics Plus.
 - **Mining Sonar Plus:** The Diver's Arm wrist sonar inherits from the active Handheld Sonar, so it picks up Mining Sonar Plus changes automatically. See [Diver's Arm](Divers-Arm.md).
 - **EK Utility:** If EK Utility is installed, the Diver's Arm flare launcher also accepts EK chemlights and electro flares.
@@ -113,7 +113,7 @@ Before disabling or removing Prosthetics Plus from a campaign save, **take all l
 5. **Cybernetic Descendant Scooter Leg and Mag-Lock Cybernetic Leg:** Remove the battery cell.
 6. **Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms:** Take the battery out of the arm's flashlight. After removal the flashlight is lost, and the Flamer, HMG and Kinetic Hammer arms are locked to their weapon again.
 
-All new items added by the mod (Medic Arms, Diver's Arm, Security Arm, the three eye prosthetics, the six chest and throat implants, the scooter leg, and the Mag-Lock leg) disappear from the save when the mod is removed.
+All new items added by the mod (Medic Arms, Diver's Arm, Security Arm, the three eye prosthetics, the seven chest and throat implants, the scooter leg, and the Mag-Lock leg) disappear from the save when the mod is removed.
 
 See also: [Home](Home.md), [Balance](Balance.md), [Tool Wheel](Tool-Wheel.md), [Quality](Quality.md).
 

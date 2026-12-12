@@ -2,7 +2,7 @@
 
 This page collects every item in Prosthetics Plus and compares its stats, crafting cost, value, and trade-offs against the vanilla Barotrauma or Home & Harbor DLC item it extends or matches.
 
-Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants; the items new in 1.0.4 (Ocular Omni-Peepers, the three medical implants and the Mag-Lock Cybernetic Leg) and most items and Lua features listed here have not been run in game yet.
+Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants; the items new in 1.0.4 (Ocular Omni-Peepers, the four medical implants and the Mag-Lock Cybernetic Leg) and most items and Lua features listed here have not been run in game yet.
 
 ## Overview of all craftable and wearable items
 
@@ -29,6 +29,7 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 | **Subdermal Regenerator** | Health Interface | Medical Fabricator | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | Not sold; no loot | 560 | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit |
 | **Subdermal Immuno-Enhancer** | Health Interface | Medical Fabricator | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | Not sold; no loot | 350 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
 | **Tracheal Calyxanide Infuser** | Health Interface | Medical Fabricator | 30 s | Medical 60 | 1 Subdermal Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit | Not sold; no loot | 1450 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
+| **Subdermal Panacea Weave** | Health Interface | Medical Fabricator | 30 s | Medical 60 | 1 Tracheal Calyxanide Infuser, 2 Broad-spectrum Antibiotics, 1 Alien Power Cell | Not sold; no loot | 1790 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
 
 ## Utility Arm and tools
 
@@ -282,6 +283,7 @@ See [Chest Implants](Chest-Implants.md#medical-implants) for full details. They 
 | **Subdermal Regenerator** | Hammerhead Matriarch gene at its weakest (healdamage, strength 0-20) | Heals 0.01 wound damage and 0.0025 bleeding every 0.1 s as the gene does, plus 0.01 burns (the gene heals none) | 560; Medical 50, 30 s; 2 Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine |
 | **Subdermal Immuno-Enhancer** | Broad-spectrum Antibiotics (60) | Husk infection resistance kept at 600 and infected wounds cleared at 1.25 per second while worn; no organ damage; does not reduce husk infection; Drunk Vulnerability held at about 10 (drinks about 50% stronger) | 350; Medical 40, 20 s; 2 Antibiotics, 1 FPGA Circuit, 1 Alloy |
 | **Tracheal Calyxanide Infuser** | Calyxanide (510); Husk Symbiosis | Husk infection removed at 1000 per second, as Husk Symbiosis does, and resistance kept at 600: full husk immunity while worn; Husk Symbiosis untouched; no wound clearing, no alcohol sensitivity | 1450; Medical 60, 30 s; 1 Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit |
+| **Subdermal Panacea Weave** | The Tracheal Calyxanide Infuser and the Subdermal Immuno-Enhancer | Both implants' effects in one slot: husk infection removed at 1000 per second, resistance kept at 600, infected wounds cleared at 1.25 per second, Drunk Vulnerability held at about 10; Husk Symbiosis untouched; no organ damage | 1790 (1450 + 2 x 60 + 220); Medical 60, 30 s; 1 Infuser, 2 Antibiotics, 1 Alien Power Cell |
 
 See also: [Home](Home.md), [Install and Multiplayer](Install-and-Multiplayer.md).
 
