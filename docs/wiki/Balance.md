@@ -33,7 +33,7 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 
 ## Utility Arm and tools
 
-See [Utility Arm](Utility-Arm.md). The DLC's **Worn Utility Arm Prosthetic** inherits all 7 modes and the Quality component while keeping its DLC radiation sickness (0.088/s below 25 radiation, 0.22/s at 25 or above), base value 300, and its DLC deconstruct output (2 Scrap and 1 Rubber). The DLC's built-in screwdriver and wrench are not modified by this mod and carry no arm light or quality stats.
+See [Utility Arm](Utility-Arm.md). The DLC's **Worn Utility Arm Prosthetic** inherits all 7 modes and the Quality component while keeping its DLC radiation sickness (0.088/s below 25 radiation, 0.22/s at 25 or above), base value 300, and its DLC deconstruct output (2 Scrap and 1 Rubber). The DLC's built-in screwdriver and wrench are overridden only to carry the arm light's round glow (range 200, with a 1 by 1 body to shine from); they keep no quality stats, as in the DLC.
 
 ### Utility Arm Prosthetic
 

@@ -530,7 +530,7 @@ class OnlyUtilityArmTest(unittest.TestCase):
     """``--only utility-arm`` on the real utility arm with its shared flashlight."""
 
     def test_only_utility_arm(self) -> None:
-        """The arm, its welder override and the flashlight pass; arm-light is no choice."""
+        """The arm, its three DLC tool overrides and the flashlight pass; arm-light is no choice."""
         with tempfile.TemporaryDirectory() as tmp:
             mod = Path(tmp) / "UtilityArm"
             (mod / "Items").mkdir(parents=True)

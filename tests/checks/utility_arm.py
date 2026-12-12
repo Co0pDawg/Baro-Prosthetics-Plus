@@ -28,7 +28,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from checks.arm_light import strip_beams
+from checks.arm_light import DLC_GLOW_IDS, strip_beams
 from checks.quality import check_quality, undo_quality
 from checks.engine import (
     DLC_MOD_DIR,
@@ -63,9 +63,10 @@ OWN_TOOLS = ("utilityarm_plasmacutter", "utilityarm_crowbar")
 DLC_WELDER_ID = "utilityarm_weldingtool"
 CUTTER_ID = "utilityarm_plasmacutter"
 # What this part adds: two new tools, and the arm as an <Override> of the DLC's. The DLC
-# welding tool's <Override> (only its beam: checks/arm_light.py checks it) is in the same file.
+# welding tool's, screwdriver's and wrench's <Override>s (only their beam or glow:
+# checks/arm_light.py checks them) are in the same file.
 REQUIRED_IDS = OWN_TOOLS
-OVERRIDE_IDS = (ARM_ID, DLC_WELDER_ID)
+OVERRIDE_IDS = (ARM_ID, DLC_WELDER_ID, *DLC_GLOW_IDS)
 # Doors ask for items="crowbar" type="Equipped" and accept variants, so the arm's crowbar
 # must stay a variant of crowbar; the cutter's flame comes from the vanilla plasma cutter.
 VARIANT_BASES = {"utilityarm_plasmacutter": "plasmacutter", "utilityarm_crowbar": "crowbar"}

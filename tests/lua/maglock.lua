@@ -359,6 +359,18 @@ test("no cell, an empty cell or one that cannot pay the whole cost: thrown, cell
     near("exactly the cost: emptied", cell.Condition, 0)
 end)
 
+test("a cell whose full condition reads 0 or nil costs 0 and does not brace", function()
+    for _, max in ipairs({ 0, false }) do
+        local label = max == false and "nil" or tostring(max)
+        local _, sub, crew, cell = setup()
+        cell.MaxCondition = max == false and nil or max
+        impact(sub, 5)
+        check(label .. ": thrown", thrown("crew"))
+        near(label .. ": cell as it was", cell.Condition, 100)
+        check(label .. ": timer only from the game", crew.KnockbackCooldownTimer == GAME_COOLDOWN)
+    end
+end)
+
 test("with two legs, the first whose cell can pay pays", function()
     local _, sub, crew, right = setup()
     right.Condition = 1
@@ -481,7 +493,11 @@ local function clr_list(entries)
     handle:close()
     debug.setmetatable(handle, { __index = function(_, key)
         if key == "Count" then return #entries end
-        if type(key) == "number" then return entries[key + 1] end
+        if type(key) == "number" then
+            -- a CLR List's indexer raises outside 0..Count-1 (ArgumentOutOfRangeException)
+            if key < 0 or key >= #entries or key % 1 ~= 0 then error("index out of range", 0) end
+            return entries[key + 1]
+        end
         return nil
     end })
     return handle
@@ -505,6 +521,9 @@ test("a character list that reaches Lua as a registered CLR list is walked by Co
     near("crew paid", cell.Condition, 85)
     check("other thrown", thrown("other"))
     eq("nothing logged", logged("could not read"), 0)
+    local list = clr_list({ crew })
+    check("the stub raises past Count, as a CLR List does", not pcall(function() return list[1] end))
+    check("and below 0", not pcall(function() return list[-1] end))
 end)
 
 test("components that reach Lua as a registered CLR list are walked by Count", function()
@@ -622,6 +641,18 @@ test("a nil submarine or a nil instance does nothing", function()
         { impact = 5, direction = { X = 1, Y = 0 } })), 0)
     near("cell untouched", cell.Condition, 100)
     eq("still on", M.enabled, true)
+end)
+
+test("installing again forgets every warning", function()
+    local M = setup()
+    M.warned = { ["some error"] = true }
+    M.warned_count = 3
+    M.list_warned = true
+    M.install(true)
+    eq("warned reset", next(M.warned), nil)
+    eq("warned_count reset", M.warned_count, 0)
+    eq("list_warned reset", M.list_warned, false)
+    eq("on", M.enabled, true)
 end)
 
 test("a patch that cannot be registered turns the leg off", function()

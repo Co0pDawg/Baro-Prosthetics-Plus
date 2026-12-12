@@ -277,6 +277,8 @@ class BeamTest(unittest.TestCase):
             "prosthetichmgarm_hmg",
         )
         assert arm_light.GLOW_TOOLS == (
+            "utilityarm_screwdriver",
+            "utilityarm_wrench",
             "utilityarm_crowbar",
             "medicarm_bonesaw",
             "medicarm_pouch",
@@ -434,17 +436,17 @@ class GlowTest(unittest.TestCase):
 
 
 class ToolGroupTest(unittest.TestCase):
-    """Every arm tool is in exactly one light group: beam, glow or no light."""
+    """Every arm tool is in exactly one light group: beam or glow."""
 
     def test_the_real_arms_are_covered(self) -> None:
-        """The real arms' tools fill the three groups exactly."""
+        """The real arms' tools fill the two groups exactly."""
         assert list(arm_light.check_tool_groups(arm_tools())) == []
 
     def test_a_tool_in_no_group(self) -> None:
         """An arm tool in no group is named."""
         problems = list(arm_light.check_tool_groups([*arm_tools(), "diverarm_flare"]))
         assert problems == [
-            "diverarm_flare: an arm's tool in no light group (beam, glow or no light)"
+            "diverarm_flare: an arm's tool in no light group (beam or glow)"
         ], problems
 
     def test_a_tool_in_two_groups(self) -> None:
@@ -452,7 +454,6 @@ class ToolGroupTest(unittest.TestCase):
         groups = (
             ("beam", (*arm_light.BEAM_TOOLS, "diverarm_knife")),
             ("glow", arm_light.GLOW_TOOLS),
-            ("", arm_light.NO_BEAM_TOOLS),
         )
         problems = list(arm_light.check_tool_groups(arm_tools(), groups))
         assert problems == ["diverarm_knife: in 2 light groups (beam, glow), want one"]
@@ -504,6 +505,60 @@ class WelderOverrideTest(unittest.TestCase):
         assert has(problems, "want one Holdable holding the one beam"), problems
 
 
+class GlowToolOverrideTest(unittest.TestCase):
+    """The DLC screwdriver and wrench overrides are the DLC items plus the glow and a Body."""
+
+    # The DLC's utilityarm_screwdriver and utilityarm_wrench (DLC Prosthetics.xml:408-445):
+    # the same item but for the identifier and the parent.
+    DLC_TOOL = (
+        '<Item identifier="utilityarm_{0}" variantof="{0}" hideinmenus="true">'
+        "<ClearAll><PreferredContainer/><MeleeWeapon/><Deconstruct/><Fabricate/><Price/>"
+        "<Body/><Quality/><Upgrade/></ClearAll>"
+        '<Sprite texture="%ModDir%/Content/Items/Prosthetics/Prosthetics.png" '
+        'sourcerect="0,0,1,1"/>'
+        '<Holdable slots="RightHand,LeftHand"/>'
+        '<ItemComponent><StatusEffect type="OnNotContained" targettype="This" '
+        'delay="1"><Remove /></StatusEffect></ItemComponent></Item>'
+    )
+
+    def drift(self, override: ET.Element, tool: str = "utilityarm_wrench") -> list[str]:
+        """Return check_glow_tool_drift's problems against the stand-in DLC tool."""
+        dlc = ET.fromstring(self.DLC_TOOL.format(tool.removeprefix("utilityarm_")))
+        return list(arm_light.check_glow_tool_drift(override, dlc, "items.xml", tool))
+
+    def test_the_overrides_are_the_dlc_tools_plus_the_glow_and_body(self) -> None:
+        """Both real overrides undo to the DLC items."""
+        for tool in arm_light.DLC_GLOW_IDS:
+            with self.subTest(tool=tool):
+                assert self.drift(element(tool), tool) == []
+
+    def test_a_changed_or_glowless_override_fails(self) -> None:
+        """Any other change is drift; an override without its glow is named."""
+        override = element("utilityarm_wrench")
+        override.find("Holdable").set("slots", "Any,RightHand,LeftHand")
+        assert has(self.drift(override), "utilityarm_wrench drifted from the installed DLC tool")
+        override = element("utilityarm_wrench")
+        override.find("ClearAll").remove(override.find("ClearAll/Quality"))
+        assert has(self.drift(override), "drifted from the installed DLC tool")
+        override = element("utilityarm_wrench")
+        holdable = override.find("Holdable")
+        holdable.remove(holdable.find("LightComponent"))
+        assert has(self.drift(override), "want one Holdable holding the one glow")
+
+    def test_the_body_is_pinned(self) -> None:
+        """No Body, another Body, or <Body/> left in ClearAll is named."""
+        want = 'want one <Body width="1" height="1"/> and no <Body/> in ClearAll'
+        override = element("utilityarm_screwdriver")
+        override.remove(override.find("Body"))
+        assert has(self.drift(override, "utilityarm_screwdriver"), want)
+        override = element("utilityarm_screwdriver")
+        override.find("Body").set("width", "2")
+        assert has(self.drift(override, "utilityarm_screwdriver"), want)
+        override = element("utilityarm_screwdriver")
+        override.find("ClearAll").insert(5, ET.Element("Body"))
+        assert has(self.drift(override, "utilityarm_screwdriver"), want)
+
+
 class NoBatteryTextTest(unittest.TestCase):
     """The text key armlight.lua shows on the wheel without a battery exists."""
 
@@ -534,13 +589,39 @@ class InstalledGameTest(unittest.TestCase):
         assert self.run_part(package_items()) == []
 
     def test_the_installed_screwdriver_and_wrench_have_no_body(self) -> None:
-        """The reason they get no beam: the merged DLC tools have no Body."""
-        for tool in arm_light.NO_BEAM_TOOLS:
+        """The reason their overrides add one: the merged DLC tools have no Body."""
+        for tool in arm_light.DLC_GLOW_IDS:
             merged = engine.resolve_item(tool, self.index.items)
             assert merged is not None and not engine.children(merged, "Body"), tool
 
-    def test_a_beam_tool_missing_or_a_no_beam_tool_defined(self) -> None:
-        """A beam or glow tool the mod does not define, or a wrench it does, is named."""
+    def test_a_glow_tool_body_change_fails_the_part(self) -> None:
+        """A missing 1x1 Body, or <Body/> back in ClearAll, is named.
+
+        Without the 1x1 Body the vanilla 60x15 one stays; with <Body/> in ClearAll the
+        merged tool has none.
+        """
+        defined = package_items()
+        wrench = defined["utilityarm_wrench"][1]
+        wrench.remove(wrench.find("Body"))
+        problems = self.run_part(defined)
+        assert has(problems, 'utilityarm_wrench: want one <Body width="1"'), problems
+        defined = package_items()
+        screwdriver = defined["utilityarm_screwdriver"][1]
+        screwdriver.find("ClearAll").append(ET.Element("Body"))
+        problems = self.run_part(defined)
+        assert has(problems, "utilityarm_screwdriver: has 0 Body elements"), problems
+
+    def test_the_glow_tool_drift_bites_against_the_install(self) -> None:
+        """A changed DLC attribute in either override is drift against the installed DLC."""
+        for tool in arm_light.DLC_GLOW_IDS:
+            with self.subTest(tool=tool):
+                defined = package_items()
+                defined[tool][1].find("Sprite").set("sourcerect", "0,0,1,2")
+                problems = self.run_part(defined)
+                assert has(problems, f"{tool} drifted from the installed DLC tool"), problems
+
+    def test_a_beam_tool_missing_or_a_glow_tool_not_an_override(self) -> None:
+        """A beam or glow tool the mod does not define, or a plain wrench, is named."""
         defined = package_items()
         del defined["medicarm_pouch"]
         problems = self.run_part(defined)
@@ -551,9 +632,10 @@ class InstalledGameTest(unittest.TestCase):
         want = "diverarm_harpoongun: not defined by the mod, so it carries no beam"
         assert has(problems, want), problems
         defined = package_items()
-        defined["utilityarm_wrench"] = ("Items/utilityarm.xml", ET.Element("Item"), True)
+        source, wrench, _ = defined["utilityarm_wrench"]
+        defined["utilityarm_wrench"] = (source, wrench, False)
         problems = self.run_part(defined)
-        assert has(problems, "utilityarm_wrench is defined by the mod"), problems
+        assert has(problems, "utilityarm_wrench must be an <Override>"), problems
 
     def test_a_glow_tool_made_directional_fails_the_part(self) -> None:
         """The whole part names a glow tool whose glow is directional."""

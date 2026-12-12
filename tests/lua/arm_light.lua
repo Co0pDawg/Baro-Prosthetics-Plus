@@ -115,12 +115,10 @@ local function put_in(container, item)
     end
 end
 
--- A tool with a beam (or, with no_beam, without one, like the DLC screwdriver).
-local function new_tool(id, no_beam)
+-- A tool with a beam.
+local function new_tool(id)
     local beam, raw = new_light("armlightbeam")
-    local components = { { Name = "Holdable" } }
-    if not no_beam then components[#components + 1] = beam end
-    local tool = new_item(id, components)
+    local tool = new_item(id, { { Name = "Holdable" }, beam })
     tool.beam = raw
     return tool
 end
@@ -142,7 +140,6 @@ end
 
 local UTILITY = { "utilityarm_screwdriver", "utilityarm_wrench", "utilityarm_weldingtool",
     "utilityarm_plasmacutter", "utilityarm_crowbar" }
-local NO_BEAM = { utilityarm_screwdriver = true, utilityarm_wrench = true }
 
 -- A utility arm with its six tools inside (the flashlight's battery at `charge`, none when nil).
 local function new_arm(charge, id)
@@ -150,7 +147,7 @@ local function new_arm(charge, id)
     arm.OwnInventory = new_inventory(6, arm)
     arm.tools = {}
     for i, tool_id in ipairs(UTILITY) do
-        local tool = new_tool(tool_id, NO_BEAM[tool_id])
+        local tool = new_tool(tool_id)
         arm.OwnInventory.slots[i] = tool
         tool.ParentInventory = arm.OwnInventory
         arm.tools[i] = tool
@@ -513,7 +510,7 @@ test("flashlight mode: no beam and no drain here (the vanilla flashlight drains 
     eq("no hint: the held flashlight has charge", select(2, provider.state(arm)), nil)
 end)
 
-test("a tool switch moves the beam; stowed tools are dark; the DLC screwdriver has none", function()
+test("a tool switch moves the beam; stowed tools are dark; the screwdriver and wrench glow", function()
     local _, arm, player = sp_world(4)
     world.providers.ProstheticsPlus.toggle(arm)
     think(0.3)
@@ -527,10 +524,14 @@ test("a tool switch moves the beam; stowed tools are dark; the DLC screwdriver h
     stow(player, arm, 3, "Left")
     hold(player, arm, 1, "Left")
     think(0.3)
-    eq("the screwdriver has no beam: nothing lit", lit_tools(arm), "")
+    eq("the screwdriver lit", lit_tools(arm), "1:utilityarm_screwdriver")
     local before = arm.flashlight.battery.Condition
     think(2)
-    eq("and nothing drained", arm.flashlight.battery.Condition, before)
+    check("and drained", arm.flashlight.battery.Condition < before)
+    stow(player, arm, 1, "Left")
+    hold(player, arm, 2, "Left")
+    think(0.3)
+    eq("the wrench lit", lit_tools(arm), "2:utilityarm_wrench")
 end)
 
 test("another arm's tools stay dark", function()
@@ -698,7 +699,7 @@ test("round end and round start put every beam out and forget every switch", fun
         "armblade_blade,diverarm_flarelauncher,diverarm_harpoongun,diverarm_knife,diverarm_sonar,flamerarm_flamer,"
         .. "kinetichammer,medicarm_advancedsyringegun,medicarm_bonesaw,medicarm_pouch,medicarm_syringegun,"
         .. "prosthetic_propulsionarm_propulsionitem,prosthetichmgarm_hmg,securityarm_stunbaton,utilityarm_crowbar,"
-        .. "utilityarm_plasmacutter,utilityarm_weldingtool")
+        .. "utilityarm_plasmacutter,utilityarm_screwdriver,utilityarm_weldingtool,utilityarm_wrench")
     local strays = {}
     for i, id in ipairs(ids) do
         strays[i] = new_tool(id)
@@ -713,7 +714,8 @@ test("round end puts out every package tool's beam, also one missing from the be
     AL.BEAM_TOOLS.diverarm_knife = nil -- a beam tool added to the items but not to the table
     local knife = new_tool("diverarm_knife")
     knife.beam.IsOn = true
-    local screwdriver = new_tool("utilityarm_screwdriver") -- a package tool, listed without a beam
+    AL.BEAM_TOOLS.utilityarm_screwdriver = nil -- another, from another arm
+    local screwdriver = new_tool("utilityarm_screwdriver")
     screwdriver.beam.IsOn = true
     local foreign = new_tool("othermod_tool") -- not a tool of the package's arms: not looked at
     foreign.beam.IsOn = true

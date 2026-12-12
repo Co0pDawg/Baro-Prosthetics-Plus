@@ -126,6 +126,6 @@ Give Mod Support Bot the Workshop link.
    CHANGELOG entry as the "Change note". If `docs/workshop/prosthetics-plus.bbcode` changed, paste all of it
    into "Description" (`EnglishVanilla.xml:202`), as in section 2. Press "Update" (`EnglishVanilla.xml:314`).
 4. After a game or DLC update, run `python tests/check_xml.py` first: it fails when one of the DLC items this
-   mod overrides no longer matches this mod's copy: the Utility Arm and its welding tool, and the Flamer, HMG,
-   Kinetic Hammer, Armblade and Propulsion arms and their flamer, HMG, kinetic hammer, armblade and
-   propulsor.
+   mod overrides no longer matches this mod's copy: the Utility Arm and its welding tool, screwdriver and
+   wrench, and the Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms and their flamer, HMG, kinetic
+   hammer, armblade and propulsor.
