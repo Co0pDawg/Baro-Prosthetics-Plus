@@ -31,8 +31,10 @@
       </LightComponent>
     the flashlight's main beam (same colour, cone texture and directional cone) at 480 of its 800 range (60%),
     so the flashlight mode stays the full-strength light. It is a glow on the tools that swing or hang (screwdriver,
-    wrench, crowbar, bone saw, medicine pouch, diving knife, handheld sonar, stun baton, kinetic hammer, armblade's blade, propulsor), because a beam points wherever the tool does: run in
-    game once, the beam on those flailed around with the tool and pointed at the floor while the tool hung:
+    wrench, crowbar, bone saw, medicine pouch, diving knife, handheld sonar, stun baton, kinetic hammer, armblade's
+    blade, propulsor), because a beam points wherever the tool does: run in game once, the beam on the crowbar,
+    bone saw, diving knife and handheld sonar flailed around with the tool and pointed at the floor while the tool
+    hung. The others, the screwdriver and wrench included, glow by the same reasoning, not from a run in game:
       <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false"
                       IsOn="false" InheritParentIsActive="false"/>
     a round light centred on the tool, as the vanilla flare's (Content/Items/Tools/tools.xml, flare): with no

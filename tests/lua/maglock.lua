@@ -8,8 +8,9 @@
 --     by InvSlotType number (world.read_fails names a character whose read raises).
 --   * A leg is an item with a Prefab.Identifier and an OwnInventory whose GetItemAt(0) is its cell (Condition,
 --     MaxCondition, Removed).
---   * A selected item (SelectedItem, SelectedSecondaryItem) has IsLadder and Components, each with a Name; a
---     Controller's LimbPositions is a table (a List`1 converted by MoonSharp) or an iterator function.
+--   * A selected item (SelectedItem, SelectedSecondaryItem) has IsLadder and GetComponentString(name), LuaCs's
+--     typed component lookup, which here gives the first of its components whose Name is `name`; a Controller's
+--     LimbPositions is a table (a List`1 converted by MoonSharp), a userdata from clr_list or an iterator function.
 --   * world.character_list, when set, gives Character.CharacterList (a userdata from clr_list, or io.stdout as a
 --     value that cannot be read as a list).
 --   * impact(sub, strength) is the game's SubmarineBody.ApplyImpact (SubmarineBody.cs:1006-1080): the Before-patches
@@ -363,7 +364,7 @@ test("a cell whose full condition reads 0 or nil costs 0 and does not brace", fu
     for _, max in ipairs({ 0, false }) do
         local label = max == false and "nil" or tostring(max)
         local _, sub, crew, cell = setup()
-        cell.MaxCondition = max == false and nil or max
+        if max == false then cell.MaxCondition = nil else cell.MaxCondition = max end
         impact(sub, 5)
         check(label .. ": thrown", thrown("crew"))
         near(label .. ": cell as it was", cell.Condition, 100)
@@ -396,8 +397,19 @@ local function controller(positions)
     return { Name = "Controller", LimbPositions = positions }
 end
 
-local function selected(components, ladder)
-    return { IsLadder = ladder == true, Components = components }
+-- An item with `components`: GetComponentString(name) gives the first whose Name is `name` (the game's
+-- Item.GetComponent<T> gives the first component of type T), or raises `lookup_error` when one is given.
+local function selected(components, ladder, lookup_error)
+    return {
+        IsLadder = ladder == true,
+        GetComponentString = function(name)
+            if lookup_error ~= nil then error(lookup_error, 0) end
+            for _, component in ipairs(components) do
+                if component.Name == name then return component end
+            end
+            return nil
+        end,
+    }
 end
 
 test("a wearer the game treats as holding on is left to the game and pays nothing", function()
@@ -422,9 +434,6 @@ test("a wearer the game treats as holding on is left to the game and pays nothin
                 end
             end })
             c.SelectedItem = selected({ station })
-        end },
-        { "at a station (Controller named in lower case)", function(c)
-            c.SelectedItem = selected({ { Name = "controller", LimbPositions = { { LimbType = 1 } } } })
         end },
     }
     for _, case in ipairs(cases) do
@@ -526,13 +535,34 @@ test("a character list that reaches Lua as a registered CLR list is walked by Co
     check("and below 0", not pcall(function() return list[-1] end))
 end)
 
-test("components that reach Lua as a registered CLR list are walked by Count", function()
-    local M, _, crew = setup()
-    crew.SelectedItem = { IsLadder = false, Components = clr_list({ controller({ { LimbType = 1 } }) }) }
-    check("holding on", M.is_holding_on(crew))
-    crew.SelectedItem = { IsLadder = false, Components = clr_list({ controller({}) }) }
-    check("no limb positions: not holding on", not M.is_holding_on(crew))
+test("limb positions that reach Lua as a registered CLR list are read by Count", function()
+    local M, sub, crew, cell = setup()
+    crew.SelectedItem = selected({ controller(clr_list({ { LimbType = 1 } })) })
+    check("with entries: holding on", M.is_holding_on(crew))
+    impact(sub, 5)
+    check("with entries: the game handles it", thrown("crew"))
+    near("with entries: cell untouched", cell.Condition, 100)
+
+    M, sub, crew, cell = setup()
+    crew.SelectedItem = selected({ controller(clr_list({})) })
+    check("Count 0: not holding on", not M.is_holding_on(crew))
+    impact(sub, 5)
+    check("Count 0: braced", not thrown("crew"))
+    near("Count 0: cell paid", cell.Condition, 85)
     eq("nothing logged", logged("could not read"), 0)
+
+    M, sub, crew, cell = setup()
+    crew.SelectedItem = selected({ controller(io.stdout) })
+    check("unreadable: holding on", M.is_holding_on(crew))
+    for _ = 1, 3 do
+        crew.KnockbackCooldownTimer = 0
+        impact(sub, 5)
+    end
+    check("unreadable: the game handles it", thrown("crew"))
+    near("unreadable: cell untouched", cell.Condition, 100)
+    eq("unreadable: logged once", logged("mag-lock leg could not read a Controller's limb positions"), 1)
+    eq("with the error", logged("limb positions; that wearer is left to the game: attempt to call"), 1)
+    eq("still on", M.enabled, true)
 end)
 
 test("a registered CLR list with Count 0 is an empty list, and nothing is logged", function()
@@ -542,7 +572,7 @@ test("a registered CLR list with Count 0 is an empty list, and nothing is logged
     check("no one braced: thrown as the game has it", thrown("crew"))
     near("cell untouched", cell.Condition, 100)
     eq("nothing logged", logged("could not read"), 0)
-    check("no warning recorded", not M.list_warned)
+    eq("no warning recorded", next(M.list_warned), nil)
     eq("still on", M.enabled, true)
 end)
 
@@ -553,18 +583,54 @@ test("a character list that cannot be read is empty and logged once", function()
     check("thrown as the game has it", thrown("crew"))
     near("cell untouched", cell.Condition, 100)
     eq("logged once", logged("mag-lock leg could not read the character list"), 1)
+    eq("with the error", logged("the character list; no one is braced: no Count"), 1)
     eq("still on", M.enabled, true)
 end)
 
-test("components that cannot be read count as no station, logged once", function()
-    local M, sub, crew, cell = setup()
-    crew.SelectedItem = { IsLadder = false, Components = io.stdout }
-    check("not holding on", not M.is_holding_on(crew))
-    crew.KnockbackCooldownTimer = 0
+test("a Controller lookup that fails counts as holding on: not braced, not charged, logged once", function()
+    local cases = {
+        { "selected item", function(c) c.SelectedItem = selected({}, false, "lookup failed") end },
+        { "secondary item", function(c) c.SelectedSecondaryItem = selected({}, false, "lookup failed") end },
+        { "no GetComponentString", function(c) c.SelectedItem = { IsLadder = false } end },
+    }
+    for _, case in ipairs(cases) do
+        local M, sub, crew, cell = setup()
+        case[2](crew)
+        check(case[1] .. ": holding on", M.is_holding_on(crew))
+        for _ = 1, 3 do
+            crew.KnockbackCooldownTimer = 0
+            impact(sub, 5)
+        end
+        check(case[1] .. ": the game handles it", thrown("crew"))
+        near(case[1] .. ": cell untouched", cell.Condition, 100)
+        eq(case[1] .. ": logged once", logged("mag-lock leg could not read an item's Controller"), 1)
+        eq(case[1] .. ": still on", M.enabled, true)
+    end
+    setup()
+    world.characters[1].SelectedItem = selected({}, false, "lookup failed")
+    impact(world.characters[1].Submarine, 5)
+    eq("with the error", logged("an item's Controller; that wearer is left to the game: lookup failed"), 1)
+end)
+
+test("each unreadable list is logged once on its own, with its error", function()
+    local M, sub, crew = setup()
+    world.character_list = function() return io.stdout end
     impact(sub, 5)
-    check("braced", not thrown("crew"))
-    near("paid", cell.Condition, 85)
-    eq("logged once", logged("mag-lock leg could not read an item's components"), 1)
+    crew.SelectedItem = selected({}, false, "lookup failed")
+    M.is_holding_on(crew)
+    crew.SelectedItem = selected({ controller(io.stdout) })
+    M.is_holding_on(crew)
+    for _ = 1, 2 do
+        impact(sub, 5)
+        crew.SelectedItem = selected({}, false, "lookup failed")
+        M.is_holding_on(crew)
+        crew.SelectedItem = selected({ controller(io.stdout) })
+        M.is_holding_on(crew)
+    end
+    eq("the character list once", logged("could not read the character list; no one is braced: no Count"), 1)
+    eq("the Controller once", logged("could not read an item's Controller; that wearer is left to the game: lookup failed"), 1)
+    eq("the limb positions once", logged("could not read a Controller's limb positions"), 1)
+    eq("three lines in all", logged("mag-lock leg could not read"), 3)
 end)
 
 test("a character without the leg is not read past its inventory: no error, no log", function()
@@ -647,11 +713,11 @@ test("installing again forgets every warning", function()
     local M = setup()
     M.warned = { ["some error"] = true }
     M.warned_count = 3
-    M.list_warned = true
+    M.list_warned = { ["the character list"] = true }
     M.install(true)
     eq("warned reset", next(M.warned), nil)
     eq("warned_count reset", M.warned_count, 0)
-    eq("list_warned reset", M.list_warned, false)
+    eq("list_warned reset", next(M.list_warned), nil)
     eq("on", M.enabled, true)
 end)
 

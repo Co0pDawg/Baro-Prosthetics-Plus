@@ -1,6 +1,6 @@
 # Chest Implants
 
-Prosthetics Plus adds three chest implants built from the vanilla **Body Armor**, the Home & Harbor DLC's **Body Armor (Descendants)**, and the vanilla **Safety Harness**. They are worn in the **Health Interface** slot, leaving your Outer Clothing slot free for a diving suit or another vest. Version 1.0.4 adds three [medical implants](#medical-implants) for the same slot, the **Subdermal Regenerator**, the **Subdermal Immuno-Enhancer** and the **Tracheal Calyxanide Infuser**, which treat the wearer instead of protecting.
+Prosthetics Plus adds three chest implants built from the vanilla **Body Armor**, the Home & Harbor DLC's **Body Armor (Descendants)**, and the vanilla **Safety Harness**. They are worn in the **Health Interface** slot, leaving your Outer Clothing slot free for a diving suit or another vest. Version 1.0.4 adds four [medical implants](#medical-implants) for the same slot, the **Subdermal Regenerator**, the **Subdermal Immuno-Enhancer**, the **Tracheal Calyxanide Infuser** and the **Subdermal Panacea Weave**, which treat the wearer instead of protecting.
 
 The three armor and harness implants were run in game on 2026-12-10 (single player, Barotrauma 1.15.38.1): each showed its port and description, installed in the health window, worked under a diving suit, and two were worn together with the Health Interface Second Slot mod. The harness cap and the four medical implants have not been run in game yet.
 

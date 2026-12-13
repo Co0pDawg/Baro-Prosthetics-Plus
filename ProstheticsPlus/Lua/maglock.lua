@@ -26,8 +26,11 @@
 --     Item.IsLadder (Item.cs:1282) and Controller.LimbPositions (Controller.cs:93, declared IEnumerable<LimbPos>; its
 --     getter returns the same List`1 field each time, :38, which MoonSharp converts to a table unless a mod has
 --     registered that List type: LuaUserDataService.cs:41-45 notes registering List`1 changes the default
---     conversion). The game reads only the item's first Controller (Item.GetComponent, Item.cs:1874-1878), so the
---     first component whose Name is "Controller" in any case decides, as Lua/flare.lua finds a RangedWeapon by Name.
+--     conversion). The Controller is found as the game finds it, the item's first component of that type
+--     (Item.GetComponent<Controller>, Item.cs:1874-1878), through LuaCs's Item.GetComponentString("Controller")
+--     (LuaCs BarotraumaExtensions.cs:53, registered for Lua in DefaultLuaRegistrar.cs:185). LimbPositions counts
+--     as not empty when it is a table with an entry, else has a numeric Count above 0, else gives an entry on its
+--     first call as an iterator.
 --   * The cost, a share of the cell's full condition: M.MIN_COST at MinCollisionImpact rising linearly to
 --     M.MAX_COST at MaxCollisionImpact and above. A cell that cannot pay the whole cost pays nothing and the
 --     character is thrown as normal; with two legs worn, the first leg (right, then left) whose cell can pay pays.
@@ -42,9 +45,11 @@
 -- (SubmarineBody.cs:37, :39; tests/lua/maglock.lua pins them); KnockbackCooldown is public and read from the game,
 -- with the copied 5 as a fallback. Without LuaCs the leg is a plain Cybernetic Leg with an unused battery slot.
 -- Every engine read is wrapped: a failure for one character skips that character (each distinct error logged once,
--- up to M.MAX_WARNINGS of them); a list from the game that is neither a table nor readable by Count is read as
--- empty (logged once); a failure in the install or outside a character logs "mag-lock leg off: <error>" once and
--- turns the feature off.
+-- up to M.MAX_WARNINGS of them); the character list, when neither a table nor readable by Count, is read as empty
+-- (no one is braced); a Controller lookup that fails, or a LimbPositions that none of the three ways can read,
+-- counts as holding on (that wearer is not braced, not charged and left to the game). Each of those three logs
+-- "mag-lock leg could not read <what>: <error>" once per install. A failure in the install or outside a character
+-- logs "mag-lock leg off: <error>" once and turns the feature off.
 
 local UAP = ProstheticsPlus
 local M = UAP.MagLock or {}
@@ -104,42 +109,57 @@ function M.is_standing(character)
     return anim ~= nil and anim.OnGround == true
 end
 
--- Whether a list from the game (a converted table, or an iterator a generic `for` would call: a function or
--- MoonSharp's callable enumerable wrapper) has an entry; an iterator's first call gives its first entry.
+-- Logs "mag-lock leg could not read <what>: <err>" once per `what` per install (M.list_warned).
+local function warn_unreadable(what, err)
+    if M.list_warned[what] then return end
+    M.list_warned[what] = true
+    UAP.Log("mag-lock leg could not read " .. what .. ": " .. tostring(err))
+end
+
+-- Whether a Controller's LimbPositions has an entry. A table (MoonSharp's default conversion) has one when it
+-- is not empty; otherwise a numeric Count (a List another mod registered as userdata) above 0; otherwise its
+-- first call as an iterator (a function or MoonSharp's callable enumerable wrapper) gives an entry. When none of
+-- these can read it, it counts as having one (the wearer is left to the game), logged once.
 local function has_any(list)
     if list == nil then return false end
     if type(list) == "table" then return next(list) ~= nil end
-    return list() ~= nil
+    local counted, count = pcall(function() return list.Count end)
+    if counted and type(count) == "number" then return count > 0 end
+    local called, first = pcall(list)
+    if called then return first ~= nil end
+    warn_unreadable("a Controller's limb positions; that wearer is left to the game", first)
+    return true
 end
 
 -- A list from the game as an array. A table (MoonSharp's default conversion) goes through UAP.to_array; anything
 -- else non-nil (a CLR list another mod registered as userdata) is walked by Count with 0-based indexing. When it
--- has no Count or the walk fails, `what` is logged once (M.list_warned) and the list is read as empty.
+-- has no Count or the walk fails, `what` is logged once with the error and the list is read as empty.
 local function list_of(value, what)
     if value == nil then return {} end
     if type(value) == "table" then return UAP.to_array(value) end
     local out = {}
-    local ok = pcall(function()
+    local ok, err = pcall(function()
         local count = tonumber(value.Count)
-        if count == nil then error("no Count") end
+        if count == nil then error("no Count", 0) end
         for i = 0, count - 1 do out[#out + 1] = value[i] end
     end)
     if ok then return out end
-    if not M.list_warned then
-        M.list_warned = true
-        UAP.Log("mag-lock leg could not read " .. what)
-    end
+    warn_unreadable(what, err)
     return {}
 end
 
--- Whether `item`'s first Controller component (Name compared in any case) has limb positions.
+-- Whether `item`'s Controller, found as the game finds it (the first component of that type,
+-- Item.GetComponent<Controller>, through LuaCs's Item.GetComponentString), has limb positions. When the lookup
+-- fails the item counts as a station (the wearer is left to the game), logged once.
 local function has_limb_positions(item)
     if item == nil then return false end
-    local what = "an item's components; that item does not count as a station"
-    for _, component in ipairs(list_of(item.Components, what)) do
-        if tostring(component.Name):lower() == "controller" then return has_any(component.LimbPositions) end
+    local ok, controller = pcall(function() return item.GetComponentString("Controller") end)
+    if not ok then
+        warn_unreadable("an item's Controller; that wearer is left to the game", controller)
+        return true
     end
-    return false
+    if controller == nil then return false end
+    return has_any(controller.LimbPositions)
 end
 
 -- Whether the game treats `character` as holding on (SubmarineBody.cs:1059-1068): a ladder selected as its
@@ -237,7 +257,7 @@ function M.install(authoritative)
     M.enabled = true
     M.warned = {}
     M.warned_count = 0
-    M.list_warned = false
+    M.list_warned = {}
     M.cooldown_value = nil
     M.authoritative = authoritative == true
     local ok, err = pcall(function()

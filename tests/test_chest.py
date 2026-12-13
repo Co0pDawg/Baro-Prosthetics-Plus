@@ -624,6 +624,13 @@ class ImmunoTest(unittest.TestCase):
         )
         assert has(problems, "StatusEffect 3 is [add drunkweakness 2] every frame, per second, want")
 
+    def test_an_interval_with_the_games_f_suffix_is_named(self) -> None:
+        """interval="30f" is 30 s to the game (it drops one trailing f), not every frame."""
+        assert engine.parse_float("30f") == 30.0
+        assert engine.parse_float("30F") is None
+        problems = medical_problems(IMMUNO, lambda e: effect(e, 2).set("interval", "30f"))
+        assert has(problems, "StatusEffect 2 is [reduce infection 1.25] every 30 s, per second, want"), problems
+
     def test_it_does_not_reduce_husk_infection(self) -> None:
         """A huskinfection reduction is not the Immuno-Enhancer's."""
         def purge(element: ET.Element) -> None:

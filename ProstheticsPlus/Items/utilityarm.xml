@@ -2,7 +2,7 @@
 <Items>
   <!--
     Utility Arm Plus. The override is a copy of the Home & Harbor DLC's utilityarmprosthetic
-    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.28.1.0) with five changes only:
+    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.29.3.1) with five changes only:
       1. DLC file paths use %ModDir:Home &amp; Harbor Expansion% (inside this mod %ModDir% would mean this mod).
       2. The ItemContainer holds 6 tools; the three new ones come last, so modes 1-3 keep their order:
          4 plasma cutter, 5 crowbar, 6 the arm flashlight (armflashlight, Items/armlight.xml).
@@ -156,7 +156,7 @@
   <!--
     Modes 1 and 2: the DLC's own screwdriver and wrench, overridden only to carry the arm light's glow
     (Items/armlight.xml), the crowbar's: they swing or hang, they are not aimed. Each override is the installed
-    DLC item (DLC Prosthetics.xml:408-426 and 427-445 in DLC 1.28.1.0) with three changes only: DLC file paths
+    DLC item (DLC Prosthetics.xml:408-426 and 427-445 in DLC 1.29.3.1) with three changes only: DLC file paths
     use %ModDir:Home &amp; Harbor Expansion%, the Holdable holds the glow, and <Body/> is no longer in ClearAll
     and a <Body width="1" height="1"/> is added, as on the DLC welder. Without a body a held item is never moved
     to the hand (Holdable.Equip and AnimController.HoldItem return early when item.body is null), its Holdable
