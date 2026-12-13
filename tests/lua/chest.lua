@@ -124,7 +124,9 @@ local NOT_WORN = { Any = true, RightHand = true, LeftHand = true }
 -- The fake inventory's limb slots by index. HealthInterface2 is a second slot of the HealthInterface type, as
 -- the Health Interface Second Slot mod adds: GetItemInLimbSlot never reads it (the game reads the first slot of
 -- a type, CharacterInventory.cs:254-261), the game's stat sum does.
-local LAYOUT = { "OuterClothes", "HealthInterface", "RightHand", "LeftHand", "HealthInterface2" }
+local LAYOUT = { "OuterClothes", "HealthInterface", "RightHand", "LeftHand" }
+-- The added slot is the inventory's last, after the Any slots, as both versions of that mod add it.
+local EXTRA = "HealthInterface2"
 local SLOT_TYPE = { HealthInterface2 = "HealthInterface" }
 local ANY_SLOTS = 10
 
@@ -175,16 +177,18 @@ local function new_character(name)
         end,
     }
     -- Every slot by index from 0, as Inventory.GetItemAt has them: the limb slots in LAYOUT's order, then the
-    -- Any slots.
+    -- Any slots, then the added health interface slot.
+    local capacity = #LAYOUT + ANY_SLOTS + 1
     local function item_at(index)
         if index < #LAYOUT then return character.slots[LAYOUT[index + 1]] end
+        if index == capacity - 1 then return character.slots[EXTRA] end
         return character.any[index - #LAYOUT + 1]
     end
-    character.Inventory.Capacity = #LAYOUT + ANY_SLOTS
+    character.Inventory.Capacity = capacity
     character.Inventory.GetItemAt = function(index)
         world.reads = world.reads + 1
         if world.read_fails then error("inventory unreadable", 0) end
-        assert(index >= 0 and index < #LAYOUT + ANY_SLOTS, "slot index out of range: " .. tostring(index))
+        assert(index >= 0 and index < capacity, "slot index out of range: " .. tostring(index))
         return item_at(index)
     end
     -- True when `item` is in any slot of the type, as CharacterInventory.cs:277-296 (not the first one only).
@@ -209,8 +213,10 @@ end
 -- The FlowResistance Character.GetStatValue gives `character`, before the clamp.
 local function flow(character)
     local sum = character.stats[FLOW_STAT] or 0
+    local handled = {} -- each item once, as OnWearablesChanged's handledWearables
     for slot, item in pairs(character.slots) do
-        if not NOT_WORN[slot] and item ~= nil then
+        if not NOT_WORN[slot] and item ~= nil and not handled[item] then
+            handled[item] = true
             for _, pair in ipairs(item.Prefab.stats) do
                 if pair.stat == "FlowResistance" then sum = sum + pair.value end
             end
@@ -498,6 +504,18 @@ test("two implants, one in each health interface slot, and the harness make 0.95
     stash(diver, harness)
     think()
     near("one implant alone", flow(diver), 0.60)
+end)
+
+test("one implant filling both health interface slots counts once", function()
+    local _, diver, implant, harness = setup()
+    wear(diver, implant, "HealthInterface")
+    diver.slots.HealthInterface2 = implant
+    wear(diver, harness, "OuterClothes")
+    think()
+    near("one implant in two slots and the harness", flow(diver), 0.95)
+    stash(diver, harness)
+    think()
+    near("the implant alone, once", flow(diver), 0.60)
 end)
 
 test("an implant in the inventory but in no health interface slot does not count", function()
