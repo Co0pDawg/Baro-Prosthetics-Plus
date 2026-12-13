@@ -1112,15 +1112,16 @@ end
 
 scenario("the multiplayer-client guard queues nothing and registers only the inventory-move patch", function()
     load_mod({ client = true, multiplayer = true, setup = function() new_arm("utilityarmprosthetic", ORIGINALS) end })
-    -- On a client the only thinks are saw surgery's (tests/lua/medic_arm.lua) and the arm in front's: none
-    -- of the upgrade or auto hand.
+    -- On a client the only thinks are saw surgery's (tests/lua/medic_arm.lua), the health key shortcut's
+    -- (tests/lua/healthkey.lua) and the arm in front's: none of the upgrade or auto hand.
     local others = 0
     for name in pairs(world.hooks.think or {}) do
-        if name ~= "ProstheticsPlus.sawThink" and name ~= "ProstheticsPlus.qualityThink" and not DEPTH_HOOKS[name] then
+        if name ~= "ProstheticsPlus.sawThink" and name ~= "ProstheticsPlus.qualityThink"
+            and name ~= "ProstheticsPlus.healthKeyThink" and not DEPTH_HOOKS[name] then
             others = others + 1
         end
     end
-    eq("no think hook but the saw's, arm quality's and the arm in front's", others, 0)
+    eq("no think hook but the saw's, the health key's, arm quality's and the arm in front's", others, 0)
     local created = {}
     for name in pairs(world.hooks["item.created"] or {}) do
         if name ~= "ProstheticsPlus.mountItemCreated" and name ~= "ProstheticsPlus.qualityItemCreated" then

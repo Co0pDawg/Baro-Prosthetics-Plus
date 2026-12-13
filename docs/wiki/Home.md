@@ -12,6 +12,7 @@ Download it from the [Steam Workshop](https://steamcommunity.com/sharedfiles/fil
 - Adds three eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**, **Ocular Omni-Peepers**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), four medical implants (**Subdermal Regenerator**, **Subdermal Immuno-Enhancer**, **Tracheal Calyxanide Infuser**, **Subdermal Panacea Weave**), and two legs (**Cybernetic Descendant Scooter Leg**, **Mag-Lock Cybernetic Leg**).
 - Gives every arm in the mod a built-in flashlight mode and quality levels. With LuaCs, every arm also gets tool lights, one shared battery, a tool wheel, an automatic hand, and arm-in-front drawing.
 - With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for arms already in a save.
+- With LuaCs, **Shift + health key: straight to Augments and prostheses**: the health window opens on the view where prostheses, eyes and implants are worn, and with your own window open the same keys flip between that view and the health view. Not run in game; see [Install and Multiplayer](Install-and-Multiplayer.md).
 
 ## Changes from Utility Arm Plus and Medic Arm
 

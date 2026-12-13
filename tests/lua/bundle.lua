@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all twelve features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all thirteen features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -120,7 +120,8 @@ local WANT = {
     ["single player"] = {
         think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
             .. "ProstheticsPlus.batteryThink,ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,"
-            .. "ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
+            .. "ProstheticsPlus.healthKeyThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
+            .. "ProstheticsPlus.sawThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.flareItemCreated,ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,"
             .. "ProstheticsPlus.qualityItemCreated",
         roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,"
@@ -144,7 +145,7 @@ local WANT = {
     },
     ["joined client (and a host's own game)"] = {
         think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.chestThink,"
-            .. "ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink",
+            .. "ProstheticsPlus.healthKeyThink,ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink",
         ["item.created"] = "ProstheticsPlus.mountItemCreated,ProstheticsPlus.qualityItemCreated",
         roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.chestRoundStart,"
             .. "ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart",
@@ -228,6 +229,10 @@ for _, mode in ipairs(MODES) do
         eq("one version", ProstheticsPlus.VERSION, "1.0.4")
         check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.4)"
             or "[ProstheticsPlus] arm saw surgery is client-side"))
+        eq("the health key shortcut: on a client only", ProstheticsPlus.HealthKey.enabled, mode.client or nil)
+        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.4)"
+            or "[ProstheticsPlus] health key shortcut is client-side"))
+        check("no health key shortcut off line", not logged("health key shortcut off"))
         check("auto hand line", logged("[ProstheticsPlus] auto hand on"))
         check("loaded line", logged(mode.client and mode.multiplayer
             and "[ProstheticsPlus] loaded (v1.0.4, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.4)"))
@@ -338,6 +343,16 @@ test("the mag-lock leg loads after core and installs before the multiplayer-clie
     local install = source:find("PAP.MagLock.install(is_mp_client ~= true)", 1, true)
     local mp_return = source:find("if is_mp_client then", 1, true)
     check("maglock.lua after core.lua", core ~= nil and maglock ~= nil and maglock > core)
+    check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
+end)
+
+test("the health key shortcut loads after core and installs on a client before the multiplayer-client return", function()
+    local source = assert(io.open(init_path, "r")):read("*a")
+    local core = source:find('dofile(PAP.Path .. "/Lua/core.lua")', 1, true)
+    local key = source:find('dofile(PAP.Path .. "/Lua/healthkey.lua")', 1, true)
+    local install = source:find("PAP.HealthKey.install(CLIENT == true)", 1, true)
+    local mp_return = source:find("if is_mp_client then", 1, true)
+    check("healthkey.lua after core.lua", core ~= nil and key ~= nil and key > core)
     check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
 end)
 

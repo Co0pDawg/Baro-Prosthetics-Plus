@@ -1,5 +1,5 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads twelve Lua features; without LuaCs the rest of the mod works (the
+-- XML. This one start-up file loads thirteen Lua features; without LuaCs the rest of the mod works (the
 -- flashlight mode too; the beams stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
 -- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
 -- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it; the
@@ -33,7 +33,9 @@
 --   * the harness cap (Lua/chest.lua): the Integrated Safety Harness implant worn with a vanilla Safety
 --     Harness gives 95% water-flow resistance from the two, not 100%; the implant alone keeps its 60%;
 --   * the Mag-Lock leg (Lua/maglock.lua): a wearer of the Mag-Lock Cybernetic Leg standing on a deck is not
---     thrown by a submarine impact, at a cost to the leg's battery per absorbed impact.
+--     thrown by a submarine impact, at a cost to the leg's battery per absorbed impact;
+--   * the health key shortcut (Lua/healthkey.lua): Shift + the health key opens the health window on its
+--     "Augments and prostheses" view, and flips the player's own open health window between its two views.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
@@ -59,18 +61,19 @@
 --   harness cap (patches, hooks)     yes            yes            yes               both processes
 --   mag-lock leg: impact patch       yes            yes            yes               both processes
 --   mag-lock leg: battery cost       yes            no             yes               server process
+--   health key shortcut              yes            yes            no                game (client)
 --   pp_armquality command            yes            to the server  yes (admins)      server process
 --
--- Order: the eleven scripts only define functions while they load (core, auto hand, mount, quality, saw,
--- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg; nothing calls the game). Then
--- the features register: auto hand, the mount, arm quality, saw surgery, the tool wheel, the arm light (after the
--- wheel, whose light provider it registers), the arm battery, the arm in front, the flare launcher, the harness cap
--- and the mag-lock leg, whose installs are wrapped and never raise; then the multiplayer-client return; then the
--- upgrade step's own hooks.
+-- Order: the twelve scripts only define functions while they load (core, auto hand, mount, quality, saw,
+-- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, health key; nothing calls the
+-- game). Then the features register: auto hand, the mount, arm quality, saw surgery, the tool wheel, the arm light
+-- (after the wheel, whose light provider it registers), the arm battery, the arm in front, the flare launcher, the
+-- harness cap, the mag-lock leg and the health key shortcut, whose installs are wrapped and never raise; then the
+-- multiplayer-client return; then the upgrade step's own hooks.
 -- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
 -- features from loading, and a joined client reaches the mount, arm quality, the saw, the wheel, the arm
--- light's slice, the arm in front, the harness cap and the mag-lock leg before the return (tests/lua/bundle.lua
--- checks both).
+-- light's slice, the arm in front, the harness cap, the mag-lock leg and the health key shortcut before the return
+-- (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
@@ -93,6 +96,7 @@ dofile(PAP.Path .. "/Lua/armdepth.lua")
 dofile(PAP.Path .. "/Lua/flare.lua")
 dofile(PAP.Path .. "/Lua/chest.lua")
 dofile(PAP.Path .. "/Lua/maglock.lua")
+dofile(PAP.Path .. "/Lua/healthkey.lua")
 
 PAP.reset_state()
 
@@ -146,6 +150,10 @@ PAP.Chest.install()
 -- server skips), the battery cost only where the game is authoritative (single player, a server process). Its
 -- install never raises.
 PAP.MagLock.install(is_mp_client ~= true)
+
+-- The health key shortcut: client-side (single player or a multiplayer client); a dedicated server registers
+-- nothing. Its install never raises.
+PAP.HealthKey.install(CLIENT == true)
 
 if is_mp_client then
     PAP.Log("loaded (v" .. PAP.VERSION .. ", multiplayer client): the server upgrades the arms.")

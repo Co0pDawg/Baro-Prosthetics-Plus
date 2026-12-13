@@ -7,7 +7,7 @@ More and better prosthetics for the [b]Home & Harbor[/b] DLC: more Utility Arm t
 [*]Utility Arm (the DLC's, changed): bare hand, screwdriver, wrench, welding tool, plasma cutter, crowbar, flashlight. The plasma cutter (purple flame) takes an oxygen tank (welding fuel explodes, as vanilla); the crowbar opens unpowered doors. The Worn Utility Arm gets the new modes too.
 [*]Medic Arm: bare hand, bone saw, one-handed forearm syringe gun, medicine pouch (one stack), flashlight. Arm blade look, pale green. Descendants' medical merchant: 700, 20 reputation. Descendant fabricator: 3 titanium-aluminium alloy, 2 plastic, 2 rubber, no research.
 [*]Advanced Medic Arm: the Medic Arm with the advanced syringe gun (two syringe slots) and a health scanner on while worn (any mode, no battery). Pale blue. Medical fabricator: Medic Arm, Advanced Syringe Gun.
-[*]Diver's Arm: bare hand, the DLC arm's harpoon gun, diving knife, wrist sonar, flashlight, flare launcher (gun's look, next flare shown; flares, alien flares, glowsticks, EK Utility chemlights, electro flares; tap or hold, with LuaCs). Pale teal. Fabricator, weapons 50: Harpoon Gun Arm, diving knife, handheld sonar, no research. With Mining Sonar Plus, its sonar is that mod's.
+[*]Diver's Arm: bare hand, the DLC arm's harpoon gun, diving knife, wrist sonar, flashlight, flare launcher (flares, alien flares, glowsticks, EK Utility chemlights, electro flares; tap or hold, with LuaCs). Pale teal. Fabricator, weapons 50: Harpoon Gun Arm, diving knife, handheld sonar, no research. With Mining Sonar Plus, its sonar is that mod's.
 [*]Security Arm: bare hand, stun baton, flashlight, and with LuaCs a weapon mount: revolver, stun gun, machine pistol, alien pistol, Gloop Lobber, diving knife, Europan Handshake or ceremonial sword in its slot is its last mode. Medic Arm look, pale red. Descendant fabricator, weapons 50: 3 titanium-aluminium alloy, 2 steel, a stun baton.
 [*]Flamer, HMG and Kinetic Hammer arms (the DLC's, changed): bare hand, the weapon, flashlight; recipe weapons 50. The HMG's flashlight slot is gone. Arm blade and Propulsion Arm: a flashlight mode.
 [*]Flashlight mode (every arm): drag a battery cell onto it, as vanilla.
@@ -25,20 +25,21 @@ More and better prosthetics for the [b]Home & Harbor[/b] DLC: more Utility Arm t
 [/list]
 [h2]With Lua For Barotrauma (optional)[/h2]
 [list]
-[*]Old arms upgraded: saved arms get their new tools seconds after loading, even with a tool out.
+[*]Old arms upgraded: saved arms get their new tools seconds after loading.
 [*]Arm light: the wheel's light slice lights the arm's tool, on its battery. Guns, welder and cutter beam; other tools glow. No light in the bare hand or a mounted weapon.
-[*]Automatic hand (the mod's arms): picking up what needs the arm's hand (a crate, also from a container) stows the tool until the hand is free. Items dragged onto a held tool that takes them (medicine, syringes, spears, batteries) still go in.
+[*]Automatic hand (the mod's arms): picking up what needs the arm's hand (a crate, also from a container) stows the tool until the hand is free. Items dragged onto a held tool that takes them still go in.
 [*]Saw surgery: health window open, double-click the medic arm's saw in its hand slot to use it as a bone saw.
 [*]Tool wheel: tap an arm's mode key to cycle, hold it for a wheel at the cursor, Shift + key puts the tool away. Works for any multi-mode arm, other mods' too.
 [*]Arm quality: arms roll a quality from the maker's skill and talents; tools take it. The Diver's Arm gun stores a Harpoon Gun or Coil-Rifle and takes its quality; a coil-rifle adds its firing and dark look on the arm battery: ~12 shots, then plain. Console: pp_armquality <0-3> [name] (MP: admins; seen next round).
 [*]One battery: the baton and sonar borrow the flashlight's cell while out (without LuaCs, their own). Better arms use less per hit, ping or coil shot: good 85%, excellent 70%, masterwork 50%.
 [*]Mag-Lock Cybernetic Leg: standing on deck, sub impacts don't throw you; each costs 5-15% of its battery.
 [*]Arm in front: with an arm prosthetic, the left arm and tool draw in front facing right, the right arm facing left.
+[*]Shift + health key: straight to Augments and prostheses; flips your own window (not Shift + mode key).
 [/list]
 [h2]Requirements[/h2]
 [list]
 [*]Barotrauma 1.15.38.1 and the Home & Harbor DLC.
-[*]Optional: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2559634234]Lua For Barotrauma[/url] (LuaCs), Lua only ("Enable CSharp" can stay off). Without it: new utility arms have all seven modes, flashlights work, surgery needs a vanilla bone saw, mode keys cycle as usual, tools keep their own quality, the flare launcher won't fire; a weapon already mounted stays a mode, stuck until LuaCs is back.
+[*]Optional: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=2559634234]Lua For Barotrauma[/url] (LuaCs), Lua only ("Enable CSharp" can stay off). Without it: new utility arms have all seven modes, flashlights work, surgery needs a vanilla bone saw, mode keys cycle, tools keep their quality, the flare launcher won't fire; a mounted weapon is stuck until LuaCs is back.
 [/list]
 [h2]Compatibility[/h2]
 [list]
@@ -51,14 +52,14 @@ More and better prosthetics for the [b]Home & Harbor[/b] DLC: more Utility Arm t
 [list]
 [*]Server and players all need the mod; the game offers it on joining.
 [*]The server upgrades old arms and runs automatic hand pickups from the floor: it needs LuaCs. Dragging an item onto the hand slot stows the tool in single player only.
-[*]Saw surgery, the tool wheel and the arm in front run client-side; the server needs no Lua for them.
+[*]Saw surgery, tool wheel, arm in front and Shift + health key: client-side, no server Lua.
 [*]The arm light, weapon mount, arm quality and Mag-Lock leg need LuaCs on server and player (the wheel sends the light switch); one battery and the flare launcher: server only.
 [/list]
 [h2]Removing the mod[/h2]
 Empty the plasma cutter's tank, flare launcher and batteries first: they are lost. Without the mod the DLC's arms go back to their own modes; the medic, Diver's and Security arms, eyes, implants and legs vanish with what they hold. Fabricating with, deconstructing or selling an arm destroys what its tools hold; empty it first. With LuaCs, an arm with a mounted weapon, a stored gun or flares can't be deconstructed or sold.
 [h2]Known issues[/h2]
 [list]
-[*]Played through in single player: Utility Arm. Run in game: an earlier Medic Arm (saw since fixed, not rerun), DLC weapon arms, chest implants, flare launcher, wheel, arm light. Untested: the rest, including Omni-Peepers, medical implants, Mag-Lock leg, screwdriver and wrench glow, multiplayer (TESTING.md on GitHub). After updating, restart the game or the wheel shows long names.
+[*]Played through in single player: Utility Arm. Run in game: an earlier Medic Arm (saw since fixed, not rerun), DLC weapon arms, chest implants (medical: effects only), flare launcher, wheel, arm light. Untested: the rest, including Omni-Peepers, Mag-Lock leg, screwdriver and wrench glow, Shift + health key, multiplayer (TESTING.md on GitHub). After updating, restart the game or the wheel shows long names.
 [*]A tool stowed for something carried when you saved stays stowed after loading: pick its mode again.
 [*]With two arms holding tools, dragging a one-handed item can stow both; the unneeded one soon returns.
 [/list]
