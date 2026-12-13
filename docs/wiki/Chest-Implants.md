@@ -75,6 +75,7 @@ With Lua For Barotrauma (LuaCs) enabled:
 - Wearing **both** the Integrated Safety Harness and a vanilla Safety Harness caps the pair at **95%** water-flow resistance (instead of 100%).
 - Wearing only the Integrated Safety Harness gives **60%**, and wearing only a vanilla Safety Harness gives **90%**.
 - Carrying a vanilla Safety Harness in your inventory without wearing it does not trigger the cap.
+- With the Health Interface Second Slot mod, the implant counts in either health interface slot, and two implants with the harness still make 95% (read from the code, not run in game). Two implants without the harness are not capped: 60% + 60% reaches the game's 100%.
 - Other sources of water-flow resistance (talents, afflictions, or other gear) still add on top of the pair up to 100%.
 - In multiplayer, every machine (the server and each player's game) calculates the cap locally, so every machine needs LuaCs for it. See [Install and Multiplayer](Install-and-Multiplayer.md).
 - Without LuaCs, wearing both items together reaches 100% water-flow resistance.
