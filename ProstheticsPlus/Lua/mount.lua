@@ -1,6 +1,6 @@
 -- Prosthetics Plus weapon mount: the Security Arm's third container slot (Items/securityarm.xml) takes one
 -- one-handed weapon from a fixed list and makes it the arm's last mode. Loaded by Lua/Autorun/init.lua after
--- Lua/autohand.lua (it uses UAP.identifier_of, UAP.to_array, UAP.swappable_of, UAP.SIDES, the refusals'
+-- Lua/autohand.lua (it uses UAP.identifier_of, UAP.to_array, UAP.linked_array, UAP.swappable_of, UAP.SIDES, the refusals'
 -- helpers UAP.has_component, UAP.is_deconstructor and UAP.hand_item, and AutoHand.is_own_tool); its state
 -- is ProstheticsPlus.Mount.
 --
@@ -129,16 +129,21 @@ function M.swappable_of(arm)
     return UAP.swappable_of(arm)
 end
 
--- The arm's tool list as an array, or nil while it is not built (null).
+-- The arm's tool list as an array (UAP.linked_array: a table as it is, a List another mod registered read by
+-- Count, a null entry false), or nil while it is not built (null). Raises when the list is there but cannot be
+-- read. Every caller runs under pcall or guarded, so that turns the mount off (M.fail closes every Security Arm;
+-- nothing is mounted, unmounted, opened or restricted after it): M.is_mounted gives false, M.mount leaves the
+-- list as it is, M.unmount has cleared the weapon's marks and leaves the list, M.update, M.before_list and
+-- M.after_list stop, and a put or sale being checked (M.weapon_out through M.holds_weapon) is refused.
 function M.linked(arm)
-    local list = M.swappable_of(arm).linkedItems
-    if type(list) ~= "table" then return nil end
+    local list, err = UAP.linked_array(M.swappable_of(arm).linkedItems)
+    if list == false then error("could not read a Security Arm's tool list: " .. tostring(err), 0) end
     return list
 end
 
 local function listed(list, item)
     for i = 1, #(list or {}) do
-        if list[i].ID == item.ID then return true end
+        if list[i] and list[i].ID == item.ID then return true end
     end
     return false
 end
@@ -173,7 +178,7 @@ function M.weapon_out(arm, item)
     local inventory = arm.OwnInventory
     for i = 1, #list do
         local tool = list[i]
-        if tool.ID ~= item.ID and is_weapon(arm, tool) and tool.Removed ~= true and not inventory.Contains(tool) then
+        if tool and tool.ID ~= item.ID and is_weapon(arm, tool) and tool.Removed ~= true and not inventory.Contains(tool) then
             return true
         end
     end
@@ -445,7 +450,7 @@ function M.after_list(instance)
         local list = M.linked(arm)
         instance.RestrictLinkedItemHandSlots(instance.lastSlotType)
         for i = 1, #old do
-            if is_weapon(arm, old[i]) and not listed(list, old[i]) then clear_marks(old[i]) end
+            if old[i] and is_weapon(arm, old[i]) and not listed(list, old[i]) then clear_marks(old[i]) end
         end
     end)
 end

@@ -381,6 +381,17 @@ test("a cell holding less than the cost still braces, and is emptied to 0", func
     eq("still 0", cell.Condition, 0)
 end)
 
+test("a NaN full condition or condition never braces and leaves the cell as it was", function()
+    for _, field in ipairs({ "MaxCondition", "Condition" }) do
+        local _, sub, crew, cell = setup()
+        cell[field] = 0 / 0
+        impact(sub, 5)
+        check(field .. " NaN: thrown", thrown("crew"))
+        check(field .. " NaN: timer only from the game", crew.KnockbackCooldownTimer == GAME_COOLDOWN)
+        check(field .. " NaN: cell as it was", cell.Condition ~= cell.Condition or cell.Condition == 100)
+    end
+end)
+
 test("a multiplayer client braces on a partial cell and leaves it to the server", function()
     local _, sub, crew, cell = setup(false)
     cell.Condition = 3

@@ -523,12 +523,35 @@ function UAP.swappable_of(item)
     error("the arm has no SwappableProsthetic component")
 end
 
+-- An arm's cached tool list (SwappableProsthetic.linkedItems, `list` as read) by position; never raises. nil
+-- while it is not built (null). A table (LuaCs's 1-based copy) is returned as it is. A List another mod
+-- registered as userdata (LuaUserDataService.cs:38-46) is read by Count: entry i at index i+1, Count entries,
+-- a null entry kept as false in its place, so # and every later position stay right (tool N is mode N). A value
+-- that cannot be read gives false and the error, so it is never taken for "not built".
+function UAP.linked_array(list)
+    if list == nil then return nil end
+    if type(list) == "table" then return list end
+    local out = {}
+    local ok, err = pcall(function()
+        local count = tonumber(list.Count)
+        if count == nil then error("no Count", 0) end
+        for i = 0, count - 1 do
+            local entry = list[i]
+            if entry == nil then entry = false end
+            out[i + 1] = entry
+        end
+    end)
+    if ok then return out end
+    return false, err
+end
+
 -- How many tools the arm's cached tool list holds, or nil when it cannot be read or is not built yet
--- (the arm then builds it from its container by itself).
+-- (the arm then builds it from its container by itself). Both callers in UAP.process take nil as "nothing
+-- to refresh": the arm is dropped without a refresh, and nothing is queued.
 function UAP.linked_count(item)
     return try(function()
-        local list = UAP.swappable_of(item).linkedItems
-        if type(list) ~= "table" then return nil end
+        local list = UAP.linked_array(UAP.swappable_of(item).linkedItems)
+        if not list then return nil end
         return #list
     end)
 end
@@ -551,14 +574,18 @@ end
 -- looks like a missing tool; when that tool is in the opposite hand under a package arm that already
 -- holds its own copy inside (read_hand's `astray`), UAP.process waits as it does for this test. Not
 -- covered: a rebuilt list whose unseen tool is in that hand under a package arm whose own copy is out
--- or lost (it then counts as that arm's), or anywhere else this script does not look.
+-- or lost (it then counts as that arm's), or anywhere else this script does not look. The list is read by
+-- UAP.linked_array: one that is there but cannot be read gives true (nothing is added); a null entry (false)
+-- has no identifier and counts as a live tool.
 function UAP.may_own_unseen(item, slots, held, other, kind)
     kind = kind or UAP.ARMS.utilityarmprosthetic
+    local unreadable = false
     local linked = try(function()
-        local found = UAP.swappable_of(item).linkedItems
-        if type(found) ~= "table" then return nil end
-        return found
+        local found = UAP.linked_array(UAP.swappable_of(item).linkedItems)
+        if found == false then unreadable = true end
+        return found or nil
     end)
+    if unreadable then return true end
     if linked == nil then return false end
     local list = {}
     for i = 1, #linked do
