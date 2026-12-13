@@ -340,24 +340,54 @@ test("another leg prosthetic does nothing", function()
     near("its cell untouched", cell.Condition, 100)
 end)
 
-test("no cell, an empty cell or one that cannot pay the whole cost: thrown, cell as it was", function()
+test("no cell, a removed cell or an empty one: thrown, cell as it was", function()
     local _, sub, crew = setup()
     crew.slots.RightLegProsthetic = new_leg("maglockleg", nil)
     impact(sub, 5)
     check("no cell: thrown", thrown("crew"))
-    for _, condition in ipairs({ 0, 4.9, 14.9 }) do
+    local _, sub1, _, removed = setup()
+    removed.Removed = true
+    impact(sub1, 5)
+    check("removed: thrown", thrown("crew"))
+    near("removed: cell as it was", removed.Condition, 100)
+    for _, condition in ipairs({ 0, -3, false }) do
+        local label = condition == false and "nil" or tostring(condition)
         local _, sub2, crew2, cell = setup()
-        cell.Condition = condition
-        impact(sub2, condition < 5 and 3 or 5)
-        check(condition .. ": thrown", thrown("crew"))
-        near(condition .. ": cell as it was", cell.Condition, condition)
-        check(condition .. ": timer only from the game", crew2.KnockbackCooldownTimer == GAME_COOLDOWN)
+        if condition == false then cell.Condition = nil else cell.Condition = condition end
+        impact(sub2, 5)
+        check(label .. ": thrown", thrown("crew"))
+        eq(label .. ": cell as it was", cell.Condition, condition ~= false and condition or nil)
+        check(label .. ": timer only from the game", crew2.KnockbackCooldownTimer == GAME_COOLDOWN)
     end
-    local _, sub3, _, cell = setup()
-    cell.Condition = 15
-    impact(sub3, 5)
-    check("exactly the cost: braced", not thrown("crew"))
-    near("exactly the cost: emptied", cell.Condition, 0)
+end)
+
+test("a cell holding less than the cost still braces, and is emptied to 0", function()
+    for _, case in ipairs({ { 4.9, 3 }, { 14.9, 5 }, { 0.01, 12 }, { 15, 5 } }) do
+        local label = case[1] .. " at " .. case[2]
+        local _, sub, crew, cell = setup()
+        cell.Condition = case[1]
+        impact(sub, case[2])
+        check(label .. ": braced", not thrown("crew"))
+        near(label .. ": timer set", crew.KnockbackCooldownTimer, GAME_COOLDOWN)
+        eq(label .. ": emptied to 0, never below", cell.Condition, 0)
+    end
+    local _, sub, crew, cell = setup()
+    cell.Condition = 4
+    impact(sub, 5)
+    eq("emptied", cell.Condition, 0)
+    crew.KnockbackCooldownTimer = 0
+    impact(sub, 5)
+    check("then empty: thrown", thrown("crew"))
+    eq("still 0", cell.Condition, 0)
+end)
+
+test("a multiplayer client braces on a partial cell and leaves it to the server", function()
+    local _, sub, crew, cell = setup(false)
+    cell.Condition = 3
+    impact(sub, 5)
+    check("braced", not thrown("crew"))
+    near("timer set", crew.KnockbackCooldownTimer, GAME_COOLDOWN)
+    near("cell untouched", cell.Condition, 3)
 end)
 
 test("a cell whose full condition reads 0 or nil costs 0 and does not brace", function()
@@ -380,6 +410,43 @@ test("with two legs, the first whose cell can pay pays", function()
     impact(sub, 5)
     check("braced", not thrown("crew"))
     near("the right cell as it was", right.Condition, 1)
+    near("the left cell paid", left.Condition, 85)
+end)
+
+test("with two legs and neither cell holding the cost, the first with any charge is emptied", function()
+    local _, sub, crew, right = setup()
+    right.Condition = 5
+    local left = new_cell(3)
+    crew.slots.LeftLegProsthetic = new_leg("maglockleg", left)
+    impact(sub, 5)
+    check("braced", not thrown("crew"))
+    eq("the right cell emptied", right.Condition, 0)
+    near("the left cell as it was", left.Condition, 3)
+
+    local _, sub2, crew2, right2 = setup()
+    right2.Condition = 0
+    local left2 = new_cell(3)
+    crew2.slots.LeftLegProsthetic = new_leg("maglockleg", left2)
+    impact(sub2, 5)
+    check("right empty: braced", not thrown("crew"))
+    near("right empty: the right cell as it was", right2.Condition, 0)
+    eq("right empty: the left cell emptied", left2.Condition, 0)
+
+    local _, sub3, crew3, right3 = setup()
+    right3.Condition = 0
+    crew3.slots.LeftLegProsthetic = new_leg("maglockleg", new_cell(0))
+    impact(sub3, 5)
+    check("both empty: thrown", thrown("crew"))
+end)
+
+test("with two legs, a full payer on the left is preferred to a partial one on the right", function()
+    local _, sub, crew, right = setup()
+    right.Condition = 10
+    local left = new_cell(100)
+    crew.slots.LeftLegProsthetic = new_leg("maglockleg", left)
+    impact(sub, 5)
+    check("braced", not thrown("crew"))
+    near("the right cell as it was", right.Condition, 10)
     near("the left cell paid", left.Condition, 85)
 end)
 

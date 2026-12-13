@@ -1,6 +1,6 @@
 -- Prosthetics Plus Mag-Lock leg: a wearer of the Mag-Lock Cybernetic Leg (maglockleg, Items/legs.xml) standing on
 -- a deck is not thrown by a submarine impact, at a battery cost per absorbed impact. Loaded by Lua/Autorun/init.lua
--- after Lua/core.lua (it uses UAP.identifier_of, UAP.to_array and UAP.Log); its state is ProstheticsPlus.MagLock.
+-- after Lua/core.lua (it uses UAP.identifier_of, UAP.read_list and UAP.Log); its state is ProstheticsPlus.MagLock.
 -- Not tested in game.
 --
 -- How the game throws characters (SubmarineBody.ApplyImpact, SubmarineBody.cs:1006-1080): below MinCollisionImpact
@@ -16,8 +16,8 @@
 --     instance's submarine (SubmarineBody.Submarine, SubmarineBody.cs:112-114) that wears the leg in a leg prosthetic
 --     slot (not merely carried), is standing on a deck (alive, not ragdolled, stunned or unconscious, not in water,
 --     not climbing, on the ground), is not holding on (below) and whose timer is not above 0 (the game would skip
---     it anyway: no cost). If the cell in the leg's battery slot can pay the impact's cost, the patch sets the
---     character's timer to the cooldown, and the game then skips that character: no push, no impact damage, no stun.
+--     it anyway: no cost). If the cell in the leg's battery slot has any charge, the patch sets the character's
+--     timer to the cooldown, and the game then skips that character: no push, no impact damage, no stun.
 --   * Holding on: the game itself spares a character that holds a ladder (its SelectedSecondaryItem.IsLadder) or
 --     sits at a Controller with limb positions (a periscope or a station: SelectedSecondaryItem or SelectedItem has
 --     a Controller whose LimbPositions is not empty) the collider push, the impact damage and the stun
@@ -32,8 +32,11 @@
 --     as not empty when it is a table with an entry, else has a numeric Count above 0, else gives an entry on its
 --     first call as an iterator.
 --   * The cost, a share of the cell's full condition: M.MIN_COST at MinCollisionImpact rising linearly to
---     M.MAX_COST at MaxCollisionImpact and above. A cell that cannot pay the whole cost pays nothing and the
---     character is thrown as normal; with two legs worn, the first leg (right, then left) whose cell can pay pays.
+--     M.MAX_COST at MaxCollisionImpact and above. A cell with any charge braces: one holding less than the cost is
+--     emptied to 0 (never below). An empty cell (condition 0 or less), a missing or removed cell, or a cell whose
+--     full condition reads 0 does not brace, and the character is thrown as normal. With two legs worn, the first
+--     leg (right, then left) whose cell holds the whole cost pays; when neither does, the first with any charge is
+--     emptied.
 --   * ApplyImpact runs on every process. Every process sets the timer (so a multiplayer client does not predict a
 --     throw the server skips); only where the game is authoritative (single player, a server process) is the cell
 --     charged: the server's condition is synced to clients, as Lua/battery.lua's is. A client that sees a cell
@@ -131,19 +134,12 @@ local function has_any(list)
     return true
 end
 
--- A list from the game as an array. A table (MoonSharp's default conversion) goes through UAP.to_array; anything
--- else non-nil (a CLR list another mod registered as userdata) is walked by Count with 0-based indexing. When it
--- has no Count or the walk fails, `what` is logged once with the error and the list is read as empty.
+-- A list from the game as an array, read by UAP.read_list (a table as is; a CLR list another mod registered as
+-- userdata walked by Count with 0-based indexing). When it cannot be read, `what` is logged once with the error
+-- and the list is read as empty.
 local function list_of(value, what)
-    if value == nil then return {} end
-    if type(value) == "table" then return UAP.to_array(value) end
-    local out = {}
-    local ok, err = pcall(function()
-        local count = tonumber(value.Count)
-        if count == nil then error("no Count", 0) end
-        for i = 0, count - 1 do out[#out + 1] = value[i] end
-    end)
-    if ok then return out end
+    local out, err = UAP.read_list(value)
+    if out ~= nil then return out end
     warn_unreadable(what, err)
     return {}
 end
@@ -180,30 +176,36 @@ local function worn_cell(inventory, slot)
 end
 
 -- The cell that pays an impact costing `share` of a full cell for `character`, and that cost, or nil when none
--- can: the first worn leg's cell, right then left, whose condition is above 0 and at least the cost.
+-- can. A cell pays when it is there, not removed, has charge (condition above 0) and a full condition above 0.
+-- The first worn leg's cell, right then left, that holds the whole cost pays; when none does, the first with any
+-- charge pays what it has (M.brace empties it).
 function M.paying_cell(character, share)
     local inventory = character.Inventory
     if inventory == nil then return nil end
+    local partial, partial_cost
     for _, slot in ipairs(M.SLOTS) do
         local cell = worn_cell(inventory, slot)
         if cell ~= nil and cell.Removed ~= true then
             local condition = tonumber(cell.Condition) or 0
             local cost = share * (tonumber(cell.MaxCondition) or 0)
-            if cost > 0 and condition >= cost then return cell, cost end
+            if cost > 0 and condition > 0 then
+                if condition >= cost then return cell, cost end
+                if partial == nil then partial, partial_cost = cell, cost end
+            end
         end
     end
-    return nil
+    return partial, partial_cost
 end
 
 -- Absorbs the impact for `character` when it qualifies; returns true when it did. The worn leg's cell is found
--- first, so a character without one is never read further.
+-- first, so a character without one is never read further. The cell is charged the cost, never below 0.
 function M.brace(character, share)
     if (tonumber(character.KnockbackCooldownTimer) or 0) > 0 then return false end
     local cell, cost = M.paying_cell(character, share)
     if cell == nil then return false end
     if not M.is_standing(character) or M.is_holding_on(character) then return false end
     character.KnockbackCooldownTimer = M.cooldown()
-    if M.authoritative then cell.Condition = (tonumber(cell.Condition) or 0) - cost end
+    if M.authoritative then cell.Condition = math.max(0, (tonumber(cell.Condition) or 0) - cost) end
     return true
 end
 

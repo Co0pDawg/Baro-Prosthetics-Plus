@@ -93,13 +93,41 @@ local function try(fn)
     return nil
 end
 
--- A CLR list as a Lua array. LuaCs hands lists to Lua as 1-based table copies
--- (LuaUserDataService.cs:42-44); anything else gives an empty array.
-function UAP.to_array(list)
+-- A CLR list as a Lua array, or nil and the error when it cannot be read; never raises. LuaCs hands a list to
+-- Lua as a 1-based table copy (LuaUserDataService.cs:42-44), copied as is; but when a mod has registered that
+-- closed List type it arrives as userdata (LuaUserDataService.cs:38-46), which is walked by Count with 0-based
+-- indexing under pcall. A nil entry of that walk is skipped, so every later entry is still there: callers go
+-- through the array with ipairs, which would stop at a hole, and look entries up by name or ID, not by position.
+-- nil gives an empty array.
+function UAP.read_list(list)
+    if list == nil then return {} end
     local out = {}
-    if type(list) ~= "table" then return out end
-    for i = 1, #list do out[i] = list[i] end
-    return out
+    if type(list) == "table" then
+        for i = 1, #list do out[i] = list[i] end
+        return out
+    end
+    local ok, err = pcall(function()
+        local count = tonumber(list.Count)
+        if count == nil then error("no Count", 0) end
+        for i = 0, count - 1 do
+            local entry = list[i]
+            if entry ~= nil then out[#out + 1] = entry end
+        end
+    end)
+    if ok then return out end
+    return nil, err
+end
+
+-- A CLR list as a Lua array (UAP.read_list); never raises. A non-nil value that can be read neither as a table
+-- nor by Count gives an empty array and logs one line per session (UAP.list_warned).
+function UAP.to_array(list)
+    local out, err = UAP.read_list(list)
+    if out ~= nil then return out end
+    if not UAP.list_warned then
+        UAP.list_warned = true
+        pcall(function() UAP.Log("could not read a game list; read as empty: " .. tostring(err)) end)
+    end
+    return {}
 end
 
 -- The child elements of a ContentXElement `element` named `name`, as an array. GetChildElements returns a LINQ

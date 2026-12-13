@@ -4,8 +4,10 @@
 -- Loads the real Lua/core.lua, Lua/autohand.lua and Lua/armlight.lua (init.lua's wiring is
 -- tests/lua/bundle.lua's) against stub game globals, with the shapes LuaCs/MoonSharp give them:
 --   * An item has ID, Prefab.Identifier, Removed, Condition and Components (a fresh 1-based table copy,
---     LuaUserDataService.cs:42-44). A component has Name; a LightComponent also Identifier (its
---     tostring is the identifier, ItemComponent.cs:306) and IsOn, whose writes are counted.
+--     LuaUserDataService.cs:42-44; with world.registered_lists, Components and Item.ItemList are instead a
+--     userdata answering Count and 0-based entries, as when a mod has registered that List type, :38-46). A
+--     component has Name; a LightComponent also Identifier (its tostring is the identifier, ItemComponent.cs:306)
+--     and IsOn, whose writes are counted.
 --   * An arm's OwnInventory has Capacity and GetItemAt(index) with 0-based indexes; so has the
 --     flashlight's (its one battery slot).
 --   * A character has ID, IsDead, Removed and an Inventory (Owner = the character) with
@@ -63,11 +65,29 @@ local function copy(list)
     return out
 end
 
+-- A list as LuaCs hands it over: a table copy, or with world.registered_lists a userdata answering Count and
+-- 0-based entries (its indexer raises outside 0..Count-1, as a CLR List's does).
+local function game_list(list)
+    if not world.registered_lists then return copy(list) end
+    local entries = copy(list)
+    local handle = assert(io.open(mod_dir .. "/Lua/armlight.lua", "r"))
+    handle:close()
+    debug.setmetatable(handle, { __index = function(_, key)
+        if key == "Count" then return #entries end
+        if type(key) == "number" then
+            if key < 0 or key >= #entries or key % 1 ~= 0 then error("index out of range", 0) end
+            return entries[key + 1]
+        end
+        error("cannot access field " .. tostring(key), 0)
+    end })
+    return handle
+end
+
 local function new_item(id, components)
     next_id = next_id + 1
     local item = { ID = next_id, Prefab = { Identifier = id }, Removed = false, Condition = 100 }
     local list = components or {}
-    setmetatable(item, { __index = function(_, key) if key == "Components" then return copy(list) end end })
+    setmetatable(item, { __index = function(_, key) if key == "Components" then return game_list(list) end end })
     world.items[#world.items + 1] = item
     return item
 end
@@ -329,7 +349,9 @@ local function install_stubs()
             world.hooks[world.side][event][name] = fn
         end,
     }
-    Item = setmetatable({}, { __index = function(_, key) if key == "ItemList" then return copy(world.items) end end })
+    Item = setmetatable({}, {
+        __index = function(_, key) if key == "ItemList" then return game_list(world.items) end end,
+    })
     InvSlotType = {}
     for name, value in pairs(SLOT) do InvSlotType[name] = value end
     Character = setmetatable({}, { __index = function(_, key)
@@ -707,6 +729,21 @@ test("round end and round start put every beam out and forget every switch", fun
     end
     fire("roundEnd")
     for i, id in ipairs(ids) do eq("out at round end: " .. id, strays[i].beam.IsOn, false) end
+end)
+
+test("components and the item list as registered lists: the beam is found, lit and put out", function()
+    local _, arm = sp_world(4)
+    world.registered_lists = true
+    check("components reach Lua as userdata", type(arm.Components) == "userdata")
+    world.providers.ProstheticsPlus.toggle(arm)
+    think(0.3)
+    eq("the cutter's beam lit", lit_tools(arm), "4:utilityarm_plasmacutter")
+    local stray = new_tool("diverarm_knife")
+    stray.beam.IsOn = true
+    fire("roundEnd")
+    eq("round end: the arm's beam out", lit_tools(arm), "")
+    eq("round end: a stray beam out, found in the item list", stray.beam.IsOn, false)
+    eq("nothing logged", logs_matching("could not read"), 0)
 end)
 
 test("round end puts out every package tool's beam, also one missing from the beam table", function()

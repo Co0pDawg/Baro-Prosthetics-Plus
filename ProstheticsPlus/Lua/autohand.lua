@@ -3,7 +3,7 @@
 -- Items/descendantarms.xml) picks something up that needs the arm's hand
 -- while one of the arm's tools is in it, the tool is stowed so the pickup works, and it goes back to
 -- the hand once that hand is free again. Loaded by Lua/Autorun/init.lua after Lua/core.lua (it uses
--- UAP.ALL_TOOLS, UAP.identifier_of, UAP.to_array, UAP.swappable_of and UAP.SIDES); its state is
+-- UAP.ALL_TOOLS, UAP.identifier_of, UAP.to_array, UAP.read_list, UAP.swappable_of and UAP.SIDES); its state is
 -- ProstheticsPlus.AutoHand.
 --
 -- Why it is needed: the arm makes its tool impossible to unhold (SwappableProsthetic.cs:260), so
@@ -507,8 +507,9 @@ end
 -- A failed TryPutItemWithAutoEquipCheck(item, user, allowedSlots, createNetworkEvent): the quick-use
 -- take from a container or from another character. The retry puts the item into the stowed tool's
 -- hand with the index TryPutItem (no swap, no combine), which for a two-handed item fills both hands
--- (CharacterInventory.cs:717-738); `allowedSlots` reaches Lua as a table only when it is a list (a
--- Pickable's), else the item's own slots stand in (Item.AllowedSlots is their union, Item.cs:1113-1140).
+-- (CharacterInventory.cs:717-738); `allowedSlots` is read as a list only when it is one (a Pickable's:
+-- a table, or userdata read by Count when a mod registered that List type, UAP.read_list), else the item's
+-- own slots stand in (Item.AllowedSlots is their union, Item.cs:1113-1140), with nothing logged.
 function AH.retry_take(instance, ptable)
     local item = ptable["item"]
     -- A floor pickup (Pickable.OnPicked, Pickable.cs:174) comes from no inventory: Patch A's.
@@ -516,7 +517,7 @@ function AH.retry_take(instance, ptable)
     local character, item_slot_list = own_put(instance, item)
     if character == nil then return nil end
     local read, slots = pcall(function() return ptable["allowedSlots"] end)
-    slots = (read and type(slots) == "table") and UAP.to_array(slots) or item_slot_list
+    slots = (read and slots ~= nil) and UAP.read_list(slots) or item_slot_list
     local user = ptable["user"] or character
     local network = ptable["createNetworkEvent"] ~= false
     return stow_and_retry(character, item, slots, nil, function(stowed)
