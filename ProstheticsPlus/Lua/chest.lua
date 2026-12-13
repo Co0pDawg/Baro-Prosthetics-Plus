@@ -14,7 +14,8 @@
 --     Inventory.Capacity, keeping the implants CharacterInventory.IsInLimbSlot (:277-296, every slot of the type)
 --     says are in a HealthInterface slot. Each worn implant counts once, as the game's own sum counts each
 --     Wearable once. Two implants (one in each slot) are over the cap on their own (1.20), so they are held at
---     C.STACK_CAP without the harness too (the owner's choice). The items' FlowResistance values are read from their prefabs' XML once per identifier (the
+--     C.STACK_CAP without the harness too (the owner's choice).
+--     The items' FlowResistance values are read from their prefabs' XML once per identifier (the
 --     Wearable's StatValue elements, summed as Wearable.cs:514-529 sums them).
 --   * While a character is a wearer, it carries C.STACK_CAP minus the worn values (-0.55 for one implant and the
 --     harness) as a talent-style stat
