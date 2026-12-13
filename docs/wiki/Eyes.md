@@ -87,7 +87,7 @@ They share the single Health Interface slot with other eye prosthetics, the Gene
 
 ## Ocular Omni-Peepers
 
-Ocular Omni-Peepers (new in 1.0.4) combine this mod's **Ocular Thermal Illuminators** and **Ocular Medical Scanners** into one item: everything the Illuminators do plus the Medical Scanners' health readouts. They are tinted violet. Not run in game: that the two health displays, the beam and the readouts work together is read from the game's code.
+Ocular Omni-Peepers (new in 1.0.4) combine this mod's **Ocular Thermal Illuminators** and **Ocular Medical Scanners** into one item: everything the Illuminators do plus the Medical Scanners' health readouts. They are tinted violet. Worn in game by the owner in a single-player campaign on 2026-12-13 and reported to work fine (not reported feature by feature); crafting, deconstructing and multiplayer were not run.
 
 ### What they do
 
