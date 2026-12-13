@@ -47,7 +47,7 @@ These built-in tools have no quality stats (matching their vanilla counterparts 
 - Diver's Arm (Sonar), Diver's Arm (Flare Launcher)
 - Flamer Arm (Flamer) (the vanilla Flamer has none), Propulsion Arm (Propulsor) (the DLC original has none)
 - Arm Flashlight
-- Utility Arm (Screwdriver), Utility Arm (Wrench) (DLC originals clear quality; in vanilla, repair speed is read from the device being repaired)
+- Utility Arm (Screwdriver), Utility Arm (Wrench) (DLC originals clear quality and the overrides keep it cleared; in vanilla, repair speed is read from the device being repaired)
 
 ### Special cases
 

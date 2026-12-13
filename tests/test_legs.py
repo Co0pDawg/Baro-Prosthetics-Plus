@@ -1,4 +1,5 @@
-"""Tests for tests/checks/legs.py (the Cybernetic Descendant Scooter Leg).
+"""Tests for tests/checks/legs.py (the Cybernetic Descendant Scooter Leg and the Mag-Lock
+Cybernetic Leg).
 
 Run from the repo root with ``python -m unittest discover -s tests -p "test_*.py"``
 (or pytest, or ``python tests/test_legs.py``). Most tests run the checks on the real
@@ -33,10 +34,11 @@ DLC = "%ModDir%/Content"
 TOOLS = "Content/Items/Tools/tools.png"
 INSTALL = '<Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />'
 
-# The vanilla basic leg (Content/Items/Jobgear/prosthetics.xml:55-75, loot entries left
+# The vanilla basic leg (Content/Items/Jobgear/prosthetics.xml:70-90, store entries left
 # out), the DLC Descendant leg (DLC Prosthetics.xml:75-112) and scooter leg (:3-74).
 BASICLEG = f"""<Item name="" identifier="prostheticbasicleg" scale="0.55" category="Equipment" tags="smallitem,prosthetic" description="" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_light">
-  <PreferredContainer primary="medcab" />
+  <PreferredContainer primary="medcab" secondary="medcontainer,engcab,outpostcrewcabinet" />
+  <PreferredContainer secondary="abandonedmedcab,piratemedcab,wreckmedcab,outpostmedcab,researchcontainer" spawnprobability="0.02" />
   <Price baseprice="1000"><Price storeidentifier="merchantmedical" minavailable="2" /></Price>
   <InventoryIcon texture="Content/Items/InventoryIconAtlas2.png" sheetelementsize="64,64" sheetindex="9,3" />
   <Sprite name="Basic Prosthetic Leg" texture="{TOOLS}" depth="0.6" sourcerect="456,250,50,128" origin="0.5,0.5" />
@@ -131,12 +133,15 @@ def stand_ins() -> dict[str, ET.Element]:
         items[identifier] = ET.fromstring(
             f'<Item identifier="{identifier}"><Price baseprice="{price}"/></Item>'
         )
-    items["descendantfabricator"] = ET.Element("Item", identifier="descendantfabricator")
+    for fabricator in ("descendantfabricator", "fabricator"):
+        items[fabricator] = ET.Element("Item", identifier=fabricator)
     return items
 
 
 ROOT = engine.parse_xml(PACKAGE / "Items" / "legs.xml")
-LEG = next(i for i, _ in engine.loaded_prefabs(ROOT))
+PREFABS = {i.get("identifier"): i for i, _ in engine.loaded_prefabs(ROOT)}
+LEG = PREFABS[legs.LEG_ID]
+MAGLOCK = PREFABS[legs.MAGLOCK_ID]
 
 
 def problems_of(
@@ -174,11 +179,17 @@ class CleanTest(unittest.TestCase):
         assert problems_of() == []
 
     def test_a_full_new_item(self) -> None:
-        """No <Override>, no variant, the one item in the file."""
+        """No <Override>, no variant, the two items in the file."""
         assert [(i.get("identifier"), o) for i, o in engine.loaded_prefabs(ROOT)] == [
-            (legs.LEG_ID, False)
+            (legs.LEG_ID, False),
+            (legs.MAGLOCK_ID, False),
         ]
         assert LEG.get("variantof") is None
+        assert MAGLOCK.get("variantof") is None
+
+    def test_the_maglock_leg_is_clean(self) -> None:
+        """The Mag-Lock leg passes its checks."""
+        assert maglock_problems() == []
 
 
 class LookTest(unittest.TestCase):
@@ -407,6 +418,123 @@ class RecipeTest(unittest.TestCase):
         assert has(problems, "want both set, equal, not white")
 
 
+def maglock_problems(
+    change: Callable[[ET.Element], object] = lambda _: None,
+    game: Callable[[dict[str, ET.Element]], object] = lambda _: None,
+) -> list[str]:
+    """Return the Mag-Lock leg's problems after ``change`` and ``game``."""
+    element = copy.deepcopy(MAGLOCK)
+    change(element)
+    items = stand_ins()
+    game(items)
+    return list(legs.check_maglock(element, engine.GameIndex(items=items), "maglock"))
+
+
+class MagLockCopyTest(unittest.TestCase):
+    """The Mag-Lock leg is the vanilla leg plus the scooter leg's battery slot."""
+
+    def test_vanilla_parts(self) -> None:
+        """Icon, sprite, body, root and both Wearables equal the vanilla leg's."""
+        problems = maglock_problems(lambda e: e.find("Sprite").set("sourcerect", "1,1,1,1"))
+        assert has(problems, "<Sprite> differs from prostheticbasicleg's")
+        problems = maglock_problems(lambda e: e.find("InventoryIcon").set("sheetindex", "1,1"))
+        assert has(problems, "<InventoryIcon> differs from prostheticbasicleg's")
+        problems = maglock_problems(lambda e: e.find("Body").set("height", "60"))
+        assert has(problems, "<Body> differs from prostheticbasicleg's")
+        problems = maglock_problems(
+            lambda e: side(e, 1).findall("sprite")[0].set("scale", "1.2")
+        )
+        assert has(problems, "Wearable leftleg differs from prostheticbasicleg's")
+        problems = maglock_problems(lambda e: e.set("tags", "smallitem"))
+        assert has(problems, "tags is 'smallitem', want 'smallitem,prosthetic'")
+        problems = maglock_problems(lambda e: e.remove(side(e, 0)))
+        assert has(problems, "Wearables on ['leftleg']")
+
+    def test_a_game_update_is_named(self) -> None:
+        """A changed vanilla leg or scooter battery slot fails the copy."""
+        def taller(items: dict[str, ET.Element]) -> None:
+            items["prostheticbasicleg"].find("Body").set("height", "80")
+            items["underwaterscooterlegs"].find("ItemContainer").set("capacity", "2")
+
+        problems = maglock_problems(game=taller)
+        assert has(problems, "<Body> differs from prostheticbasicleg's")
+        assert has(problems, "<ItemContainer> differs from underwaterscooterlegs's")
+
+    def test_nothing_else(self) -> None:
+        """No XML drain or battery need: only the listed children, the Wearables bare."""
+        problems = maglock_problems(lambda e: e.append(ET.Element("AiTarget")))
+        assert has(problems, "children are")
+        effect = ET.Element("StatusEffect", type="OnWearing", target="Contained")
+        problems = maglock_problems(lambda e: side(e, 0).append(effect))
+        assert has(problems, "Wearable rightleg differs from prostheticbasicleg's")
+        problems = maglock_problems(lambda e: e.find("ItemContainer").set("capacity", "2"))
+        assert has(problems, "<ItemContainer> differs from underwaterscooterlegs's")
+
+    def test_preferred_container(self) -> None:
+        """The vanilla leg's first PreferredContainer, never its loot entry."""
+        problems = maglock_problems(
+            lambda e: e.find("PreferredContainer").set("primary", "engcab")
+        )
+        assert has(problems, "<PreferredContainer> differs from prostheticbasicleg's first")
+        problems = maglock_problems(
+            lambda e: e.find("PreferredContainer").set("spawnprobability", "0.02")
+        )
+        assert has(problems, "a PreferredContainer sets ['spawnprobability']")
+
+
+class MagLockRecipeTest(unittest.TestCase):
+    """Price, recipe, deconstruct and tint of the Mag-Lock leg."""
+
+    def test_price(self) -> None:
+        """The vanilla leg, two steel and a circuit summed: 1000 + 56 + 80."""
+        problems = maglock_problems(lambda e: e.find("Price").set("baseprice", "1000"))
+        assert has(problems, "want one Price with baseprice 1136")
+
+        def dearer(items: dict[str, ET.Element]) -> None:
+            items["steel"].find("Price").set("baseprice", "30")
+
+        assert has(maglock_problems(game=dearer), "baseprice 1140")
+        problems = maglock_problems(lambda e: e.find("Price").attrib.pop("sold"))
+        assert has(problems, 'its Price needs sold="false"')
+
+    def test_recipe(self) -> None:
+        """The fabricator, 20 s, mechanical 40, the leg, two steel and a circuit."""
+        problems = maglock_problems(
+            lambda e: e.find("Fabricate").set("suitablefabricators", "medicalfabricator")
+        )
+        assert has(problems, "want ['fabricator']")
+        problems = maglock_problems(lambda e: e.find("Fabricate").set("requiredtime", "30"))
+        assert has(problems, "requiredtime is 30.0, want 20.0")
+        problems = maglock_problems(
+            lambda e: e.find("Fabricate/RequiredSkill").set("level", "50")
+        )
+        assert has(problems, "RequiredSkills are [('mechanical', 50.0)]")
+        problems = maglock_problems(
+            lambda e: e.findall("Fabricate/RequiredItem")[1].set("amount", "1")
+        )
+        assert has(problems, "Fabricate takes [('prostheticbasicleg', 1), ('steel', 1)")
+        problems = maglock_problems(lambda e: e.find("Fabricate").set("requiresrecipe", "true"))
+        assert has(problems, "requiresrecipe is true")
+
+    def test_deconstruct(self) -> None:
+        """The steel and the circuit, not the base leg, in 20 s."""
+        problems = maglock_problems(
+            lambda e: e.find("Deconstruct/Item").set("identifier", "prostheticbasicleg")
+        )
+        assert has(problems, "Deconstruct gives [[('prostheticbasicleg', 2)")
+        problems = maglock_problems(lambda e: e.find("Deconstruct").set("time", "10"))
+        assert has(problems, "Deconstruct time is [10.0], want [20.0]")
+
+    def test_tint(self) -> None:
+        """Its own tint, recorded in the package list."""
+        problems = maglock_problems(lambda e: e.attrib.pop("SpriteColor"))
+        assert has(problems, "want both set, equal, not white")
+        problems = maglock_problems(
+            lambda e: [e.set(n, "225,205,170,255") for n in ("SpriteColor", "InventoryIconColor")]
+        )
+        assert has(problems, "no other item's")
+
+
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
 class InstalledGameTest(unittest.TestCase):
     """The real leg against the installed game and DLC."""
@@ -425,6 +553,16 @@ class InstalledGameTest(unittest.TestCase):
         defined = {legs.LEG_ID: ("Items/legs.xml", changed, False)}
         problems = list(legs.check_part(defined, GAME_DIR, PACKAGE, self.index, set()))
         assert has(problems, "Wearable rightleg: differs from the two DLC legs' parts")
+
+    def test_maglock_clean_against_the_install(self) -> None:
+        """The Mag-Lock leg is clean against the installed legs, and a drift bites."""
+        defined = {legs.MAGLOCK_ID: ("Items/legs.xml", copy.deepcopy(MAGLOCK), False)}
+        assert list(legs.check_part(defined, GAME_DIR, PACKAGE, self.index, set())) == []
+        changed = copy.deepcopy(MAGLOCK)
+        side(changed, 0).findall("sprite")[1].set("scale", "0.6")
+        defined = {legs.MAGLOCK_ID: ("Items/legs.xml", changed, False)}
+        problems = list(legs.check_part(defined, GAME_DIR, PACKAGE, self.index, set()))
+        assert has(problems, "Wearable rightleg differs from prostheticbasicleg's")
 
     def test_only_legs(self) -> None:
         """``--only legs`` passes a package of the leg alone, and bites."""

@@ -13,7 +13,10 @@
 --   * The arm's SwappableProsthetic: linkedItems, lastSlotType and RestrictLinkedItemHandSlots are
 --     private, so reading or writing them raises until LuaUserData.MakeFieldAccessible /
 --     MakeMethodAccessible names them. Restricting sets each listed item's allowed hand (None restores
---     the item's own slots, `allowed` nil), as SwappableProsthetic.cs:279-309 does.
+--     the item's own slots, `allowed` nil), as SwappableProsthetic.cs:279-309 does. linkedItems reads as
+--     a table copy; with world.registered_lists as a userdata answering Count and 0-based entries (a mod
+--     registered that List type, LuaUserDataService.cs:38-46); with world.unreadable_lists as a userdata
+--     whose every member read raises.
 --   * The game's moves (SwappableProsthetic.cs:118-460, ItemInventory.cs:92-173): putting an item into
 --     an arm, a crate or a deconstructor asks ItemInventory.CanBePutInSlot (then its After-patch), takes
 --     the item out of where it was
@@ -185,6 +188,24 @@ end
 
 local reset_mode -- below
 
+-- A list as linkedItems hands it over (see the header): a table copy, or a userdata.
+local function game_list(list)
+    if not world.registered_lists and not world.unreadable_lists then return copy(list) end
+    local entries = copy(list)
+    local handle = assert(io.open(mod_dir .. "/Lua/mount.lua", "r"))
+    handle:close()
+    debug.setmetatable(handle, { __index = function(_, key)
+        if world.unreadable_lists then error("cannot access field " .. tostring(key), 0) end
+        if key == "Count" then return #entries end
+        if type(key) == "number" then
+            if key < 0 or key >= #entries or key % 1 ~= 0 then error("index out of range", 0) end
+            return entries[key + 1]
+        end
+        error("cannot access field " .. tostring(key), 0)
+    end })
+    return handle
+end
+
 local function new_swappable(arm, label)
     local state = { linked = nil, last = SLOT.None, mode = 0, arm = arm }
     local function private(key)
@@ -199,7 +220,7 @@ local function new_swappable(arm, label)
             if key == "Item" then return arm end
             if key == "linkedItems" then
                 private(key)
-                return state.linked and copy(state.linked) or nil
+                return state.linked and game_list(state.linked) or nil
             end
             if key == "lastSlotType" then
                 private(key)
@@ -875,6 +896,47 @@ test("unmount, worn: the weapon is a plain weapon again, in the order that keeps
     check("auto hand: foreign", not UAP.AutoHand.is_arm_tool(arm, weapon))
     set_mode(arm, player, 3)
     eq("no mode 3 left", player.Inventory.limbs.LeftHand, nil)
+end)
+
+test("a tool list another mod registered as userdata: mount, one weapon at a time and unmount as with a table",
+    function()
+    local M, _, arm, player = worn_world()
+    world.registered_lists = true
+    check("linkedItems reaches Lua as userdata", type(raw(arm).state.proxy.linkedItems) == "userdata")
+    local weapon = new_weapon("revolver", "W")
+    check("the revolver goes into the mount", put(arm, weapon, 3))
+    tick({ arm })
+    eq("rebuilt in slot order", listed(arm), "arm.baton,arm.flashlight,W")
+    check("mounted", M.is_mounted(arm, weapon))
+    set_mode(arm, player, 3)
+    local second = new_weapon("stungun", "S")
+    to_hand(player, "RightHand", second)
+    check("a second is refused while the first is out", not put(arm, second, 3))
+    eq("selling: refused with the weapon out", sellable(arm), false)
+    set_mode(arm, player, 0)
+    local crate = new_crate()
+    world.ops = {}
+    to_crate(crate, weapon)
+    eq("unmounted as with a table", ops(),
+        "index W=-1; unheld W=true; selling W=false; restrict arm=None; linked arm=nil")
+    tick({ arm }, 5)
+    check("not mounted", not M.is_mounted(arm, weapon))
+    eq("still on", M.enabled, true)
+    eq("no off line", logs_matching("mount off"), 0)
+end)
+
+test("a tool list that cannot be read: not mounted, the mount off once, a sale or put refused", function()
+    local M, _, arm, player, weapon = mounted_world()
+    set_mode(arm, player, 3)
+    world.unreadable_lists = true
+    local second = new_weapon("stungun", "S")
+    to_hand(player, "RightHand", second)
+    eq("a put of a second weapon refused", put(arm, second, 3), false)
+    eq("off line", logs_matching("mount off: could not read a Security Arm's tool list: cannot access field Count"), 1)
+    eq("off", M.enabled, false)
+    check("not mounted", not M.is_mounted(arm, weapon))
+    eq("closed", raw(arm).container.DrawInventory, false)
+    eq("selling: still refused (public reads)", sellable(arm), false)
 end)
 
 test("unmount, worn, straight into the arm's own free hand: held as a plain weapon", function()

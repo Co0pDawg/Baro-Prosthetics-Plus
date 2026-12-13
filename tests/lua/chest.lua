@@ -8,9 +8,11 @@
 --     installed game's value (a test pins it to the game's file when the game is installed). GetChildElements
 --     hands back a table for the implant and an iterator function for the harness (two of the shapes
 --     UAP.child_elements takes; tests/lua/quality.lua runs it on each, MoonSharp's enumerable wrapper included).
---   * A character has ID, Removed, an Inventory with GetItemInLimbSlot (by InvSlotType number; world.read_fails
---     raises) and ChangeStat (adds to its own stat sum, as Character.cs:6638-6648 does; world.ops logs each
---     call). ResetTalents clears that sum and fires the After-patches (Character.cs:6278-6284).
+--   * A character has ID, Removed, an Inventory with GetItemInLimbSlot (by InvSlotType number; the first slot
+--     of the type only), Capacity, GetItemAt (by index from 0) and IsInLimbSlot (any slot of the type; a second
+--     HealthInterface slot is HealthInterface2; world.read_fails makes the reads raise) and ChangeStat (adds to
+--     its own stat sum, as Character.cs:6638-6648 does; world.ops logs each call). ResetTalents clears that sum and fires
+--     the After-patches (Character.cs:6278-6284).
 --   * flow(character) is what Character.GetStatValue gives (Character.cs:6564-6595): the stat sum (talents and
 --     ChangeStat), plus each item in a slot that is not Any or a hand (OnWearablesChanged's rule,
 --     Character.cs:6597-6635), by its prefab's XML value, before the game's clamp (Ragdoll.cs:1815).
@@ -119,6 +121,14 @@ end
 
 local SLOT = { Any = 1, RightHand = 2, LeftHand = 4, OuterClothes = 32, HealthInterface = 512 }
 local NOT_WORN = { Any = true, RightHand = true, LeftHand = true }
+-- The fake inventory's limb slots by index. HealthInterface2 is a second slot of the HealthInterface type, as
+-- the Health Interface Second Slot mod adds: GetItemInLimbSlot never reads it (the game reads the first slot of
+-- a type, CharacterInventory.cs:254-261), the game's stat sum does.
+local LAYOUT = { "OuterClothes", "HealthInterface", "RightHand", "LeftHand" }
+-- The added slot is the inventory's last, after the Any slots, as both versions of that mod add it.
+local EXTRA = "HealthInterface2"
+local SLOT_TYPE = { HealthInterface2 = "HealthInterface" }
+local ANY_SLOTS = 10
 
 local world
 local next_id
@@ -166,6 +176,28 @@ local function new_character(name)
             error("no slot " .. tostring(slot))
         end,
     }
+    -- Every slot by index from 0, as Inventory.GetItemAt has them: the limb slots in LAYOUT's order, then the
+    -- Any slots, then the added health interface slot.
+    local capacity = #LAYOUT + ANY_SLOTS + 1
+    local function item_at(index)
+        if index < #LAYOUT then return character.slots[LAYOUT[index + 1]] end
+        if index == capacity - 1 then return character.slots[EXTRA] end
+        return character.any[index - #LAYOUT + 1]
+    end
+    character.Inventory.Capacity = capacity
+    character.Inventory.GetItemAt = function(index)
+        world.reads = world.reads + 1
+        if world.read_fails then error("inventory unreadable", 0) end
+        assert(index >= 0 and index < capacity, "slot index out of range: " .. tostring(index))
+        return item_at(index)
+    end
+    -- True when `item` is in any slot of the type, as CharacterInventory.cs:277-296 (not the first one only).
+    character.Inventory.IsInLimbSlot = function(item, slot)
+        for name_, held in pairs(character.slots) do
+            if held == item and SLOT[SLOT_TYPE[name_] or name_] == slot then return true end
+        end
+        return false
+    end
     character.ChangeStat = function(stat, value)
         assert(stat == FLOW_STAT, "ChangeStat on another stat: " .. tostring(stat))
         world.ops[#world.ops + 1] = name .. " " .. string.format("%+.2f", value)
@@ -181,8 +213,10 @@ end
 -- The FlowResistance Character.GetStatValue gives `character`, before the clamp.
 local function flow(character)
     local sum = character.stats[FLOW_STAT] or 0
+    local handled = {} -- each item once, as OnWearablesChanged's handledWearables
     for slot, item in pairs(character.slots) do
-        if not NOT_WORN[slot] and item ~= nil then
+        if not NOT_WORN[slot] and item ~= nil and not handled[item] then
+            handled[item] = true
             for _, pair in ipairs(item.Prefab.stats) do
                 if pair.stat == "FlowResistance" then sum = sum + pair.value end
             end
@@ -433,6 +467,67 @@ test("the implant handed to a character with a harness caps there and not here",
     think()
     near("diver: harness alone", flow(diver), HARNESS_FLOW)
     near("medic: both", flow(medic), 0.95)
+end)
+
+test("the implant in a second health interface slot is capped too", function()
+    local _, diver, implant, harness = setup()
+    local eye = new_item("divingsuit")
+    wear(diver, eye, "HealthInterface")
+    wear(diver, implant, "HealthInterface2")
+    wear(diver, harness, "OuterClothes")
+    think()
+    near("both, the implant in the second slot", flow(diver), 0.95)
+    stash(diver, harness)
+    think()
+    near("the implant alone", flow(diver), 0.60)
+    wear(diver, harness, "OuterClothes")
+    stash(diver, eye)
+    think()
+    near("the first slot empty", flow(diver), 0.95)
+    stash(diver, implant)
+    think()
+    near("the harness alone", flow(diver), 0.9)
+    eq("still on", logged("chest cap off"), 0)
+end)
+
+test("two implants, one in each health interface slot, and the harness make 0.95", function()
+    local _, diver, implant, harness = setup()
+    local second = new_item("chestimplant_safetyharness")
+    wear(diver, implant, "HealthInterface")
+    wear(diver, second, "HealthInterface2")
+    wear(diver, harness, "OuterClothes")
+    think()
+    near("all three", flow(diver), 0.95)
+    stash(diver, implant)
+    think()
+    near("the second slot's and the harness", flow(diver), 0.95)
+    stash(diver, harness)
+    think()
+    near("one implant alone", flow(diver), 0.60)
+end)
+
+test("one implant filling both health interface slots counts once", function()
+    local _, diver, implant, harness = setup()
+    wear(diver, implant, "HealthInterface")
+    diver.slots.HealthInterface2 = implant
+    wear(diver, harness, "OuterClothes")
+    think()
+    near("one implant in two slots and the harness", flow(diver), 0.95)
+    stash(diver, harness)
+    think()
+    near("the implant alone, once", flow(diver), 0.60)
+end)
+
+test("an implant in the inventory but in no health interface slot does not count", function()
+    local _, diver, implant, harness = setup()
+    wear(diver, harness, "OuterClothes")
+    think()
+    near("the harness alone, the implant stashed", flow(diver), 0.9)
+    eq("no change", #world.ops, 0)
+    wear(diver, implant, "RightHand")
+    think()
+    near("the implant held in a hand", flow(diver), 0.9)
+    eq("still no change", #world.ops, 0)
 end)
 
 test("a harness in the inventory but not worn does not count", function()

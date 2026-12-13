@@ -523,9 +523,15 @@ def is_true(value: str | None) -> bool:
 
 
 def parse_float(value: str | None) -> float | None:
-    """Parse one number, or return None."""
+    """Parse one number, or return None.
+
+    One trailing lower-case ``f`` is dropped first, as the game does when it reads
+    a float attribute (XMLExtensions.GetAttributeFloat), so ``"30f"`` is 30.
+    """
     if value is None:
         return None
+    if value.endswith("f"):
+        value = value[:-1]
     try:
         return float(value)
     except ValueError:

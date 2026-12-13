@@ -4,8 +4,10 @@
 -- Loads the real Lua/core.lua, Lua/autohand.lua and Lua/armlight.lua (init.lua's wiring is
 -- tests/lua/bundle.lua's) against stub game globals, with the shapes LuaCs/MoonSharp give them:
 --   * An item has ID, Prefab.Identifier, Removed, Condition and Components (a fresh 1-based table copy,
---     LuaUserDataService.cs:42-44). A component has Name; a LightComponent also Identifier (its
---     tostring is the identifier, ItemComponent.cs:306) and IsOn, whose writes are counted.
+--     LuaUserDataService.cs:42-44; with world.registered_lists, Components and Item.ItemList are instead a
+--     userdata answering Count and 0-based entries, as when a mod has registered that List type, :38-46). A
+--     component has Name; a LightComponent also Identifier (its tostring is the identifier, ItemComponent.cs:306)
+--     and IsOn, whose writes are counted.
 --   * An arm's OwnInventory has Capacity and GetItemAt(index) with 0-based indexes; so has the
 --     flashlight's (its one battery slot).
 --   * A character has ID, IsDead, Removed and an Inventory (Owner = the character) with
@@ -63,11 +65,29 @@ local function copy(list)
     return out
 end
 
+-- A list as LuaCs hands it over: a table copy, or with world.registered_lists a userdata answering Count and
+-- 0-based entries (its indexer raises outside 0..Count-1, as a CLR List's does).
+local function game_list(list)
+    if not world.registered_lists then return copy(list) end
+    local entries = copy(list)
+    local handle = assert(io.open(mod_dir .. "/Lua/armlight.lua", "r"))
+    handle:close()
+    debug.setmetatable(handle, { __index = function(_, key)
+        if key == "Count" then return #entries end
+        if type(key) == "number" then
+            if key < 0 or key >= #entries or key % 1 ~= 0 then error("index out of range", 0) end
+            return entries[key + 1]
+        end
+        error("cannot access field " .. tostring(key), 0)
+    end })
+    return handle
+end
+
 local function new_item(id, components)
     next_id = next_id + 1
     local item = { ID = next_id, Prefab = { Identifier = id }, Removed = false, Condition = 100 }
     local list = components or {}
-    setmetatable(item, { __index = function(_, key) if key == "Components" then return copy(list) end end })
+    setmetatable(item, { __index = function(_, key) if key == "Components" then return game_list(list) end end })
     world.items[#world.items + 1] = item
     return item
 end
@@ -115,12 +135,10 @@ local function put_in(container, item)
     end
 end
 
--- A tool with a beam (or, with no_beam, without one, like the DLC screwdriver).
-local function new_tool(id, no_beam)
+-- A tool with a beam.
+local function new_tool(id)
     local beam, raw = new_light("armlightbeam")
-    local components = { { Name = "Holdable" } }
-    if not no_beam then components[#components + 1] = beam end
-    local tool = new_item(id, components)
+    local tool = new_item(id, { { Name = "Holdable" }, beam })
     tool.beam = raw
     return tool
 end
@@ -142,7 +160,6 @@ end
 
 local UTILITY = { "utilityarm_screwdriver", "utilityarm_wrench", "utilityarm_weldingtool",
     "utilityarm_plasmacutter", "utilityarm_crowbar" }
-local NO_BEAM = { utilityarm_screwdriver = true, utilityarm_wrench = true }
 
 -- A utility arm with its six tools inside (the flashlight's battery at `charge`, none when nil).
 local function new_arm(charge, id)
@@ -150,7 +167,7 @@ local function new_arm(charge, id)
     arm.OwnInventory = new_inventory(6, arm)
     arm.tools = {}
     for i, tool_id in ipairs(UTILITY) do
-        local tool = new_tool(tool_id, NO_BEAM[tool_id])
+        local tool = new_tool(tool_id)
         arm.OwnInventory.slots[i] = tool
         tool.ParentInventory = arm.OwnInventory
         arm.tools[i] = tool
@@ -332,7 +349,9 @@ local function install_stubs()
             world.hooks[world.side][event][name] = fn
         end,
     }
-    Item = setmetatable({}, { __index = function(_, key) if key == "ItemList" then return copy(world.items) end end })
+    Item = setmetatable({}, {
+        __index = function(_, key) if key == "ItemList" then return game_list(world.items) end end,
+    })
     InvSlotType = {}
     for name, value in pairs(SLOT) do InvSlotType[name] = value end
     Character = setmetatable({}, { __index = function(_, key)
@@ -513,7 +532,7 @@ test("flashlight mode: no beam and no drain here (the vanilla flashlight drains 
     eq("no hint: the held flashlight has charge", select(2, provider.state(arm)), nil)
 end)
 
-test("a tool switch moves the beam; stowed tools are dark; the DLC screwdriver has none", function()
+test("a tool switch moves the beam; stowed tools are dark; the screwdriver and wrench glow", function()
     local _, arm, player = sp_world(4)
     world.providers.ProstheticsPlus.toggle(arm)
     think(0.3)
@@ -527,10 +546,14 @@ test("a tool switch moves the beam; stowed tools are dark; the DLC screwdriver h
     stow(player, arm, 3, "Left")
     hold(player, arm, 1, "Left")
     think(0.3)
-    eq("the screwdriver has no beam: nothing lit", lit_tools(arm), "")
+    eq("the screwdriver lit", lit_tools(arm), "1:utilityarm_screwdriver")
     local before = arm.flashlight.battery.Condition
     think(2)
-    eq("and nothing drained", arm.flashlight.battery.Condition, before)
+    check("and drained", arm.flashlight.battery.Condition < before)
+    stow(player, arm, 1, "Left")
+    hold(player, arm, 2, "Left")
+    think(0.3)
+    eq("the wrench lit", lit_tools(arm), "2:utilityarm_wrench")
 end)
 
 test("another arm's tools stay dark", function()
@@ -698,7 +721,7 @@ test("round end and round start put every beam out and forget every switch", fun
         "armblade_blade,diverarm_flarelauncher,diverarm_harpoongun,diverarm_knife,diverarm_sonar,flamerarm_flamer,"
         .. "kinetichammer,medicarm_advancedsyringegun,medicarm_bonesaw,medicarm_pouch,medicarm_syringegun,"
         .. "prosthetic_propulsionarm_propulsionitem,prosthetichmgarm_hmg,securityarm_stunbaton,utilityarm_crowbar,"
-        .. "utilityarm_plasmacutter,utilityarm_weldingtool")
+        .. "utilityarm_plasmacutter,utilityarm_screwdriver,utilityarm_weldingtool,utilityarm_wrench")
     local strays = {}
     for i, id in ipairs(ids) do
         strays[i] = new_tool(id)
@@ -708,12 +731,28 @@ test("round end and round start put every beam out and forget every switch", fun
     for i, id in ipairs(ids) do eq("out at round end: " .. id, strays[i].beam.IsOn, false) end
 end)
 
+test("components and the item list as registered lists: the beam is found, lit and put out", function()
+    local _, arm = sp_world(4)
+    world.registered_lists = true
+    check("components reach Lua as userdata", type(arm.Components) == "userdata")
+    world.providers.ProstheticsPlus.toggle(arm)
+    think(0.3)
+    eq("the cutter's beam lit", lit_tools(arm), "4:utilityarm_plasmacutter")
+    local stray = new_tool("diverarm_knife")
+    stray.beam.IsOn = true
+    fire("roundEnd")
+    eq("round end: the arm's beam out", lit_tools(arm), "")
+    eq("round end: a stray beam out, found in the item list", stray.beam.IsOn, false)
+    eq("nothing logged", logs_matching("could not read"), 0)
+end)
+
 test("round end puts out every package tool's beam, also one missing from the beam table", function()
     local AL = sp_world(4)
     AL.BEAM_TOOLS.diverarm_knife = nil -- a beam tool added to the items but not to the table
     local knife = new_tool("diverarm_knife")
     knife.beam.IsOn = true
-    local screwdriver = new_tool("utilityarm_screwdriver") -- a package tool, listed without a beam
+    AL.BEAM_TOOLS.utilityarm_screwdriver = nil -- another, from another arm
+    local screwdriver = new_tool("utilityarm_screwdriver")
     screwdriver.beam.IsOn = true
     local foreign = new_tool("othermod_tool") -- not a tool of the package's arms: not looked at
     foreign.beam.IsOn = true

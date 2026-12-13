@@ -8,7 +8,9 @@
 -- on a client; tick() runs only this suite's hooks, by name. The stubs model the shapes the code
 -- relies on, as LuaCs/MoonSharp hand them to Lua:
 --   * Item.ItemList, Item.Components and Pickable.AllowedSlots arrive as fresh 1-based table copies
---     (MoonSharp ClrToScriptConversions: IList -> table).
+--     (MoonSharp ClrToScriptConversions: IList -> table). With world.registered_lists, Item.ItemList arrives
+--     instead as clr_list's userdata (Count and 0-based entries), as when a mod has registered that List
+--     type (LuaUserDataService.cs:38-46); a test can hand linkedItems or allowedSlots over that way too.
 --   * InvSlotType values are numbers (LuaCs DefaultLuaRegistrar skips enums; MoonSharp sends
 --     unregistered enums as numbers): RightHand 2, LeftHand 4, the prosthetic slots 1024 and 2048
 --     (CharacterInventory.cs:13-17). AutoHand.slot_has_hand is also tested on flag-name text.
@@ -31,7 +33,8 @@
 --         hands are all free first, where a held item in a needed hand is moved to an Any slot when it
 --         is not stuck and the Any slots are not full (that happens even when another needed hand
 --         refuses, as in the game's loop, :595-619), else the entry is refused. `allowedSlots` that is
---         not a table (Item.AllowedSlots, a HashSet) stands for the item's own slots. Not mirrored: the
+--         not a list (Item.AllowedSlots, a HashSet) stands for the item's own slots; a clr_list is read
+--         as its entries. Not mirrored: the
 --         drop of an item that allows dropping on swap (:465-477; arm tools do not), the wearable check
 --         (:440-447) and the severed-hand skip (:583-594).
 --       - IsAnySlotAvailable(item) is true when the item has an Any slot entry and the character's Any
@@ -124,6 +127,41 @@ local function linked(n)
     local list = {}
     for i = 1, n do list[i] = "tool " .. i end
     return list
+end
+
+-- A userdata answering Count and 0-based entries (the indexer raises outside 0..Count-1, as a CLR List's
+-- does): a CLR list as it reaches Lua when a mod has registered its List type. `size` defaults to #entries.
+local function clr_list(entries, size)
+    local n = size or #entries
+    local handle = assert(io.open(mod_dir .. "/Lua/core.lua", "r"))
+    handle:close()
+    debug.setmetatable(handle, { __index = function(_, key)
+        if key == "Count" then return n end
+        if type(key) == "number" then
+            if key < 0 or key >= n or key % 1 ~= 0 then error("index out of range", 0) end
+            return entries[key + 1]
+        end
+        error("cannot access field " .. tostring(key), 0)
+    end })
+    return handle
+end
+
+-- A userdata that is neither a table nor readable by Count (every member read raises).
+local function unreadable_list()
+    local handle = assert(io.open(mod_dir .. "/Lua/core.lua", "r"))
+    handle:close()
+    debug.setmetatable(handle, { __index = function(_, key) error("cannot access field " .. tostring(key), 0) end })
+    return handle
+end
+
+-- A clr_list's entries as a table (the game mirrors read a registered list as the game does).
+local function entries_of(list)
+    if type(list) == "table" or type(list) ~= "userdata" then return list end
+    local ok, n = pcall(function() return list.Count end)
+    if not ok then return nil end
+    local out = {}
+    for i = 0, n - 1 do out[i + 1] = list[i] end
+    return out
 end
 
 -- Runs a patched stub method: Before patches, the original, then After patches (see the header).
@@ -385,7 +423,7 @@ local function new_character(opts)
         local ptable = { item = item, user = user, allowedSlots = allowed, createNetworkEvent = network ~= false }
         return call_patched(TAKE, inventory, ptable, function()
             world.take_calls = world.take_calls + 1
-            local slots = type(allowed) == "table" and allowed or pickable_slots(item)
+            local slots = type(entries_of(allowed)) == "table" and entries_of(allowed) or pickable_slots(item)
             if has_slot(slots, SLOT.Any) and has_slot(pickable_slots(item), SLOT.Any) and not character.any_full then
                 to_any(item)
                 return true
@@ -636,7 +674,9 @@ local function install_stubs(opts)
                 .. "(" .. table.concat(params, ",") .. ")"
         end,
     }
-    Item = setmetatable({}, { __index = function(_, key) if key == "ItemList" then return copy(world.items) end end })
+    Item = setmetatable({}, { __index = function(_, key)
+        if key == "ItemList" then return world.registered_lists and clr_list(copy(world.items)) or copy(world.items) end
+    end })
     ItemPrefab = {
         GetItemPrefab = function(identifier)
             if opts.missing_prefab == identifier then return nil end
@@ -1034,8 +1074,9 @@ scenario("the field is made accessible before it is written", function()
 end)
 
 -- The registered patches as "identifier=class.method:kind(params)", without the weapon mount's
--- (Lua/mount.lua), arm quality's (Lua/quality.lua) and the arm in front's (Lua/armdepth.lua), whose
--- registrations per game mode tests/lua/bundle.lua pins.
+-- (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in front's (Lua/armdepth.lua), the arm battery's
+-- (Lua/battery.lua) and the Mag-Lock leg's (Lua/maglock.lua), whose registrations per game mode
+-- tests/lua/bundle.lua pins.
 local MOUNT_PATCHES = {
     ["ProstheticsPlus.mountCanPut"] = true, ["ProstheticsPlus.mountSellable"] = true,
     ["ProstheticsPlus.mountContained"] = true, ["ProstheticsPlus.mountRemoved"] = true, ["ProstheticsPlus.mountSetModeBefore"] = true,
@@ -1048,6 +1089,7 @@ local MOUNT_PATCHES = {
     ["ProstheticsPlus.batteryContained"] = true, ["ProstheticsPlus.batteryRemoved"] = true,
     ["ProstheticsPlus.batteryHitBefore"] = true, ["ProstheticsPlus.batteryHitAfter"] = true,
     ["ProstheticsPlus.batteryUseBefore"] = true, ["ProstheticsPlus.batteryUseAfter"] = true,
+    ["ProstheticsPlus.maglockImpact"] = true,
 }
 -- The arm in front's client hooks (Lua/armdepth.lua), left out of the counts below.
 local DEPTH_HOOKS = {
@@ -1070,15 +1112,16 @@ end
 
 scenario("the multiplayer-client guard queues nothing and registers only the inventory-move patch", function()
     load_mod({ client = true, multiplayer = true, setup = function() new_arm("utilityarmprosthetic", ORIGINALS) end })
-    -- On a client the only thinks are saw surgery's (tests/lua/medic_arm.lua) and the arm in front's: none
-    -- of the upgrade or auto hand.
+    -- On a client the only thinks are saw surgery's (tests/lua/medic_arm.lua), the health key shortcut's
+    -- (tests/lua/healthkey.lua) and the arm in front's: none of the upgrade or auto hand.
     local others = 0
     for name in pairs(world.hooks.think or {}) do
-        if name ~= "ProstheticsPlus.sawThink" and name ~= "ProstheticsPlus.qualityThink" and not DEPTH_HOOKS[name] then
+        if name ~= "ProstheticsPlus.sawThink" and name ~= "ProstheticsPlus.qualityThink"
+            and name ~= "ProstheticsPlus.healthKeyThink" and not DEPTH_HOOKS[name] then
             others = others + 1
         end
     end
-    eq("no think hook but the saw's, arm quality's and the arm in front's", others, 0)
+    eq("no think hook but the saw's, the health key's, arm quality's and the arm in front's", others, 0)
     local created = {}
     for name in pairs(world.hooks["item.created"] or {}) do
         if name ~= "ProstheticsPlus.mountItemCreated" and name ~= "ProstheticsPlus.qualityItemCreated" then
@@ -1519,6 +1562,58 @@ scenario("a five-tool arm whose list already holds six (a bot holds a tool elsew
     tick(5)
     eq("nothing queued", #world.calls, 0)
     eq("dropped", candidates(), 0)
+end)
+
+scenario("registered lists: a five-tool arm whose list holds six gets nothing", function()
+    local arm
+    load_mod({ setup = function()
+        world.registered_lists = true
+        arm = new_arm("utilityarmprosthetic", ALL_FIVE, { linked = clr_list(linked(6)) })
+    end })
+    check("the item list is userdata", type(Item.ItemList) == "userdata")
+    tick(5)
+    eq("nothing queued", #world.calls, 0)
+    eq("dropped", candidates(), 0)
+    check("found through the item list", arm ~= nil)
+end)
+
+scenario("registered lists: a five-tool arm whose list holds five gets its flashlight once", function()
+    load_mod({ setup = function()
+        world.registered_lists = true
+        new_arm("utilityarmprosthetic", ALL_FIVE, { linked = clr_list(linked(5)) })
+    end })
+    tick(1.1)
+    eq("the flashlight queued", call_ids(), FLASH)
+    flush()
+    tick(5)
+    eq("once", #world.calls, 1)
+end)
+
+scenario("a tool list that cannot be read queues nothing", function()
+    load_mod({ setup = function()
+        new_arm("utilityarmprosthetic", ALL_FIVE, { linked = unreadable_list() })
+    end })
+    tick(5)
+    eq("nothing queued", #world.calls, 0)
+    eq("dropped", candidates(), 0)
+    local UAP = ProstheticsPlus
+    local list, err = UAP.linked_array(unreadable_list())
+    eq("read as false, not as not built", list, false)
+    eq("with the error", err, "cannot access field Count")
+end)
+
+scenario("the tool list reader keeps positions: entry i at i+1, a null entry false, length from Count", function()
+    load_mod()
+    local UAP = ProstheticsPlus
+    eq("null: not built", UAP.linked_array(nil), nil)
+    local table_list = { "a", "b" }
+    check("a table as is", UAP.linked_array(table_list) == table_list)
+    local list = UAP.linked_array(clr_list({ "a", nil, "c" }, 3))
+    eq("length from Count", #list, 3)
+    eq("entry 0 at 1", list[1], "a")
+    eq("a null entry is false", list[2], false)
+    eq("entry 2 at 3", list[3], "c")
+    eq("Count 0", #UAP.linked_array(clr_list({})), 0)
 end)
 
 -- Five- and four-tool arms never get a second copy of a tool they own -------------------------------------
@@ -2352,7 +2447,7 @@ scenario("a throwing patch registration turns auto hand off and the upgrade stil
     tick(1.0)
     eq("upgraded", slot_ids(arm), table.concat({ ORIGINALS[1], "-", ORIGINALS[3], CUTTER, CROWBAR, FLASH }, ","))
     eq("wrench handed back", in_hand(wearer, "Left"), ORIGINALS[2])
-    check("loaded", printed("[ProstheticsPlus] loaded (v1.0.3)"))
+    check("loaded", printed("[ProstheticsPlus] loaded (v1.0.4)"))
 end)
 
 scenario("a throwing engine call inside the patch turns auto hand off once", function()
@@ -2637,6 +2732,28 @@ scenario("patch C: a retry that still fails puts the tool straight back", functi
     world.refused = nil
     eq("then the drag works", drop_on_hand(wearer, crate, "RightHand"), true)
     eq("pending once it worked", pending_switch_backs(), 1)
+end)
+
+scenario("patch C reads the take's own slot list when another mod registered its List type", function()
+    local wearer = setup_auto_hand(5, { any_full = true })
+    wearer.Inventory.limbs.RightHand = new_item("flashlight")
+    local box = container_item("coilgunammobox", AMMO_BOX_SLOTS)
+    eq("refused", wearer.Inventory.TryPutItemWithAutoEquipCheck(box, wearer, clr_list({ SLOT.RightHand }), true), false)
+    eq("no stow", world.stow_calls, 0)
+    eq("the crowbar stays out", in_hand(wearer, "Left"), CROWBAR)
+    eq("nothing logged", count_printed("could not read"), 0)
+end)
+
+scenario("patch C: a slot list with no Count, or none, stands for the item's own slots, nothing logged", function()
+    for _, case in ipairs({ { "no Count", unreadable_list }, { "nil", function() return nil end } }) do
+        local wearer = setup_auto_hand(5, { any_full = true })
+        wearer.Inventory.limbs.RightHand = new_item("flashlight")
+        local box = container_item("coilgunammobox", AMMO_BOX_SLOTS)
+        eq(case[1] .. ": taken", wearer.Inventory.TryPutItemWithAutoEquipCheck(box, wearer, case[2](), true), true)
+        eq(case[1] .. ": stowed once", world.stow_calls, 1)
+        check(case[1] .. ": in the arm's hand", wearer.Inventory.limbs.LeftHand == box)
+        eq(case[1] .. ": nothing logged", count_printed("could not read"), 0)
+    end
 end)
 
 scenario("patch C does not act while auto hand is busy (a retry runs it again)", function()

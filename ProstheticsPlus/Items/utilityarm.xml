@@ -2,7 +2,7 @@
 <Items>
   <!--
     Utility Arm Plus. The override is a copy of the Home & Harbor DLC's utilityarmprosthetic
-    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.28.1.0) with five changes only:
+    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.29.3.1) with five changes only:
       1. DLC file paths use %ModDir:Home &amp; Harbor Expansion% (inside this mod %ModDir% would mean this mod).
       2. The ItemContainer holds 6 tools; the three new ones come last, so modes 1-3 keep their order:
          4 plasma cutter, 5 crowbar, 6 the arm flashlight (armflashlight, Items/armlight.xml).
@@ -18,8 +18,8 @@
          100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent) (:618-619, :632-645, :681-717). It also sets the time (20 s at 50,
          faster above, slower below, :861-880), gives the maker mechanical skill (:575-585) and colours the recipe
          by skill in the fabricator (client Fabricator.cs:1186-1206, 1351-1355); anyone can still make it.
-    The arm carries no light of its own: the flashlight mode is the arm's light, and every other tool but the
-    screwdriver and the wrench carries a beam (the crowbar a glow) fed by that flashlight's battery (Items/armlight.xml,
+    The arm carries no light of its own: the flashlight mode is the arm's light, and every other tool carries a
+    beam (the screwdriver, the wrench and the crowbar a glow) fed by that flashlight's battery (Items/armlight.xml,
     Lua/armlight.lua).
     Arms saved by the version that had a forearm light and a "Light" tick box load as before: a saved item's
     components are matched by name (Item.cs:4600-4632), so the saved Wearables, ItemContainer (the tools) and
@@ -124,12 +124,7 @@
     <Quality/> is no longer in ClearAll, so it keeps the welding tool's Quality (RepairToolStructureRepairMultiplier
     0.1 per level; with LuaCs its level is the arm's, Lua/quality.lua).
     tests/check_xml.py fails when the installed DLC welder no longer equals this copy with those changes undone.
-    The DLC screwdriver and wrench (modes 1 and 2) get no beam and are not overridden: the DLC clears their Body
-    (<Body/> in their ClearAll, DLC Prosthetics.xml:416, 434), and a light on an item without a body is never
-    lit while held (LightComponent.cs:445-451) and has no aim to follow (Holdable.Update returns without a
-    body, Holdable.cs:1686). They get no quality either: the DLC clears their Quality too, and the vanilla
-    screwdriver's and wrench's one stat, RepairSpeed, is read from the device being repaired, not from the tool
-    (Repairable.cs:583).
+    The DLC screwdriver and wrench (modes 1 and 2) are overridden below for the arm light's glow.
   -->
   <Override>
     <Item identifier="utilityarm_weldingtool" variantof="weldingtool" hideinmenus="true">
@@ -150,6 +145,75 @@
       </Holdable>
       <RepairTool barrelpos="18,2"/>
       <ItemContainer hideitems="true"/>
+      <ItemComponent>
+        <StatusEffect type="OnNotContained" targettype="This" delay="1">
+          <Remove />
+        </StatusEffect>
+      </ItemComponent>
+    </Item>
+  </Override>
+
+  <!--
+    Modes 1 and 2: the DLC's own screwdriver and wrench, overridden only to carry the arm light's glow
+    (Items/armlight.xml), the crowbar's: they swing or hang, they are not aimed. Each override is the installed
+    DLC item (DLC Prosthetics.xml:408-426 and 427-445 in DLC 1.29.3.1) with three changes only: DLC file paths
+    use %ModDir:Home &amp; Harbor Expansion%, the Holdable holds the glow, and <Body/> is no longer in ClearAll
+    and a <Body width="1" height="1"/> is added, as on the DLC welder. Without a body a held item is never moved
+    to the hand (Holdable.Equip and AnimController.HoldItem return early when item.body is null), its Holdable
+    does not run (Holdable.cs:1686) and a light on it is never lit (LightComponent.cs:445-451). The Body is not
+    in ClearAll, because a cleared element is removed even when the variant redefines it.
+    The Body changes nothing else. Their Holdable has no holdpos or aimpos, so the held tool just follows the
+    hand, which is not posed (AnimController.cs:634-641, 719); the arm's Wearable sprites still
+    draw the tool, and the item's own sprite is the DLC's 1x1 transparent pixel. A repair asks only which items
+    are in the hands (Repairable.cs:401-405, ItemComponent.cs:950-965), not for their bodies.
+    They keep no quality: the DLC clears their Quality, and the vanilla screwdriver's and wrench's one stat,
+    RepairSpeed, is read from the device being repaired, not from the tool (Repairable.cs:583).
+    Saved tools need no upgrade step: a saved item is built from the current prefab, Body and components
+    (Item.cs:4524, 1365, 1449), and only the components it saved are matched by name (Item.cs:4600-4632), so a
+    screwdriver or wrench saved in an arm loads with the Body and the glow, off.
+    tests/check_xml.py fails when either installed DLC tool no longer equals its copy with those changes undone.
+  -->
+  <Override>
+    <Item identifier="utilityarm_screwdriver" variantof="screwdriver" hideinmenus="true">
+      <ClearAll>
+        <PreferredContainer/>
+        <MeleeWeapon/>
+        <Deconstruct/>
+        <Fabricate/>
+        <Price/>
+        <Quality/>
+        <Upgrade/>
+      </ClearAll>
+      <Body width="1" height="1"/>
+      <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1"/>
+      <Holdable slots="RightHand,LeftHand">
+        <!-- the arm light's glow (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
+      </Holdable>
+      <ItemComponent>
+        <StatusEffect type="OnNotContained" targettype="This" delay="1">
+          <Remove />
+        </StatusEffect>
+      </ItemComponent>
+    </Item>
+  </Override>
+  <Override>
+    <Item identifier="utilityarm_wrench" variantof="wrench" hideinmenus="true">
+      <ClearAll>
+        <PreferredContainer/>
+        <MeleeWeapon/>
+        <Deconstruct/>
+        <Fabricate/>
+        <Price/>
+        <Quality/>
+        <Upgrade/>
+      </ClearAll>
+      <Body width="1" height="1"/>
+      <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1"/>
+      <Holdable slots="RightHand,LeftHand">
+        <!-- the arm light's glow (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
+      </Holdable>
       <ItemComponent>
         <StatusEffect type="OnNotContained" targettype="This" delay="1">
           <Remove />

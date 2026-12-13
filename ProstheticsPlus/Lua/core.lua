@@ -93,13 +93,41 @@ local function try(fn)
     return nil
 end
 
--- A CLR list as a Lua array. LuaCs hands lists to Lua as 1-based table copies
--- (LuaUserDataService.cs:42-44); anything else gives an empty array.
-function UAP.to_array(list)
+-- A CLR list as a Lua array, or nil and the error when it cannot be read; never raises. LuaCs hands a list to
+-- Lua as a 1-based table copy (LuaUserDataService.cs:42-44), copied as is; but when a mod has registered that
+-- closed List type it arrives as userdata (LuaUserDataService.cs:38-46), which is walked by Count with 0-based
+-- indexing under pcall. A nil entry of that walk is skipped, so every later entry is still there: callers go
+-- through the array with ipairs, which would stop at a hole, and look entries up by name or ID, not by position.
+-- nil gives an empty array.
+function UAP.read_list(list)
+    if list == nil then return {} end
     local out = {}
-    if type(list) ~= "table" then return out end
-    for i = 1, #list do out[i] = list[i] end
-    return out
+    if type(list) == "table" then
+        for i = 1, #list do out[i] = list[i] end
+        return out
+    end
+    local ok, err = pcall(function()
+        local count = tonumber(list.Count)
+        if count == nil then error("no Count", 0) end
+        for i = 0, count - 1 do
+            local entry = list[i]
+            if entry ~= nil then out[#out + 1] = entry end
+        end
+    end)
+    if ok then return out end
+    return nil, err
+end
+
+-- A CLR list as a Lua array (UAP.read_list); never raises. A non-nil value that can be read neither as a table
+-- nor by Count gives an empty array and logs one line per session (UAP.list_warned).
+function UAP.to_array(list)
+    local out, err = UAP.read_list(list)
+    if out ~= nil then return out end
+    if not UAP.list_warned then
+        UAP.list_warned = true
+        pcall(function() UAP.Log("could not read a game list; read as empty: " .. tostring(err)) end)
+    end
+    return {}
 end
 
 -- The child elements of a ContentXElement `element` named `name`, as an array. GetChildElements returns a LINQ
@@ -495,12 +523,35 @@ function UAP.swappable_of(item)
     error("the arm has no SwappableProsthetic component")
 end
 
+-- An arm's cached tool list (SwappableProsthetic.linkedItems, `list` as read) by position; never raises. nil
+-- while it is not built (null). A table (LuaCs's 1-based copy) is returned as it is. A List another mod
+-- registered as userdata (LuaUserDataService.cs:38-46) is read by Count: entry i at index i+1, Count entries,
+-- a null entry kept as false in its place, so # and every later position stay right (tool N is mode N). A value
+-- that cannot be read gives false and the error, so it is never taken for "not built".
+function UAP.linked_array(list)
+    if list == nil then return nil end
+    if type(list) == "table" then return list end
+    local out = {}
+    local ok, err = pcall(function()
+        local count = tonumber(list.Count)
+        if count == nil then error("no Count", 0) end
+        for i = 0, count - 1 do
+            local entry = list[i]
+            if entry == nil then entry = false end
+            out[i + 1] = entry
+        end
+    end)
+    if ok then return out end
+    return false, err
+end
+
 -- How many tools the arm's cached tool list holds, or nil when it cannot be read or is not built yet
--- (the arm then builds it from its container by itself).
+-- (the arm then builds it from its container by itself). Both callers in UAP.process take nil as "nothing
+-- to refresh": the arm is dropped without a refresh, and nothing is queued.
 function UAP.linked_count(item)
     return try(function()
-        local list = UAP.swappable_of(item).linkedItems
-        if type(list) ~= "table" then return nil end
+        local list = UAP.linked_array(UAP.swappable_of(item).linkedItems)
+        if not list then return nil end
         return #list
     end)
 end
@@ -523,14 +574,18 @@ end
 -- looks like a missing tool; when that tool is in the opposite hand under a package arm that already
 -- holds its own copy inside (read_hand's `astray`), UAP.process waits as it does for this test. Not
 -- covered: a rebuilt list whose unseen tool is in that hand under a package arm whose own copy is out
--- or lost (it then counts as that arm's), or anywhere else this script does not look.
+-- or lost (it then counts as that arm's), or anywhere else this script does not look. The list is read by
+-- UAP.linked_array: one that is there but cannot be read gives true (nothing is added); a null entry (false)
+-- has no identifier and counts as a live tool.
 function UAP.may_own_unseen(item, slots, held, other, kind)
     kind = kind or UAP.ARMS.utilityarmprosthetic
+    local unreadable = false
     local linked = try(function()
-        local found = UAP.swappable_of(item).linkedItems
-        if type(found) ~= "table" then return nil end
-        return found
+        local found = UAP.linked_array(UAP.swappable_of(item).linkedItems)
+        if found == false then unreadable = true end
+        return found or nil
     end)
+    if unreadable then return true end
     if linked == nil then return false end
     local list = {}
     for i = 1, #linked do

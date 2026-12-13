@@ -5,8 +5,8 @@
 --
 -- The light of every arm of the package (Items/armlight.xml): one of its tools is the arm flashlight,
 -- found by identifier (the Diver's Arm's flare launcher comes after it), which holds the battery and is
--- a vanilla flashlight while it is in the hand; every other tool but the DLC's screwdriver and wrench
--- carries a light, a LightComponent (identifier "armlightbeam") that is
+-- a vanilla flashlight while it is in the hand; every other tool carries a light, a LightComponent
+-- (identifier "armlightbeam") that is
 -- lit only when this script sets its IsOn: a beam along the aim on the aimed tools, a round glow on the
 -- tools that swing or hang. "Beam" below means either. A weapon mounted on a Security Arm
 -- (Lua/mount.lua) is no tool of the arm here: no light is looked for on it, lit or drained for it.
@@ -65,6 +65,7 @@ AL.NO_BATTERY = "no battery"
 -- pins both against the item XML). The round scans do not depend on it: AL.all_off looks for a beam on
 -- every tool of the package's arms (AL.PACKAGE_TOOLS).
 AL.BEAM_TOOLS = {
+    utilityarm_screwdriver = true, utilityarm_wrench = true,
     utilityarm_weldingtool = true, utilityarm_plasmacutter = true, utilityarm_crowbar = true,
     medicarm_bonesaw = true, medicarm_syringegun = true, medicarm_advancedsyringegun = true,
     medicarm_pouch = true, diverarm_harpoongun = true, diverarm_knife = true, diverarm_sonar = true,

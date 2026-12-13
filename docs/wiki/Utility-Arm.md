@@ -62,14 +62,15 @@ Without LuaCs, newly crafted or bought arms still have all seven modes, but arms
 | Utility Arm quality | None (DLC) | Normal to Masterwork | Passes quality to tools with LuaCs (see [Quality](Quality.md)) |
 | Welding tool quality and light | Quality cleared, no arm light (DLC) | +10% structure repair per level, directional beam range 480 | Restores vanilla welding tool quality and adds the aimed tool light |
 | Plasma cutter hands | Two-handed (vanilla) | One-handed, same cut `-0.5`, range 150, Mechanical 50 | Fits on one prosthetic arm with vanilla cutting stats and +10% cutting and detach per quality level |
+| Screwdriver and wrench light | No body, no arm light (DLC) | 1 by 1 body, round glow range 200 | Every arm tool lights with the arm light; a light needs a body to shine |
 | Crowbar hands, scale, and combat | Two-handed melee weapon, scale 0.5 (vanilla) | One-handed holdable, scale 0.35, cannot strike | Pries unpowered doors without turning a utility tool into a melee weapon; adds round glow range 200 |
 | Arm Flashlight slots | `Any, Head, RightHand, LeftHand`, range 800, drain 0.2/s (vanilla) | One-handed `RightHand, LeftHand`, range 800, drain 0.2/s | Matches vanilla brightness and battery life as an arm tool |
 
 ## Known limits and testing status
 
-- The screwdriver and wrench have no arm light because those DLC tools have no physics body in the game; switch to flashlight mode when you need light with them.
+- The screwdriver and wrench glow with the arm light from 1.0.4: those DLC tools have no physics body in the game, so the mod gives each a tiny one to shine from. Not tested in game: where the glow sits and repairing with them are TESTING.md rows L6 and L6b.
 - The crowbar carries the vanilla striking power quality line, but it has no effect because the arm crowbar cannot strike.
 - Only the earlier five-tool Utility Arm was played through in single player. Multiplayer, the added flashlight mode, arm quality, tool glow, and the save-upgrade step for the flashlight have not been tested in game.
-- If you remove the mod, take the oxygen tank out of the plasma cutter and the battery out of the flashlight first; those tools and their contents vanish when the mod is disabled.
+- If you remove the mod, take the oxygen tank out of the plasma cutter and the battery out of the flashlight first; those tools and their contents vanish when the mod is disabled. The screwdriver, wrench and welding tool stay and go back to the DLC's, with no light.
 
 Source: ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Lua/core.lua, ProstheticsPlus/Texts/English.xml

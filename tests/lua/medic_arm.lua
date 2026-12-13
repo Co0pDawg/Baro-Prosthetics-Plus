@@ -275,7 +275,7 @@ local function reset_world(opts)
             })
         end,
     }
-    InputType = { PreviousFireMode = "PreviousFireMode", NextFireMode = "NextFireMode" }
+    InputType = { PreviousFireMode = "PreviousFireMode", NextFireMode = "NextFireMode", Health = "Health" }
     InvSlotType = { LeftHandProsthetic = 2048, RightHandProsthetic = 1024 }
     Networking = {
         CreateEntityEvent = function(entity, data)
@@ -310,6 +310,8 @@ local function reset_world(opts)
         end,
         -- Either Shift key held (client PlayerInput.cs:462-465); the tool wheel reads it.
         IsShiftDown = function() return world.shift == true end,
+        -- The health key is never hit here (the health key shortcut, Lua/healthkey.lua, reads it).
+        KeyHit = function() return false end,
     }
     local player = new_character(1, "player")
     player.limbs = { limb(0, { amputable = false }), limb(3), limb(4) }
@@ -354,8 +356,9 @@ end
 
 -- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
 -- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in
--- front's (Lua/armdepth.lua), the flare launcher's (Lua/flare.lua) and the harness cap's (Lua/chest.lua),
--- registered by the same init.lua.
+-- front's (Lua/armdepth.lua), the flare launcher's (Lua/flare.lua), the harness cap's (Lua/chest.lua), the
+-- Mag-Lock leg's (Lua/maglock.lua) and the health key shortcut's (Lua/healthkey.lua, tested in
+-- tests/lua/healthkey.lua), registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
     ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
@@ -389,6 +392,8 @@ local UTILITY_PART = {
     ["ProstheticsPlus.chestThink"] = true, ["ProstheticsPlus.chestRoundStart"] = true,
     ["ProstheticsPlus.chestRoundEnd"] = true, ["ProstheticsPlus.chestStop"] = true,
     ["ProstheticsPlus.chestWearables"] = true, ["ProstheticsPlus.chestResetTalents"] = true,
+    ["ProstheticsPlus.maglockImpact"] = true,
+    ["ProstheticsPlus.healthKeyThink"] = true,
 }
 
 local function hook_count(event)
@@ -434,7 +439,7 @@ test("load on a client registers one think and says it is on", function()
     eq("think hooks", hook_count("think"), 2)
     check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
-    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.3): "), 1)
+    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.4): "), 1)
     -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), and arm quality its
     -- three types (Lua/quality.lua), before the wheel does.
     eq("types registered", table.concat(world.registered, " "),

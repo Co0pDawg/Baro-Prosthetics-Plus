@@ -34,15 +34,18 @@ The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
   texture and directional cone), ``GLOW`` on the tools that swing or hang
   (``GLOW_TOOLS``: the same colour, no texture, so the round point light, not
   directional, range 200), both off by default, ``InheritParentIsActive="false"``, no
-  power need and no offset;
-* the DLC's screwdriver and wrench (``NO_BEAM_TOOLS``, the no-light list) have no
-  light: they have no Body, so a light on them is never lit while held; they must not
-  be overridden;
-* every tool of every arm but the flashlight is in exactly one of ``BEAM_TOOLS``,
-  ``GLOW_TOOLS`` and ``NO_BEAM_TOOLS``, and every tool of those lists is an arm's tool;
+  power need and no offset; and it has one Body as the game builds it (a light on a
+  tool without one is never lit, LightComponent.cs:445-451);
+* every tool of every arm but the flashlight is in exactly one of ``BEAM_TOOLS`` and
+  ``GLOW_TOOLS``, and every tool of those lists is an arm's tool;
 * the DLC welding tool's ``<Override>`` equals the installed DLC item once its two
   intended changes (the beam in its Holdable, and ``<Quality/>`` no longer in its
-  ClearAll, ``checks/quality.py``) and the DLC path spelling are undone.
+  ClearAll, ``checks/quality.py``) and the DLC path spelling are undone;
+* the DLC screwdriver's and wrench's ``<Override>``s (``DLC_GLOW_IDS``) each equal the
+  installed DLC item once their intended changes (the glow in the Holdable, and
+  ``<Body/>`` out of ClearAll with a ``<Body width="1" height="1"/>`` added: the DLC
+  clears the Body, and without one the glow is never lit) and the DLC path spelling
+  are undone.
 """
 
 import copy
@@ -139,6 +142,8 @@ MODE0_SPRITES = {
 # the tool does (run in game: it flailed with each swing and pointed down while the
 # tool hung).
 GLOW_TOOLS = (
+    "utilityarm_screwdriver",
+    "utilityarm_wrench",
     "utilityarm_crowbar",
     "medicarm_bonesaw",
     "medicarm_pouch",
@@ -149,17 +154,20 @@ GLOW_TOOLS = (
     "armblade_blade",
     "prosthetic_propulsionarm_propulsionitem",
 )
-# The no-light list: the DLC's bodiless screwdriver and wrench.
-NO_BEAM_TOOLS = ("utilityarm_screwdriver", "utilityarm_wrench")
-# Each tool group and the light its tools carry ("" for none).
-TOOL_GROUPS = (("beam", BEAM_TOOLS), ("glow", GLOW_TOOLS), ("", NO_BEAM_TOOLS))
+# Each tool group and the light its tools carry.
+TOOL_GROUPS = (("beam", BEAM_TOOLS), ("glow", GLOW_TOOLS))
 # The DLC tool this mod overrides to give it the beam.
 DLC_WELDER_ID = "utilityarm_weldingtool"
+# The DLC tools this mod overrides to give them the glow, and the Body it needs: the DLC
+# clears their Body, and a light on a tool without one is never lit.
+DLC_GLOW_IDS = ("utilityarm_screwdriver", "utilityarm_wrench")
+TOOL_BODY = ET.fromstring('<Body width="1" height="1"/>')
 CLEARED = ("preferredcontainer", "deconstruct", "fabricate", "price", "upgrade")
 HIDE_RECT = [0, 0, 1, 1]
-# What this part adds: the flashlight, and the DLC welder as an <Override>.
-REQUIRED_IDS = (FLASHLIGHT_ID, DLC_WELDER_ID)
-OVERRIDE_IDS = (DLC_WELDER_ID,)
+# What this part adds: the flashlight, and the DLC welder, screwdriver and wrench as
+# <Override>s.
+REQUIRED_IDS = (FLASHLIGHT_ID, DLC_WELDER_ID, *DLC_GLOW_IDS)
+OVERRIDE_IDS = (DLC_WELDER_ID, *DLC_GLOW_IDS)
 
 # (mod-relative file name, element, is an <Override>) by lower-case identifier.
 Defined = Mapping[str, tuple[str, ET.Element, bool]]
@@ -374,14 +382,14 @@ def check_tool_groups(
     tools = {tool.lower() for tool in arm_tools} - {FLASHLIGHT_ID}
     named = [tool for _, members in groups for tool in members]
     for tool in sorted(set(named)):
-        lights = [light or "no light" for light, members in groups if tool in members]
+        lights = [light for light, members in groups if tool in members]
         if len(lights) != 1:
             yield (
                 f"{tool}: in {len(lights)} light groups ({', '.join(lights)}), "
                 "want one"
             )
     for tool in sorted(tools - set(named)):
-        yield f"{tool}: an arm's tool in no light group (beam, glow or no light)"
+        yield f"{tool}: an arm's tool in no light group (beam or glow)"
     for tool in sorted(set(named) - tools):
         yield f"{tool}: in a light group but no arm's tool"
 
@@ -438,6 +446,16 @@ def check_beam(
             )
 
 
+def check_body(merged: ET.Element, label: str) -> Iterator[str]:
+    """Yield a problem unless a light tool, as the game builds it, has one Body."""
+    bodies = children(merged, "Body")
+    if len(bodies) != 1:
+        yield (
+            f"{label}: has {len(bodies)} Body elements as the game builds it, want 1 (a "
+            "light on a tool without a body is never lit, LightComponent.cs:445-451)"
+        )
+
+
 def check_welder_drift(
     override: ET.Element, dlc_welder: ET.Element, source: str
 ) -> Iterator[str]:
@@ -457,6 +475,47 @@ def check_welder_drift(
         yield (
             f"{source}: {DLC_WELDER_ID} drifted from the installed DLC welder (after "
             f"undoing the beam and the kept Quality): {difference}"
+        )
+
+
+def undo_body(item: ET.Element, original: ET.Element) -> None:
+    """Undo the added Body on ``item`` (a copy), in place.
+
+    Removes the item's ``TOOL_BODY`` children, and puts back the ``<Body/>`` the
+    original's ClearAll lists where ``item``'s no longer does.
+    """
+    for body in children(item, "Body"):
+        if diff_elements(body, TOOL_BODY) is None:
+            item.remove(body)
+    for theirs, mine in zip(children(original, "ClearAll"), children(item, "ClearAll")):
+        cleared = [child.tag.lower() for child in theirs]
+        if "body" in cleared and not children(mine, "Body"):
+            mine.insert(cleared.index("body"), copy.deepcopy(children(theirs, "Body")[0]))
+
+
+def check_glow_tool_drift(
+    override: ET.Element, dlc_tool: ET.Element, source: str, identifier: str
+) -> Iterator[str]:
+    """Yield a problem unless the override is the DLC tool plus the glow and the Body."""
+    holdables = children(override, "Holdable")
+    glows = [c for h in holdables for c in h if is_beam(c)]
+    if len(holdables) != 1 or len(glows) != 1:
+        yield f"{source}: {identifier}: want one Holdable holding the one glow"
+    bodies = children(override, "Body")
+    cleared = [b for c in children(override, "ClearAll") for b in children(c, "Body")]
+    if len(bodies) != 1 or diff_elements(bodies[0], TOOL_BODY) is not None or cleared:
+        yield (
+            f'{source}: {identifier}: want one <Body width="1" height="1"/> and no <Body/> '
+            "in ClearAll (a cleared element is removed even when the variant redefines it)"
+        )
+    undone = strip_beams(override)
+    undo_paths(undone)
+    undo_body(undone, dlc_tool)
+    difference = diff_elements(undone, dlc_tool)
+    if difference is not None:
+        yield (
+            f"{source}: {identifier} drifted from the installed DLC tool (after undoing "
+            f"the glow and the Body): {difference}"
         )
 
 
@@ -538,7 +597,7 @@ def check_part(
         for container in children(defined[arm_id][1], "ItemContainer")
         for tool in split_list(attr(container, "spawnwithid"))
     )
-    for light, tools in TOOL_GROUPS[:2]:
+    for light, tools in TOOL_GROUPS:
         for tool in tools:
             if tool not in defined:
                 yield f"{tool}: not defined by the mod, so it carries no {light}"
@@ -548,18 +607,7 @@ def check_part(
                 yield problem
             if merged is not None:
                 yield from check_beam(merged, label, flashlight, light)
-    for tool in NO_BEAM_TOOLS:
-        if tool in defined:
-            yield (
-                f"{defined[tool][0]}: {tool} is defined by the mod; the DLC tool has no "
-                "Body, so it gets no beam and is not overridden"
-            )
-            continue
-        label, merged, problem = merged_tool(tool, defined, index)
-        if problem is not None:
-            yield problem
-        if merged is not None and any(is_beam(e) for e in merged.iter()):
-            yield f"{label}: carries a beam, but has no Body to shine from"
+                yield from check_body(merged, label)
 
     if DLC_WELDER_ID in defined and defined[DLC_WELDER_ID][2]:
         dlc_welder = index.items.get(DLC_WELDER_ID)
@@ -574,3 +622,13 @@ def check_part(
             f"{defined[DLC_WELDER_ID][0]}: {DLC_WELDER_ID} must be an <Override> of the "
             "DLC item"
         )
+    for tool in DLC_GLOW_IDS:
+        if tool not in defined:
+            continue
+        source, override, overriding = defined[tool]
+        if not overriding:
+            yield f"{source}: {tool} must be an <Override> of the DLC item"
+        elif tool not in index.items:
+            yield f"the installed game has no {tool} to compare the override with"
+        else:
+            yield from check_glow_tool_drift(override, index.items[tool], source, tool)

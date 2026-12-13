@@ -5,7 +5,7 @@ This page covers requirements, installation, what requires Lua For Barotrauma (L
 ## Requirements
 
 - **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.38.1; vanilla and DLC numbers in this wiki were read from that version.)
-- **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while eleven extra features use Lua.
+- **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while thirteen extra features use Lua.
 
 ## Installing the mod
 
@@ -32,7 +32,7 @@ Saves made with those older mods keep their arms because the item identifiers di
 
 ## With LuaCs vs. without LuaCs
 
-Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthetic, scooter leg, and chest implant still loads and works. The eleven features below require LuaCs:
+Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthetic, leg, and chest implant still loads and works (the Mag-Lock leg as a plain Cybernetic Leg). The thirteen features below require LuaCs:
 
 | Feature | With LuaCs | Without LuaCs | Page |
 |---|---|---|---|
@@ -47,6 +47,8 @@ Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthe
 | Security Arm weapon mount | Opens the mount slot so one supported one-handed weapon becomes mode 3 | Security Arm has Stun Baton and Flashlight only; a weapon already mounted stays mode 3 and cannot be removed until LuaCs is enabled again | [Security Arm](Security-Arm.md) |
 | Arm in front | Draws the left prosthetic arm in front when facing right and the right arm in front when facing left | Game always draws the left arm behind the body | [Tool Wheel](Tool-Wheel.md) |
 | Harness cap | Caps Integrated Safety Harness plus a worn vanilla Safety Harness at 95% water-flow resistance | Wearing both reaches 100% water-flow resistance | [Chest Implants](Chest-Implants.md) |
+| Shift + health key: straight to Augments and prostheses | Shift + the health key (your binding; either Shift) opens the health window as the key alone does, already on **Augments and prostheses** (when you may reach those slots); with your own health window open it flips between that view and the health view without closing it; another character's window closes as with the key alone; not while typing, paused or stunned. Not run in game. Unrelated to Shift + an arm's mode key (bare hand) | Tick **Augments and prostheses** in the health window yourself | - |
+| Mag-Lock leg hold | A Mag-Lock Cybernetic Leg wearer standing on a deck is not thrown by a submarine impact, at 5% to 15% of a full battery cell per impact (not on a ladder or at a station, where the game already holds you) | A plain Cybernetic Leg with an unused battery slot | [Leg](Leg.md) |
 
 ## Console commands and settings
 
@@ -83,18 +85,20 @@ Multiplayer has not been played in game yet. The table below reflects how the mo
 | Tool wheel | No | Yes (players who want it) | Client-side UI; players without LuaCs cycle modes with keys |
 | Medic Arm saw surgery | No | Yes (players who use it) | Client-side health-window action |
 | Arm in front | No | Yes (players who want it) | Client-side drawing only; does not affect other players |
+| Shift + health key | No | Yes (players who want it) | Client-side: the window and its view are on your game only; the server sees an ordinary health key press |
 | One battery per arm | Yes | No | Server moves the battery cell and scales drain; the game syncs both |
 | Diver's Arm flare launcher | Yes | No | Server launches and lights flares; joined players may see the flare light up to 0.5 s late |
 | Arm light (beams and glows) | Yes | Yes (to toggle via wheel) | Server switches lights and drains battery; client wheel sends the toggle |
 | Security Arm weapon mount | Yes | Yes | Server mounts and unmounts; client opens the mount slot and hides built-in slots |
 | Arm quality and gun slot | Yes | Yes | Every machine computes tool quality and opens the gun slot locally |
 | Harness cap | Yes | Yes | Every machine applies the 95% cap locally from worn items |
+| Mag-Lock leg hold | Yes | Yes | The impact patch runs on every machine, so a joined player's game does not show a throw the server skipped; only the server charges the battery cell, and the game syncs the charge |
 | `pp_armquality` command | Yes | No (needs permission) | Runs on the server; clients see the change from the next round or load |
 
 ## Compatibility
 
-- **Overrides:** Prosthetics Plus overrides these Home & Harbor DLC items: the **Utility Arm Prosthetic** (`utilityarmprosthetic`, plus its description text) and its built-in **welding tool** (`utilityarm_weldingtool`), and the five [Descendant Arms](Descendant-Arms.md) with their weapons: `flamerarmprosthetic` and `flamerarm_flamer`, `prosthetichmgarm` and `prosthetichmgarm_hmg`, `kinetichammerprosthetic` and `kinetichammer`, `armbladeprosthetic` and `armblade_blade`, `prosthetic_propulsionarm` and `prosthetic_propulsionarm_propulsionitem` (plus the description texts of the Flamer, HMG and Kinetic Hammer arms and of the kinetic hammer). Another mod that also overrides any of those will conflict, and the mod higher in the load order wins. If another mod's arm wins and has fewer tool slots than this mod's version (6 on the Utility Arm, 2 on the Descendant Arms), Prosthetics Plus's Lua leaves that arm alone and logs a notice in the console. The crude DLC arms are not overridden.
-- **New items (no overrides):** The Medic Arm, Advanced Medic Arm, Diver's Arm, Security Arm, both eye prosthetics, the scooter leg, and all three chest implants are new items. They do not override vanilla or DLC items, texts, or research files, and work alongside other prosthetic mods. You can wear any prosthetic arm on either side.
+- **Overrides:** Prosthetics Plus overrides these Home & Harbor DLC items: the **Utility Arm Prosthetic** (`utilityarmprosthetic`, plus its description text) and its built-in **welding tool**, **screwdriver** and **wrench** (`utilityarm_weldingtool`, `utilityarm_screwdriver`, `utilityarm_wrench`), and the five [Descendant Arms](Descendant-Arms.md) with their weapons: `flamerarmprosthetic` and `flamerarm_flamer`, `prosthetichmgarm` and `prosthetichmgarm_hmg`, `kinetichammerprosthetic` and `kinetichammer`, `armbladeprosthetic` and `armblade_blade`, `prosthetic_propulsionarm` and `prosthetic_propulsionarm_propulsionitem` (plus the description texts of the Flamer, HMG and Kinetic Hammer arms and of the kinetic hammer). Another mod that also overrides any of those will conflict, and the mod higher in the load order wins. If another mod's arm wins and has fewer tool slots than this mod's version (6 on the Utility Arm, 2 on the Descendant Arms), Prosthetics Plus's Lua leaves that arm alone and logs a notice in the console. The crude DLC arms are not overridden.
+- **New items (no overrides):** The Medic Arm, Advanced Medic Arm, Diver's Arm, Security Arm, the three eye prosthetics, the scooter leg, the Mag-Lock leg, and the seven chest and throat implants are new items. They do not override vanilla or DLC items, texts, or research files, and work alongside other prosthetic mods. You can wear any prosthetic arm on either side.
 - **Do not enable Utility Arm Plus or Medic Arm** alongside Prosthetics Plus.
 - **Mining Sonar Plus:** The Diver's Arm wrist sonar inherits from the active Handheld Sonar, so it picks up Mining Sonar Plus changes automatically. See [Diver's Arm](Divers-Arm.md).
 - **EK Utility:** If EK Utility is installed, the Diver's Arm flare launcher also accepts EK chemlights and electro flares.
@@ -104,14 +108,14 @@ Multiplayer has not been played in game yet. The table below reflects how the mo
 
 Before disabling or removing Prosthetics Plus from a campaign save, **take all loose items out of your prosthetics first**, or they will be lost:
 
-1. **Utility Arm:** Remove the oxygen tank from the plasma cutter and the battery from the flashlight. After removal, the plasma cutter, crowbar, and flashlight vanish and the arm reverts to its 4 DLC modes.
+1. **Utility Arm:** Remove the oxygen tank from the plasma cutter and the battery from the flashlight. After removal, the plasma cutter, crowbar, and flashlight vanish and the arm reverts to its 4 DLC modes; the screwdriver, wrench, and welding tool revert to the DLC's, with no light.
 2. **Medic Arm and Advanced Medic Arm:** Empty the medicine pouch, syringe gun, and flashlight battery.
 3. **Diver's Arm:** Remove spears, any stored Harpoon Gun or Harpoon Coil-Rifle, loaded flares, and batteries (sonar and flashlight).
 4. **Security Arm:** Unmount any mounted weapon and remove batteries (stun baton and flashlight).
-5. **Cybernetic Descendant Scooter Leg:** Remove the battery cell.
+5. **Cybernetic Descendant Scooter Leg and Mag-Lock Cybernetic Leg:** Remove the battery cell.
 6. **Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms:** Take the battery out of the arm's flashlight. After removal the flashlight is lost, and the Flamer, HMG and Kinetic Hammer arms are locked to their weapon again.
 
-All new items added by the mod (Medic Arms, Diver's Arm, Security Arm, both eye prosthetics, all three chest implants, and the scooter leg) disappear from the save when the mod is removed.
+All new items added by the mod (Medic Arms, Diver's Arm, Security Arm, the three eye prosthetics, the seven chest and throat implants, the scooter leg, and the Mag-Lock leg) disappear from the save when the mod is removed.
 
 See also: [Home](Home.md), [Balance](Balance.md), [Tool Wheel](Tool-Wheel.md), [Quality](Quality.md).
 

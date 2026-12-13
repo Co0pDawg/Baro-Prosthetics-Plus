@@ -732,6 +732,84 @@ test("child elements: a table, an iterator, MoonSharp's enumerable wrapper, Move
     check("none of the four: raises", not pcall(UAP.child_elements, element, "StatusEffect"))
 end)
 
+-- UAP.to_array and UAP.read_list (Lua/core.lua) ----------------------------------------------------------------
+
+-- A userdata answering Count and 0-based entries, as a CLR list reaches Lua when a mod has registered its closed
+-- List type (LuaUserDataService.cs:38-46). Its indexer raises outside 0..Count-1, as a CLR List's does.
+local function registered_list(entries, count)
+    count = count or #entries
+    return userdata_with({ __index = function(_, key)
+        if key == "Count" then return count end
+        if type(key) == "number" then
+            if key < 0 or key >= count or key % 1 ~= 0 then error("index out of range", 0) end
+            return entries[key + 1]
+        end
+        error("cannot access field " .. tostring(key) .. " of userdata", 0)
+    end })
+end
+
+test("to_array: nil and a table as before, a registered list walked by Count from 0", function()
+    install_stubs()
+    load_quality()
+    local UAP = ProstheticsPlus
+    local function names(list) return table.concat(list, ",") end
+    eq("nil: an empty array", next(UAP.to_array(nil)), nil)
+    local source = { "a", "b", "c" }
+    local copied = UAP.to_array(source)
+    eq("a table: the same entries", names(copied), "a,b,c")
+    check("a table: a copy, not the table", copied ~= source)
+    eq("an empty table", next(UAP.to_array({})), nil)
+    eq("a registered list: every entry, from index 0", names(UAP.to_array(registered_list({ "a", "b", "c" }))),
+        "a,b,c")
+    eq("a registered list with Count 0", next(UAP.to_array(registered_list({}))), nil)
+    eq("a nil entry is skipped, the rest kept in order",
+        names(UAP.to_array(registered_list({ "a", nil, "c" }, 3))), "a,c")
+    check("the stub raises at Count, as a CLR List does", not pcall(function() return registered_list({ "a" })[1] end))
+    eq("nothing logged", logs_matching("could not read a game list"), 0)
+end)
+
+test("to_array: a value it cannot read is empty, never raises, and is logged once per session", function()
+    install_stubs()
+    load_quality()
+    local UAP = ProstheticsPlus
+    local unreadable = {
+        userdata_with({ __index = function(_, key) error("cannot access field " .. tostring(key), 0) end }),
+        io.stdout, "text", 7, true, function() end,
+        userdata_with({ __index = function(_, key) -- a Count, but no indexer (a registered HashSet)
+            if key == "Count" then return 1 end
+            error("no indexer", 0)
+        end }),
+    }
+    for i, value in ipairs(unreadable) do
+        local ok, out = pcall(UAP.to_array, value)
+        check(i .. ": no error", ok, tostring(out))
+        eq(i .. ": an empty array", ok and next(out), nil)
+    end
+    eq("logged once", logs_matching("[ProstheticsPlus] could not read a game list; read as empty"), 1)
+    eq("with the first error", logs_matching("read as empty: cannot access field Count"), 1)
+    local out, err = UAP.read_list(io.stdout)
+    eq("read_list: nil when it cannot read", out, nil)
+    eq("read_list: and the error", err, "no Count")
+    eq("read_list: nil is an empty array", next(UAP.read_list(nil)), nil)
+    UAP.Log = function() error("log failed") end
+    UAP.list_warned = nil
+    check("a failing log does not raise", pcall(UAP.to_array, io.stdout))
+end)
+
+test("a registered Item.ItemList reaches the module's item scans", function()
+    install_stubs()
+    load_quality()
+    local UAP = ProstheticsPlus
+    local seen = {}
+    Item.ItemList = registered_list({ { ID = 1 }, { ID = 2 } })
+    local add = UAP.add_candidate
+    UAP.add_candidate = function(item) seen[#seen + 1] = item.ID end
+    UAP.scan()
+    UAP.add_candidate = add
+    eq("both items scanned", table.concat(seen, ","), "1,2")
+    eq("nothing logged", logs_matching("could not read a game list"), 0)
+end)
+
 -- Hand-down --------------------------------------------------------------------------------------------
 
 test("at load during a round, every tool in the arm and the tool in its hand take the arm's level", function()

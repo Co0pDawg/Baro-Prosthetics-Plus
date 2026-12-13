@@ -96,9 +96,9 @@ description says it is required.
    so it should already be listed. Subscribe on Steam only if it is missing (the owner can see Hidden
    items). Enable the Workshop copy.
 3. Start a round and check the console shows `[ProstheticsPlus] auto hand on`,
-   `[ProstheticsPlus] arm saw surgery on (v1.0.3): ...`, `[ProstheticsPlus] weapon mount on`,
+   `[ProstheticsPlus] arm saw surgery on (v1.0.4): ...`, `[ProstheticsPlus] weapon mount on`,
    `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v4): ...` and
-   `[ProstheticsPlus] loaded (v1.0.3)`, with no `arm light off` line; that a Utility Arm cycles through
+   `[ProstheticsPlus] loaded (v1.0.4)`, with no `arm light off` line; that a Utility Arm cycles through
    seven modes and its description lists six tools, that a Medic Arm and a Diver's Arm each cycle
    through five, and that a Security Arm with nothing mounted cycles through three. The mod list shows one entry, **Prosthetics Plus**.
 4. Disable the Workshop copy and enable the LocalMods copy again for development.
@@ -126,6 +126,6 @@ Give Mod Support Bot the Workshop link.
    CHANGELOG entry as the "Change note". If `docs/workshop/prosthetics-plus.bbcode` changed, paste all of it
    into "Description" (`EnglishVanilla.xml:202`), as in section 2. Press "Update" (`EnglishVanilla.xml:314`).
 4. After a game or DLC update, run `python tests/check_xml.py` first: it fails when one of the DLC items this
-   mod overrides no longer matches this mod's copy: the Utility Arm and its welding tool, and the Flamer, HMG,
-   Kinetic Hammer, Armblade and Propulsion arms and their flamer, HMG, kinetic hammer, armblade and
-   propulsor.
+   mod overrides no longer matches this mod's copy: the Utility Arm and its welding tool, screwdriver and
+   wrench, and the Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms and their flamer, HMG, kinetic
+   hammer, armblade and propulsor.

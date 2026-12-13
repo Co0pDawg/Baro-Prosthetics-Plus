@@ -1,6 +1,6 @@
 # Prosthetics Plus Wiki
 
-Prosthetics Plus is a Barotrauma mod that expands the Home & Harbor DLC prosthetics and adds new arms, eyes, chest implants, a leg, and helper tools.
+Prosthetics Plus is a Barotrauma mod that expands the Home & Harbor DLC prosthetics and adds new arms, eyes, chest implants, two legs, and helper tools.
 It combines the older Utility Arm Plus and Medic Arm mods into one package.
 Download it from the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3853019943).
 
@@ -9,9 +9,10 @@ Download it from the [Steam Workshop](https://steamcommunity.com/sharedfiles/fil
 - Expands the DLC **Utility Arm Prosthetic** (and **Worn Utility Arm Prosthetic**) with a plasma cutter, a crowbar, and a flashlight.
 - Adds four new multi-mode arms: **Medic Arm Prosthetic**, **Advanced Medic Arm Prosthetic**, **Diver's Arm Prosthetic**, and **Security Arm Prosthetic**.
 - Gives five DLC weapon arms (**Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm**) a flashlight mode, and gives the Flamer, HMG, and Kinetic Hammer arms a bare hand.
-- Adds two eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), and one leg (**Cybernetic Descendant Scooter Leg**).
+- Adds three eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**, **Ocular Omni-Peepers**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), four medical implants (**Subdermal Regenerator**, **Subdermal Immuno-Enhancer**, **Tracheal Calyxanide Infuser**, **Subdermal Panacea Weave**), and two legs (**Cybernetic Descendant Scooter Leg**, **Mag-Lock Cybernetic Leg**).
 - Gives every arm in the mod a built-in flashlight mode and quality levels. With LuaCs, every arm also gets tool lights, one shared battery, a tool wheel, an automatic hand, and arm-in-front drawing.
 - With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for arms already in a save.
+- With LuaCs, **Shift + health key: straight to Augments and prostheses**: the health window opens on the view where prostheses, eyes and implants are worn, and with your own window open the same keys flip between that view and the health view. Not run in game; see [Install and Multiplayer](Install-and-Multiplayer.md).
 
 ## Changes from Utility Arm Plus and Medic Arm
 
@@ -21,7 +22,7 @@ Prosthetics Plus is the continuation of two earlier mods by the same author, Uti
 
 - Barotrauma with the **Home & Harbor** DLC enabled (needed for all prosthetic art and base items).
 - Optional: **Lua For Barotrauma (LuaCs)**, Workshop id 2559634234, with Lua enabled ("Enable CSharp" can stay off).
-- Without LuaCs, all items, recipes, built-in tools, flashlight modes, eyes, chest implants, and the leg still load; Lua features stay off. See [Install and Multiplayer](Install-and-Multiplayer.md) for the full split.
+- Without LuaCs, all items, recipes, built-in tools, flashlight modes, eyes, chest implants, and the legs still load; Lua features stay off (the Mag-Lock leg is then a plain Cybernetic Leg). See [Install and Multiplayer](Install-and-Multiplayer.md) for the full split.
 
 ## Pages
 
@@ -35,9 +36,9 @@ Prosthetics Plus is the continuation of two earlier mods by the same author, Uti
 
 ### Other prosthetics and implants
 
-- [Eyes](Eyes.md) — Ocular Thermal Illuminators and Ocular Medical Scanners.
-- [Leg](Leg.md) — Cybernetic Descendant Scooter Leg.
-- [Chest Implants](Chest-Implants.md) — Subdermal Body Armor, Subdermal Descendant Armor, Integrated Safety Harness, and the harness cap.
+- [Eyes](Eyes.md) — Ocular Thermal Illuminators, Ocular Medical Scanners, and Ocular Omni-Peepers.
+- [Leg](Leg.md) — Cybernetic Descendant Scooter Leg and Mag-Lock Cybernetic Leg.
+- [Chest Implants](Chest-Implants.md) — Subdermal Body Armor, Subdermal Descendant Armor, Integrated Safety Harness, the harness cap, and the medical implants (Subdermal Regenerator, Subdermal Immuno-Enhancer, Tracheal Calyxanide Infuser, Subdermal Panacea Weave).
 
 ### Arm features
 

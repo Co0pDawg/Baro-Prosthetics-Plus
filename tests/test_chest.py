@@ -1,4 +1,4 @@
-"""Tests for tests/checks/chest.py (the three chest implants) on the real item file.
+"""Tests for tests/checks/chest.py (the seven chest implants) on the real item file.
 
 Run from the repo root with ``python -m unittest discover -s tests -p "test_*.py"``
 (or pytest, or ``python tests/test_chest.py``). Most tests run the checks on the real
@@ -6,8 +6,11 @@ Run from the repo root with ``python -m unittest discover -s tests -p "test_*.py
 armor and safety harness, the DLC's Descendant body armor as the variant it is, their
 read parts copied from the installed files) and for the alloy and fabricators, then
 break one rule on a copy, or change a stand-in as a game update would, and expect that
-rule's message. The last classes read the real texts and filelist, and run against the
-installed game (skipped when it is not installed).
+rule's message. The medical implants run against stand-ins for the medicines they are
+made from and for the afflictions their effects copy (their read parts copied from the
+installed Afflictions.xml and AfflictionsGeneticMaterial.xml). The last classes read the
+real texts and filelist, and run against the installed game (skipped when it is not
+installed).
 """
 
 import contextlib
@@ -30,7 +33,8 @@ from checks import chest, engine  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticsPlus"
 GAME_DIR = Path(os.environ.get("BAROTRAUMA_DIR", check_xml.DEFAULT_GAME_DIR))
-ARMOR, DESCENDANT, HARNESS = chest.REQUIRED_IDS
+ARMOR, DESCENDANT, HARNESS = tuple(chest.IMPLANTS)
+REGEN, IMMUNO, INFUSER, WEAVE = tuple(chest.MEDICAL)
 WORKSHOP_ID = "3853019943"
 
 # The originals (securityofficer_gear.xml:221-251, DLC DescendantSecurityOfficerGear.xml:71-99,
@@ -100,9 +104,83 @@ SAFETYHARNESS = """<Item name="" identifier="safetyharness" category="Equipment"
     <StatValue stattype="FlowResistance" value="0.9" />
   </Wearable>
 </Item>"""
-# The items the prices and deconstruct outputs name, with their installed base prices.
-PRICED = {"titaniumaluminiumalloy": 150, "ballisticfiber": 40}
-FABRICATORS = ("fabricator", "descendantfabricator")
+# The medicines the medical implants are made from or take their icon from
+# (medical.xml:60-76, :106-124, :684-712, :1332-1394, :1408-1412; loot, stores and most
+# effects left out).
+PLASTISEAL = """<Plastiseal name="" identifier="antibleeding2">
+  <Price baseprice="50"><Price storeidentifier="merchantmedical" minavailable="12" /></Price>
+  <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="959,771,63,59" origin="0.5,0.5" />
+</Plastiseal>"""
+STABILOZINE = """<Stabilozine name="" identifier="stabilozine">
+  <Price baseprice="40"><Price storeidentifier="merchantoutpost" minavailable="6" /></Price>
+</Stabilozine>"""
+CALYXANIDE = """<Calyxanide name="" identifier="calyxanide">
+  <Price baseprice="510"><Price storeidentifier="merchantoutpost" minavailable="5" /></Price>
+  <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="897,449,63,63" origin="0.5,0.5" />
+</Calyxanide>"""
+ANTIBIOTIC_GLUE = """<AntibioticGlue name="" identifier="antibleeding3">
+  <Price baseprice="220" />
+  <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="0,448,64,64" origin="0.5,0.5" />
+</AntibioticGlue>"""
+ANTIBIOTICS = """<Antibiotics name="" identifier="antibiotics">
+  <Price baseprice="60"><Price storeidentifier="merchantoutpost" minavailable="6" /></Price>
+  <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="576,704,64,64" origin="0.5,0.5" />
+  <MeleeWeapon>
+    <StatusEffect type="OnSuccess" target="UseTarget" disabledeltatime="true">
+      <Affliction identifier="huskinfectionresistance" amount="600" />
+    </StatusEffect>
+    <StatusEffect statuseffecttags="medical" type="OnSuccess" target="UseTarget" duration="60">
+      <ReduceAffliction identifier="infection" amount="1.25" />
+    </StatusEffect>
+    <StatusEffect statuseffecttags="medical" type="OnFailure" target="UseTarget" duration="60">
+      <ReduceAffliction identifier="infection" amount="0.75" />
+    </StatusEffect>
+  </MeleeWeapon>
+</Antibiotics>"""
+# The afflictions the effects copy or must leave alone (Afflictions.xml:327-329, :644-664,
+# :725-779, :2542-2558, :2984-2992, :3028-3052, AfflictionsGeneticMaterial.xml:162-185;
+# descriptions, icons and the higher tiers left out).
+AFFLICTIONS = """<Afflictions>
+  <Affliction identifier="healdamage" type="geneticmaterialbuff" maxstrength="100">
+    <Effect minstrength="0" maxstrength="20">
+      <StatusEffect target="Character" interval="0.1" disabledeltatime="true">
+        <ReduceAffliction type="damage" amount="0.01" />
+        <ReduceAffliction type="bleeding" amount="0.0025" />
+      </StatusEffect>
+    </Effect>
+    <Effect minstrength="20" maxstrength="40">
+      <StatusEffect target="Character" interval="0.1" disabledeltatime="true">
+        <ReduceAffliction type="damage" amount="0.035" />
+        <ReduceAffliction type="bleeding" amount="0.0088" />
+      </StatusEffect>
+    </Effect>
+  </Affliction>
+  <Affliction identifier="burn" type="burn" maxstrength="200" />
+  <Affliction identifier="lacerations" type="damage" maxstrength="200" />
+  <Affliction identifier="bleeding" type="bleeding" maxstrength="100" />
+  <Affliction identifier="organdamage" type="damage" maxstrength="200" />
+  <AfflictionHusk identifier="huskinfection" type="alieninfection" maxstrength="100" />
+  <AfflictionHusk identifier="husksymbiosis" type="alieninfection" isbuff="true" maxstrength="100">
+    <Effect minstrength="0" maxstrength="75" resistancefor="huskinfection">
+      <StatusEffect target="Character" type="OnActive">
+        <ReduceAffliction identifier="huskinfection" amount="1000" />
+      </StatusEffect>
+    </Effect>
+  </AfflictionHusk>
+  <Affliction identifier="huskinfectionresistance" type="resistance" isbuff="true" maxstrength="600">
+    <Effect minstrength="0" maxstrength="600" strengthchange="-1" resistancefor="huskinfection" minresistance="0.5" maxresistance="0.5"/>
+  </Affliction>
+  <Infection identifier="infection" type="infection" limbspecific="true" maxstrength="200" />
+  <Affliction identifier="drunkweakness" type="debuff" maxstrength="100">
+    <Effect minstrength="0" maxstrength="100" strengthchange="-1" resistancefor="drunk" minresistance="0" maxresistance="-5"/>
+  </Affliction>
+</Afflictions>"""
+# The items the prices and deconstruct outputs name, with their installed base prices
+# (the alien power cell: Content/Items/Alien/alienitems.xml:876-877).
+PRICED = {
+    "titaniumaluminiumalloy": 150, "ballisticfiber": 40, "fpgacircuit": 80, "alienpowercell": 220
+}
+FABRICATORS = ("fabricator", "descendantfabricator", "medicalfabricator")
 
 
 def stand_ins() -> dict[str, ET.Element]:
@@ -110,7 +188,11 @@ def stand_ins() -> dict[str, ET.Element]:
     items = {
         (element.get("identifier") or ""): element
         for element in (
-            ET.fromstring(text) for text in (BODYARMOR, DESCENDANTARMOR, SAFETYHARNESS)
+            ET.fromstring(text)
+            for text in (
+                BODYARMOR, DESCENDANTARMOR, SAFETYHARNESS, PLASTISEAL, STABILOZINE, CALYXANIDE,
+                ANTIBIOTICS, ANTIBIOTIC_GLUE
+            )
         )
     }
     for identifier, price in PRICED.items():
@@ -146,6 +228,43 @@ def problems_of(
     return list(chest.check_implant(element, identifier, index, identifier))
 
 
+def ailments() -> dict[str, ET.Element]:
+    """Return the stand-in afflictions by identifier."""
+    return {(a.get("identifier") or ""): a for a in ET.fromstring(AFFLICTIONS)}
+
+
+def medical_problems(
+    identifier: str,
+    change: Callable[[ET.Element], object] = lambda _: None,
+    game: Callable[[dict[str, ET.Element]], object] = lambda _: None,
+    afflictions: Callable[[dict[str, ET.Element]], object] = lambda _: None,
+) -> list[str]:
+    """Return the problems of a copy of a medical implant after ``change``.
+
+    Args:
+        identifier: One of ``chest.MEDICAL``.
+        change: Breaks the copy of the item.
+        game: Changes the stand-in items (the mod's Immuno-Enhancer and Infuser among
+            them), as a game update would.
+        afflictions: Changes the stand-in afflictions, as a game update would.
+    """
+    element = copy.deepcopy(IMPLANTS[identifier])
+    change(element)
+    items = stand_ins()
+    items[IMMUNO] = copy.deepcopy(IMPLANTS[IMMUNO])
+    items[INFUSER] = copy.deepcopy(IMPLANTS[INFUSER])
+    game(items)
+    found = ailments()
+    afflictions(found)
+    index = engine.GameIndex(items=items)
+    return list(chest.check_medical(element, identifier, index, found, identifier))
+
+
+def effect(element: ET.Element, number: int) -> ET.Element:
+    """Return the implant's Wearable StatusEffect ``number`` (1-based)."""
+    return element.findall("Wearable/StatusEffect")[number - 1]
+
+
 def has(problems: list[str], text: str) -> bool:
     """Tell whether one of the problems contains the text."""
     return any(text in problem for problem in problems)
@@ -159,15 +278,18 @@ def modifier(element: ET.Element, number: int) -> ET.Element:
 class CleanTest(unittest.TestCase):
     """The real item file passes every check against the stand-ins."""
 
-    def test_all_three_are_clean(self) -> None:
+    def test_all_seven_are_clean(self) -> None:
         """Each implant passes its checks."""
-        for identifier in chest.REQUIRED_IDS:
+        for identifier in chest.IMPLANTS:
             with self.subTest(identifier=identifier):
                 assert problems_of(identifier) == []
+        for identifier in chest.MEDICAL:
+            with self.subTest(identifier=identifier):
+                assert medical_problems(identifier) == []
 
     def test_written_as_new_items(self) -> None:
-        """Three items, none an <Override> or a variant."""
-        assert [o for _, o in engine.loaded_prefabs(ROOT)] == [False, False, False]
+        """Seven items, none an <Override> or a variant."""
+        assert [o for _, o in engine.loaded_prefabs(ROOT)] == [False] * 7
         assert sorted(IMPLANTS) == sorted(chest.REQUIRED_IDS)
 
 
@@ -419,13 +541,449 @@ class RootTest(unittest.TestCase):
         ]
 
 
+class RegeneratorTest(unittest.TestCase):
+    """The Subdermal Regenerator heals at the healdamage gene's weakest tier, burns too."""
+
+    def test_the_built_effect(self) -> None:
+        """Every 0.1 s, per tick: damage 0.01, bleeding 0.0025, burn 0.01."""
+        got = chest.effect_of(effect(IMPLANTS[REGEN], 1))
+        assert got == chest.Effect(
+            0.1, True, (),
+            (("reduce", "type:damage", 0.01), ("reduce", "type:bleeding", 0.0025),
+             ("reduce", "type:burn", 0.01)),
+        )
+
+    def test_a_changed_heal_is_named(self) -> None:
+        """A heal amount, the burn line or the tick off the gene's is named."""
+        problems = medical_problems(
+            REGEN, lambda e: effect(e, 1).find("ReduceAffliction").set("amount", "0.02")
+        )
+        assert has(problems, "StatusEffect 1 is [reduce type:damage 0.02"), problems
+        assert has(problems, "want [reduce type:damage 0.01, reduce type:bleeding 0.0025, "
+                   "reduce type:burn 0.01] every 0.1 s, per tick")
+        problems = medical_problems(
+            REGEN, lambda e: effect(e, 1).remove(effect(e, 1).findall("ReduceAffliction")[2])
+        )
+        assert has(problems, "StatusEffect 1 is [reduce type:damage 0.01, reduce type:bleeding 0.0025]")
+        problems = medical_problems(REGEN, lambda e: effect(e, 1).set("interval", "1"))
+        assert has(problems, "every 1 s, per tick, want")
+        problems = medical_problems(REGEN, lambda e: effect(e, 1).attrib.pop("disabledeltatime"))
+        assert has(problems, "every 0.1 s, per second, want")
+
+    def test_a_gene_update_moves_the_heal(self) -> None:
+        """The heal and burn rates follow the installed gene's weakest tier."""
+        def stronger(found: dict[str, ET.Element]) -> None:
+            found["healdamage"].find("Effect/StatusEffect/ReduceAffliction").set("amount", "0.02")
+
+        problems = medical_problems(REGEN, afflictions=stronger)
+        assert has(problems, "want [reduce type:damage 0.02, reduce type:bleeding 0.0025, "
+                   "reduce type:burn 0.02]"), problems
+
+        def gone(found: dict[str, ET.Element]) -> None:
+            del found["healdamage"]
+
+        assert has(medical_problems(REGEN, afflictions=gone), "no healdamage tier at strength 0")
+
+    def test_effect_kind(self) -> None:
+        """OnWearing on the wearer only, no other attribute."""
+        problems = medical_problems(REGEN, lambda e: effect(e, 1).set("type", "OnUse"))
+        assert has(problems, "StatusEffect 1 is ('onuse', 'character'), want ('onwearing', 'character')")
+        problems = medical_problems(REGEN, lambda e: effect(e, 1).set("duration", "5"))
+        assert has(problems, "StatusEffect 1 sets ['duration']")
+
+
+class ImmunoTest(unittest.TestCase):
+    """The Subdermal Immuno-Enhancer: husk resistance, infection, alcohol sensitivity."""
+
+    def test_the_built_effects(self) -> None:
+        """Resistance 600 every second; infection 1.25/s; drunkweakness 2/s below 10."""
+        got = [chest.effect_of(e) for e in IMPLANTS[IMMUNO].findall("Wearable/StatusEffect")]
+        assert got == [
+            chest.Effect(1.0, True, (), (("add", "huskinfectionresistance", 600.0),)),
+            chest.Effect(None, False, (), (("reduce", "infection", 1.25),)),
+            chest.Effect(None, False, (("drunkweakness", "lt 10"),),
+                         (("add", "drunkweakness", 2.0),)),
+        ]
+
+    def test_a_changed_effect_is_named(self) -> None:
+        """The top-up, the infection rate and the alcohol hold are each pinned."""
+        problems = medical_problems(
+            IMMUNO, lambda e: effect(e, 1).find("Affliction").set("amount", "300")
+        )
+        assert has(problems, "StatusEffect 1 is [add huskinfectionresistance 300]"), problems
+        problems = medical_problems(
+            IMMUNO, lambda e: effect(e, 2).find("ReduceAffliction").set("amount", "0.75")
+        )
+        assert has(problems, "StatusEffect 2 is [reduce infection 0.75]"), problems
+        problems = medical_problems(
+            IMMUNO, lambda e: effect(e, 3).find("Conditional").set("drunkweakness", "lt 20")
+        )
+        assert has(problems, "while drunkweakness lt 20, want"), problems
+        problems = medical_problems(
+            IMMUNO, lambda e: effect(e, 3).remove(effect(e, 3).find("Conditional"))
+        )
+        assert has(problems, "StatusEffect 3 is [add drunkweakness 2] every frame, per second, want")
+
+    def test_an_interval_with_the_games_f_suffix_is_named(self) -> None:
+        """interval="30f" is 30 s to the game (it drops one trailing f), not every frame."""
+        assert engine.parse_float("30f") == 30.0
+        assert engine.parse_float("30F") is None
+        problems = medical_problems(IMMUNO, lambda e: effect(e, 2).set("interval", "30f"))
+        assert has(problems, "StatusEffect 2 is [reduce infection 1.25] every 30 s, per second, want"), problems
+
+    def test_it_does_not_reduce_husk_infection(self) -> None:
+        """A huskinfection reduction is not the Immuno-Enhancer's."""
+        def purge(element: ET.Element) -> None:
+            ET.SubElement(effect(element, 2), "ReduceAffliction", identifier="huskinfection", amount="1")
+
+        problems = medical_problems(IMMUNO, purge)
+        assert has(problems, "StatusEffect 2 is [reduce infection 1.25, reduce huskinfection 1]")
+
+    def test_game_updates_move_the_values(self) -> None:
+        """The antibiotics' rate and the resistance's maximum come from the game."""
+        def weaker(items: dict[str, ET.Element]) -> None:
+            items["antibiotics"].findall(".//ReduceAffliction")[0].set("amount", "1.5")
+
+        assert has(medical_problems(IMMUNO, game=weaker), "want [reduce infection 1.5]")
+
+        def none(items: dict[str, ET.Element]) -> None:
+            del items["antibiotics"]
+
+        assert has(medical_problems(IMMUNO, game=none), "the installed antibiotics reduce no infection")
+
+        def higher(found: dict[str, ET.Element]) -> None:
+            found["huskinfectionresistance"].set("maxstrength", "900")
+
+        problems = medical_problems(IMMUNO, afflictions=higher)
+        assert has(problems, "want [add huskinfectionresistance 900]"), problems
+
+        def faster(found: dict[str, ET.Element]) -> None:
+            found["drunkweakness"].find("Effect").set("strengthchange", "-2")
+
+        assert has(medical_problems(IMMUNO, afflictions=faster), "DRUNK_RATE 2 must beat it")
+
+
+class InfuserTest(unittest.TestCase):
+    """The Tracheal Calyxanide Infuser: Husk Symbiosis' purge, worn at the throat."""
+
+    def test_the_built_effects(self) -> None:
+        """Resistance 600 every second; huskinfection 1000 per second."""
+        got = [chest.effect_of(e) for e in IMPLANTS[INFUSER].findall("Wearable/StatusEffect")]
+        assert got == [
+            chest.Effect(1.0, True, (), (("add", "huskinfectionresistance", 600.0),)),
+            chest.Effect(None, False, (), (("reduce", "huskinfection", 1000.0),)),
+        ]
+
+    def test_the_purge_is_the_symbiosis(self) -> None:
+        """The purge is Husk Symbiosis' OnActive one, by identifier."""
+        problems = medical_problems(
+            INFUSER, lambda e: effect(e, 2).find("ReduceAffliction").set("amount", "100")
+        )
+        assert has(problems, "StatusEffect 2 is [reduce huskinfection 100]"), problems
+
+        def stronger(found: dict[str, ET.Element]) -> None:
+            found["husksymbiosis"].find(".//ReduceAffliction").set("amount", "2000")
+
+        assert has(medical_problems(INFUSER, afflictions=stronger), "want [reduce huskinfection 2000]")
+
+        def by_type(element: ET.Element) -> None:
+            reduce = effect(element, 2).find("ReduceAffliction")
+            del reduce.attrib["identifier"]
+            reduce.set("type", "alieninfection")
+
+        problems = medical_problems(INFUSER, by_type)
+        assert has(problems, "reduces type:alieninfection, which reaches Husk Symbiosis"), problems
+
+    def test_no_infection_or_alcohol(self) -> None:
+        """The Immuno-Enhancer's other effects are not the Infuser's."""
+        extra = ET.fromstring(
+            '<StatusEffect type="OnWearing" target="Character">'
+            '<ReduceAffliction identifier="infection" amount="1.25" /></StatusEffect>'
+        )
+        problems = medical_problems(INFUSER, lambda e: e.find("Wearable").insert(2, extra))
+        assert has(problems, "want 2 StatusEffects, found 3")
+
+    def test_the_throat_port(self) -> None:
+        """One port on the head, at the torso port's size."""
+        port = "Wearable/sprite"
+        problems = medical_problems(INFUSER, lambda e: e.find(port).attrib.pop("ignorelimbscale"))
+        assert has(problems, 'the head port needs ignorelimbscale="true"')
+        problems = medical_problems(INFUSER, lambda e: e.find(port).set("limb", "Torso"))
+        assert has(problems, f"want one port sprite ({chest.PORT_RECT}) on the head")
+        problems = medical_problems(INFUSER, lambda e: e.find(port).set("hidelimb", "true"))
+        assert has(problems, "hides a limb or other wearables")
+
+    def test_recipe_from_the_immuno_enhancer(self) -> None:
+        """Made from the mod's Immuno-Enhancer; priced from it."""
+        problems = medical_problems(
+            INFUSER, lambda e: e.find("Fabricate/RequiredItem").set("identifier", "antibiotics")
+        )
+        assert has(problems, "want [('chestimplant_immunoenhancer', 1), ('calyxanide', 2)")
+
+        def dearer(items: dict[str, ET.Element]) -> None:
+            items[IMMUNO].find("Price").set("baseprice", "400")
+
+        assert has(medical_problems(INFUSER, game=dearer), "want one Price with baseprice 1500")
+
+
+class WeaveTest(unittest.TestCase):
+    """The Subdermal Panacea Weave: the Infuser and the Immuno-Enhancer in one."""
+
+    def test_the_built_effects(self) -> None:
+        """The Infuser's two effects, then the Immuno-Enhancer's infection and alcohol."""
+        got = [chest.effect_of(e) for e in IMPLANTS[WEAVE].findall("Wearable/StatusEffect")]
+        assert got == [
+            chest.Effect(1.0, True, (), (("add", "huskinfectionresistance", 600.0),)),
+            chest.Effect(None, False, (), (("reduce", "huskinfection", 1000.0),)),
+            chest.Effect(None, False, (), (("reduce", "infection", 1.25),)),
+            chest.Effect(None, False, (("drunkweakness", "lt 10"),),
+                         (("add", "drunkweakness", 2.0),)),
+        ]
+
+    def test_wanted_is_the_union(self) -> None:
+        """Wanted: the Infuser's effects, then the Immuno-Enhancer's but its top-up."""
+        index = engine.GameIndex(items=stand_ins())
+        found = ailments()
+        infuser, _ = chest.wanted_effects(INFUSER, found, index)
+        immuno, _ = chest.wanted_effects(IMMUNO, found, index)
+        weave, problems = chest.wanted_effects(WEAVE, found, index)
+        assert problems == []
+        assert immuno[0] == infuser[0]
+        assert weave == [*infuser, *immuno[1:]]
+
+    def test_game_updates_move_the_values(self) -> None:
+        """The purge, the antibiotics' rate and the resistance follow the installed game."""
+        def stronger(found: dict[str, ET.Element]) -> None:
+            found["husksymbiosis"].find(".//ReduceAffliction").set("amount", "2000")
+
+        assert has(medical_problems(WEAVE, afflictions=stronger), "want [reduce huskinfection 2000]")
+
+        def weaker(items: dict[str, ET.Element]) -> None:
+            items["antibiotics"].findall(".//ReduceAffliction")[0].set("amount", "1.5")
+
+        assert has(medical_problems(WEAVE, game=weaker), "want [reduce infection 1.5]")
+
+        def higher(found: dict[str, ET.Element]) -> None:
+            found["huskinfectionresistance"].set("maxstrength", "900")
+
+        problems = medical_problems(WEAVE, afflictions=higher)
+        assert has(problems, "want [add huskinfectionresistance 900]"), problems
+
+        def gone(found: dict[str, ET.Element]) -> None:
+            del found["huskinfectionresistance"]
+
+        problems = medical_problems(WEAVE, afflictions=gone)
+        wanted = [p for p in problems if "has no huskinfectionresistance maxstrength" in p]
+        assert len(wanted) == 1, problems
+
+    def test_a_changed_effect_is_named(self) -> None:
+        """The purge, the infection rate and the alcohol hold are each pinned."""
+        problems = medical_problems(WEAVE, lambda e: effect(e, 2).remove(
+            effect(e, 2).find("ReduceAffliction")
+        ))
+        assert has(problems, "StatusEffect 2 is [] every frame, per second, want"), problems
+        problems = medical_problems(
+            WEAVE, lambda e: effect(e, 3).find("ReduceAffliction").set("amount", "0.75")
+        )
+        assert has(problems, "StatusEffect 3 is [reduce infection 0.75]"), problems
+        problems = medical_problems(
+            WEAVE, lambda e: effect(e, 4).remove(effect(e, 4).find("Conditional"))
+        )
+        assert has(problems, "StatusEffect 4 is [add drunkweakness 2] every frame, per second, want")
+
+    def test_the_top_up_once(self) -> None:
+        """A second resistance top-up is one StatusEffect too many."""
+        problems = medical_problems(
+            WEAVE, lambda e: e.find("Wearable").insert(1, copy.deepcopy(effect(e, 1)))
+        )
+        assert has(problems, "want 4 StatusEffects, found 5"), problems
+
+    def test_husk_symbiosis_untouched(self) -> None:
+        """The purge names huskinfection, never the alieninfection type."""
+        def by_type(element: ET.Element) -> None:
+            reduce = effect(element, 2).find("ReduceAffliction")
+            del reduce.attrib["identifier"]
+            reduce.set("type", "alieninfection")
+
+        problems = medical_problems(WEAVE, by_type)
+        assert has(problems, "reduces type:alieninfection, which reaches Husk Symbiosis"), problems
+
+    def test_the_throat_port(self) -> None:
+        """One port on the head, at the torso port's size."""
+        port = "Wearable/sprite"
+        problems = medical_problems(WEAVE, lambda e: e.find(port).attrib.pop("ignorelimbscale"))
+        assert has(problems, 'the head port needs ignorelimbscale="true"')
+        problems = medical_problems(WEAVE, lambda e: e.find(port).set("limb", "Torso"))
+        assert has(problems, f"want one port sprite ({chest.PORT_RECT}) on the head")
+
+    def test_recipe_price_and_icon(self) -> None:
+        """Made from the Infuser, two antibiotics and an alien power cell; priced from them."""
+        problems = medical_problems(
+            WEAVE, lambda e: e.find("Fabricate/RequiredItem[3]").set("identifier", "batterycell")
+        )
+        assert has(problems, "want [('throatimplant_calyxanide', 1), ('antibiotics', 2), "
+                   "('alienpowercell', 1)]"), problems
+        problems = medical_problems(WEAVE, lambda e: e.find("Price").set("baseprice", "1450"))
+        assert has(problems, "want one Price with baseprice 1790"), problems
+
+        def dearer(items: dict[str, ET.Element]) -> None:
+            items[INFUSER].find("Price").set("baseprice", "1500")
+
+        assert has(medical_problems(WEAVE, game=dearer), "want one Price with baseprice 1840")
+
+        def cell(items: dict[str, ET.Element]) -> None:
+            items["alienpowercell"].find("Price").set("baseprice", "300")
+
+        assert has(medical_problems(WEAVE, game=cell), "want one Price with baseprice 1870")
+        problems = medical_problems(
+            WEAVE, lambda e: e.find("InventoryIcon").set("sourcerect", "897,449,63,63")
+        )
+        assert has(problems, "<InventoryIcon> differs from antibleeding3's"), problems
+
+
+class MedicalRulesTest(unittest.TestCase):
+    """Rules every medical implant shares: harm, slots, recipe, price, icon, root, tint."""
+
+    def test_no_organ_damage_or_unknown_affliction(self) -> None:
+        """No organdamage; every affliction named is installed."""
+        def harm(element: ET.Element) -> None:
+            ET.SubElement(effect(element, 1), "Affliction", identifier="organdamage", amount="1")
+
+        assert has(medical_problems(REGEN, harm), "adds organdamage; no implant does lasting")
+        problems = medical_problems(
+            IMMUNO, lambda e: effect(e, 2).find("ReduceAffliction").set("identifier", "infections")
+        )
+        assert has(problems, "names affliction infections, which the installed game lacks")
+
+        def symbiosis(element: ET.Element) -> None:
+            ET.SubElement(effect(element, 1), "ReduceAffliction", identifier="husksymbiosis", amount="1")
+
+        assert has(medical_problems(IMMUNO, symbiosis), "reduces husksymbiosis, which reaches Husk")
+
+    def test_wearable_holds_only_effects_and_port(self) -> None:
+        """No armor modifier, one Wearable, the health interface slot only, worn only."""
+        def armored(element: ET.Element) -> None:
+            ET.SubElement(element.find("Wearable"), "damagemodifier", damagemultiplier="0.5")
+
+        assert has(medical_problems(REGEN, armored), "the Wearable has ['damagemodifier']")
+        problems = medical_problems(
+            IMMUNO, lambda e: e.find("Wearable").set("slots", "Any,OuterClothes")
+        )
+        assert has(problems, "<Wearable> slots are ['any', 'outerclothes']")
+        holdable = ET.fromstring('<Holdable slots="Any,HealthInterface"/>')
+        assert has(medical_problems(REGEN, lambda e: e.append(holdable)), "has a Holdable")
+        problems = medical_problems(
+            REGEN, lambda e: e.find("Wearable/sprite/LightComponent").set("range", "100")
+        )
+        assert has(problems, "glow range 100")
+
+    def test_recipe_deconstruct_and_price(self) -> None:
+        """Each MedicalSpec's recipe and output; the ingredients' prices summed."""
+        problems = medical_problems(
+            REGEN, lambda e: e.find("Fabricate/RequiredItem[4]").set("amount", "1")
+        )
+        assert has(problems, "('stabilozine', 1)], want [('titaniumaluminiumalloy', 2)")
+        problems = medical_problems(
+            IMMUNO, lambda e: e.find("Fabricate/RequiredSkill").set("level", "50")
+        )
+        assert has(problems, "RequiredSkills are [('medical', 50.0)], want [('medical', 40.0)]")
+        problems = medical_problems(INFUSER, lambda e: e.find("Fabricate").set("requiredtime", "20"))
+        assert has(problems, "requiredtime is 20.0, want 30.0")
+        problems = medical_problems(
+            REGEN, lambda e: e.find("Fabricate").set("suitablefabricators", "fabricator")
+        )
+        assert has(problems, "want ['medicalfabricator']")
+        problems = medical_problems(
+            REGEN, lambda e: e.find("Deconstruct/Item").set("amount", "1")
+        )
+        assert has(problems, "want one Deconstruct giving [('titaniumaluminiumalloy', 2), ('fpgacircuit', 1)]")
+        problems = medical_problems(IMMUNO, lambda e: e.find("Deconstruct").set("time", "20"))
+        assert has(problems, "Deconstruct time is [20.0], want [40.0]")
+        problems = medical_problems(REGEN, lambda e: e.find("Price").set("baseprice", "600"))
+        assert has(problems, "want one Price with baseprice 560")
+
+        def cheaper(items: dict[str, ET.Element]) -> None:
+            items["antibleeding2"].find("Price").set("baseprice", "40")
+
+        assert has(medical_problems(REGEN, game=cheaper), "want one Price with baseprice 540")
+
+        def stocked(element: ET.Element) -> None:
+            ET.SubElement(element.find("Price"), "Price", storeidentifier="merchantmedical")
+
+        assert has(medical_problems(IMMUNO, stocked), "has a store Price entry")
+
+    def test_icon_root_and_tint(self) -> None:
+        """The main medicine's icon, a medical category, its own tint."""
+        problems = medical_problems(
+            INFUSER, lambda e: e.find("InventoryIcon").set("sourcerect", "576,704,64,64")
+        )
+        assert has(problems, "<InventoryIcon> differs from calyxanide's")
+        problems = medical_problems(REGEN, lambda e: e.set("category", "Equipment"))
+        assert has(problems, "category is 'Equipment', want the original's 'Equipment,Medical'")
+        problems = medical_problems(IMMUNO, lambda e: e.set("Tags", "smallitem,prosthetic,medical"))
+        assert has(problems, "tags are ['smallitem', 'prosthetic', 'medical']")
+
+        def armor_tint(element: ET.Element) -> None:
+            for key in ("InventoryIconColor", "SpriteColor"):
+                element.set(key, chest.TINTS[ARMOR])
+
+        assert has(medical_problems(REGEN, armor_tint), "no other item's")
+
+    def test_every_tint_in_the_package_is_its_own(self) -> None:
+        """No two items of the package, eyes and implants alike, share a tint."""
+        tints = [*chest.TINTS.values(), *chest.PACKAGE_TINTS.values()]
+        assert len(tints) == len(set(tints)), tints
+
+    def test_load_afflictions(self) -> None:
+        """The files Vanilla.xml registers are read, <Override> children included."""
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp)
+            packages = game / "Content" / "ContentPackages"
+            packages.mkdir(parents=True)
+            (packages / "Vanilla.xml").write_text(
+                '<contentpackage><Afflictions file="Content/A.xml"/>'
+                '<Afflictions file="Content/B.xml"/><Afflictions file="Content/C.xml"/>'
+                "</contentpackage>",
+                encoding="utf-8",
+            )
+            (game / "Content" / "A.xml").write_text(
+                '<Afflictions><Affliction identifier="One"/></Afflictions>', encoding="utf-8"
+            )
+            (game / "Content" / "B.xml").write_text(
+                '<Afflictions><Override><Infection identifier="two"/></Override></Afflictions>',
+                encoding="utf-8",
+            )
+            found, problems = chest.load_afflictions(game)
+        assert sorted(found) == ["one", "two"]
+        assert len(problems) == 1 and "C.xml: cannot read the installed afflictions" in problems[0]
+
+    def test_an_uncompared_child_is_named(self) -> None:
+        """A StatusEffect child the comparison does not read (a RequiredItem) is named."""
+        problems = medical_problems(
+            IMMUNO,
+            lambda e: ET.SubElement(effect(e, 2), "RequiredItem", {"items": "antibiotics"}),
+        )
+        assert has(problems, "StatusEffect 2 has <RequiredItem>"), problems
+
+    def test_an_uncompared_entry_attribute_is_named(self) -> None:
+        """An Affliction or ReduceAffliction attribute entry_of does not read is named."""
+        problems = medical_problems(
+            IMMUNO, lambda e: effect(e, 1).find("Affliction").set("probability", "0")
+        )
+        assert has(problems, "StatusEffect 1 <Affliction> sets ['probability']"), problems
+        problems = medical_problems(
+            REGEN, lambda e: effect(e, 1).find("ReduceAffliction").set("probability", "0")
+        )
+        assert has(problems, "StatusEffect 1 <ReduceAffliction> sets ['probability']"), problems
+
+
 class PackageTest(unittest.TestCase):
     """The texts and the filelist of the real package."""
 
     def test_texts(self) -> None:
         """Each implant has a name and a description that states the slot rule and share."""
         texts = engine.parse_xml(PACKAGE / "Texts" / "English.xml")
-        for identifier in chest.REQUIRED_IDS:
+        for identifier in chest.IMPLANTS:
             with self.subTest(identifier=identifier):
                 name = texts.find(f"entityname.{identifier}")
                 description = texts.find(f"entitydescription.{identifier}")
@@ -434,10 +992,36 @@ class PackageTest(unittest.TestCase):
                 for phrase in ("health interface slot", "eye prosthetic", "gene splicer", "two thirds"):
                     assert phrase in text, (identifier, phrase)
 
+    def test_medical_texts(self) -> None:
+        """Each medical implant's name, slot rule and effect are in its description."""
+        texts = engine.parse_xml(PACKAGE / "Texts" / "English.xml")
+        names = {
+            REGEN: ("Subdermal Regenerator", ("heals", "bleeding", "burns")),
+            IMMUNO: (
+                "Subdermal Immuno-Enhancer",
+                ("broad-spectrum antibiotics", "infected wounds", "husk", "alcohol"),
+            ),
+            INFUSER: ("Tracheal Calyxanide Infuser", ("throat", "Calyxanide", "husk")),
+            WEAVE: (
+                "Subdermal Panacea Weave",
+                ("throat and chest", "husk infection", "infected wounds", "alcohol",
+                 "does not affect Husk Symbiosis"),
+            ),
+        }
+        for identifier, (name, phrases) in names.items():
+            with self.subTest(identifier=identifier):
+                assert (texts.findtext(f"entityname.{identifier}") or "") == name
+                text = texts.findtext(f"entitydescription.{identifier}") or ""
+                for phrase in (
+                    "health interface slot", "eye prosthetic", "gene splicer", *phrases
+                ):
+                    assert phrase in text, (identifier, phrase)
+
     def test_filelist(self) -> None:
-        """chest.xml is registered and the Workshop id is unchanged."""
+        """chest.xml is registered, the Workshop id is unchanged, the version is 1.0.4."""
         filelist = engine.parse_xml(PACKAGE / "filelist.xml")
         assert filelist.get("steamworkshopid") == WORKSHOP_ID
+        assert filelist.get("modversion") == "1.0.4"
         files = [(e.tag, e.get("file")) for e in filelist]
         assert ("Item", "%ModDir%/Items/chest.xml") in files
         assert ("Item", "%ModDir%/Items/chest.xml") in check_xml.REGISTERED_FILES
@@ -452,13 +1036,45 @@ class InstalledGameTest(unittest.TestCase):
         cls.index = check_xml.build_game_index(GAME_DIR)
 
     def test_clean(self) -> None:
-        """All three pass against the installed originals (the descendant one merged)."""
+        """All seven pass against the installed originals, medicines and afflictions."""
         defined = {
             i: ("Items/chest.xml", copy.deepcopy(e), False) for i, e in IMPLANTS.items()
         }
         assert list(chest.check_part(defined, GAME_DIR, PACKAGE, self.index, set())) == []
         merged = chest.original("bodyarmordescendant", self.index)
         assert merged is not None and merged.get("category") == "Equipment"
+
+    def test_installed_effects(self) -> None:
+        """The effects the medical implants copy, as the installed game defines them."""
+        found, problems = chest.load_afflictions(GAME_DIR)
+        assert problems == []
+        regen, _ = chest.wanted_effects(REGEN, found, self.index)
+        assert [e.describe() for e in regen] == [
+            "[reduce type:damage 0.01, reduce type:bleeding 0.0025, reduce type:burn 0.01] "
+            "every 0.1 s, per tick"
+        ]
+        immuno, problems = chest.wanted_effects(IMMUNO, found, self.index)
+        assert problems == []
+        assert [e.describe() for e in immuno] == [
+            "[add huskinfectionresistance 600] every 1 s, per tick",
+            "[reduce infection 1.25] every frame, per second",
+            "[add drunkweakness 2] every frame, per second while drunkweakness lt 10",
+        ]
+        infuser, problems = chest.wanted_effects(INFUSER, found, self.index)
+        assert problems == []
+        assert infuser[1].describe() == "[reduce huskinfection 1000] every frame, per second"
+        weave, problems = chest.wanted_effects(WEAVE, found, self.index)
+        assert problems == []
+        assert [e.describe() for e in weave] == [
+            "[add huskinfectionresistance 600] every 1 s, per tick",
+            "[reduce huskinfection 1000] every frame, per second",
+            "[reduce infection 1.25] every frame, per second",
+            "[add drunkweakness 2] every frame, per second while drunkweakness lt 10",
+        ]
+        assert weave == [*infuser, *immuno[1:]]
+        assert (found["husksymbiosis"].get("type"), found["huskinfection"].get("type")) == (
+            "alieninfection", "alieninfection"
+        )
 
     def test_only_chest(self) -> None:
         """``--only chest`` passes a package of the implants alone, and bites."""

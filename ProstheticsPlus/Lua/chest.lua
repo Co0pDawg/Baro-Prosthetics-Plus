@@ -6,11 +6,17 @@
 -- The game sums each worn Wearable's StatValues (Character.OnWearablesChanged, Character.cs:6597-6635: every slot
 -- but Any and the hands) into the character's FlowResistance and clamps the total to 0-1 (Ragdoll.cs:1815), so the
 -- implant's 0.60 and the harness's 0.9 make 1.5, clamped to 1. This file keeps the pair at C.STACK_CAP:
---   * A wearer is a character with the implant in its HealthInterface slot and a safetyharness in its OuterClothes
---     slot (the one slot of each in Human.xml; the harness's slots are "Any,OuterClothes", so one in the inventory
---     but not worn does not count). The two items' FlowResistance values are read from their prefabs' XML once
---     per identifier (the Wearable's StatValue elements, summed as Wearable.cs:514-529 sums them).
---   * While a character is a wearer, it carries C.STACK_CAP minus the two values (-0.55) as a talent-style stat
+--   * A wearer is a character with the implant in a HealthInterface slot and a safetyharness in its OuterClothes
+--     slot (the harness's slots are "Any,OuterClothes", so one in the inventory but not worn does not count).
+--     Human.xml has one HealthInterface slot, but a mod can add more (Health Interface Second Slot adds a
+--     second), and CharacterInventory.GetItemInLimbSlot reads only the first slot of a type
+--     (CharacterInventory.cs:254-261), so every inventory slot is looked at: Inventory.GetItemAt over
+--     Inventory.Capacity, keeping the implants CharacterInventory.IsInLimbSlot (:277-296, every slot of the type)
+--     says are in a HealthInterface slot. Each worn implant counts once, as the game's own sum counts each
+--     Wearable once. The items' FlowResistance values are read from their prefabs' XML once per identifier (the
+--     Wearable's StatValue elements, summed as Wearable.cs:514-529 sums them).
+--   * While a character is a wearer, it carries C.STACK_CAP minus the worn values (-0.55 for one implant and the
+--     harness) as a talent-style stat
 --     (Character.ChangeStat, Character.cs:6638-6648, the per-character sum GetStatValue reads, Character.cs:6569);
 --     when it stops being one, that amount is given back, so the implant alone reads 0.60 again. Nothing else is
 --     touched: the items keep their XML values, other sources of FlowResistance (talents, afflictions, other
@@ -103,15 +109,32 @@ local function worn(character, slot, id)
     return nil
 end
 
--- The amount `character` should carry: C.STACK_CAP less the two items' values while it wears both (never
--- above 0), else 0.
+-- The summed FlowResistance of the implants in `character`'s HealthInterface slots (every slot of that type,
+-- each item once), or nil when it wears none.
+local function implants_flow(character)
+    local inventory = character.Inventory
+    if inventory == nil then return nil end
+    local slot = InvSlotType.HealthInterface
+    local seen, sum = {}, nil
+    for index = 0, inventory.Capacity - 1 do
+        local item = inventory.GetItemAt(index)
+        if item ~= nil and not seen[item] and UAP.identifier_of(item) == C.IMPLANT then
+            seen[item] = true
+            if inventory.IsInLimbSlot(item, slot) == true then sum = (sum or 0) + C.flow_of(item) end
+        end
+    end
+    return sum
+end
+
+-- The amount `character` should carry: C.STACK_CAP less the worn items' values while it wears an implant and
+-- the harness (never above 0), else 0.
 function C.wanted(character)
     if character.Removed == true then return 0 end
-    local implant = worn(character, "HealthInterface", C.IMPLANT)
-    if implant == nil then return 0 end
+    local implants = implants_flow(character)
+    if implants == nil then return 0 end
     local harness = worn(character, "OuterClothes", C.HARNESS)
     if harness == nil then return 0 end
-    return math.min(0, C.STACK_CAP - (C.flow_of(implant) + C.flow_of(harness)))
+    return math.min(0, C.STACK_CAP - (implants + C.flow_of(harness)))
 end
 
 -- Sets `character`'s carried amount to what it should be, by the difference.

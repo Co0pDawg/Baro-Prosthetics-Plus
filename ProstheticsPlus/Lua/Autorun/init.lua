@@ -1,9 +1,10 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads eleven Lua features; without LuaCs the rest of the mod works (the
+-- XML. This one start-up file loads thirteen Lua features; without LuaCs the rest of the mod works (the
 -- flashlight mode too; the beams stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
 -- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
 -- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it; the
--- harness implant and a worn Safety Harness reach the game's 100% flow resistance):
+-- harness implant and a worn Safety Harness reach the game's 100% flow resistance; the Mag-Lock leg is a plain
+-- Cybernetic Leg):
 --   * the upgrade step (Lua/core.lua): an arm of the package saved with fewer tools gets the missing
 --     ones it gained since (the utility arms' plasma cutter, crowbar and flashlight, every other arm's
 --     flashlight, the Diver's Arm's flare launcher), in their own slots; new arms get all their tools from
@@ -30,7 +31,11 @@
 --   * the flare launcher (Lua/flare.lua): the Diver's Arm's flare launcher fires its loaded flares, lit,
 --     a tap for a short lob and a held shot up to a second for a far one;
 --   * the harness cap (Lua/chest.lua): the Integrated Safety Harness implant worn with a vanilla Safety
---     Harness gives 95% water-flow resistance from the two, not 100%; the implant alone keeps its 60%.
+--     Harness gives 95% water-flow resistance from the two, not 100%; the implant alone keeps its 60%;
+--   * the Mag-Lock leg (Lua/maglock.lua): a wearer of the Mag-Lock Cybernetic Leg standing on a deck is not
+--     thrown by a submarine impact, at a cost to the leg's battery per absorbed impact;
+--   * the health key shortcut (Lua/healthkey.lua): Shift + the health key opens the health window on its
+--     "Augments and prostheses" view, and flips the player's own open health window between its two views.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
@@ -54,20 +59,25 @@
 --   arm in front                     yes            yes            no                game (client)
 --   flare launcher (think, hooks)    yes            no             yes               server process
 --   harness cap (patches, hooks)     yes            yes            yes               both processes
+--   mag-lock leg: impact patch       yes            yes            yes               both processes
+--   mag-lock leg: battery cost       yes            no             yes               server process
+--   health key shortcut              yes            yes            no                game (client)
 --   pp_armquality command            yes            to the server  yes (admins)      server process
 --
--- Order: the ten scripts only define functions while they load (core, auto hand, mount, quality, saw,
--- arm light, arm battery, arm in front, flare launcher, harness cap; nothing calls the game). Then the features
--- register: auto hand, the mount, arm quality, saw surgery, the tool wheel, the arm light (after the wheel, whose
--- light provider it registers), the arm battery, the arm in front, the flare launcher and the harness cap, whose
--- installs are wrapped and never raise; then the multiplayer-client return; then the upgrade step's own hooks.
+-- Order: the twelve scripts only define functions while they load (core, auto hand, mount, quality, saw,
+-- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, health key; nothing calls the
+-- game). Then the features register: auto hand, the mount, arm quality, saw surgery, the tool wheel, the arm light
+-- (after the wheel, whose light provider it registers), the arm battery, the arm in front, the flare launcher, the
+-- harness cap, the mag-lock leg and the health key shortcut, whose installs are wrapped and never raise; then the
+-- multiplayer-client return; then the upgrade step's own hooks.
 -- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
 -- features from loading, and a joined client reaches the mount, arm quality, the saw, the wheel, the arm
--- light's slice, the arm in front and the harness cap before the return (tests/lua/bundle.lua checks both).
+-- light's slice, the arm in front, the harness cap, the mag-lock leg and the health key shortcut before the return
+-- (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
-ProstheticsPlus.VERSION = "1.0.3"
+ProstheticsPlus.VERSION = "1.0.4"
 
 function ProstheticsPlus.Log(message)
     print("[ProstheticsPlus] " .. message)
@@ -85,6 +95,8 @@ dofile(PAP.Path .. "/Lua/battery.lua")
 dofile(PAP.Path .. "/Lua/armdepth.lua")
 dofile(PAP.Path .. "/Lua/flare.lua")
 dofile(PAP.Path .. "/Lua/chest.lua")
+dofile(PAP.Path .. "/Lua/maglock.lua")
+dofile(PAP.Path .. "/Lua/healthkey.lua")
 
 PAP.reset_state()
 
@@ -133,6 +145,15 @@ PAP.Flare.install(is_mp_client ~= true)
 -- The harness cap: on every process (single player, a multiplayer client, a server process), each from the
 -- inventories it already has; nothing is sent. Its install never raises.
 PAP.Chest.install()
+
+-- The Mag-Lock leg: its impact patch on every process (so a multiplayer client does not predict a throw the
+-- server skips), the battery cost only where the game is authoritative (single player, a server process). Its
+-- install never raises.
+PAP.MagLock.install(is_mp_client ~= true)
+
+-- The health key shortcut: client-side (single player or a multiplayer client); a dedicated server registers
+-- nothing. Its install never raises.
+PAP.HealthKey.install(CLIENT == true)
 
 if is_mp_client then
     PAP.Log("loaded (v" .. PAP.VERSION .. ", multiplayer client): the server upgrades the arms.")
