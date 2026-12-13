@@ -13,7 +13,9 @@
 --     (CharacterInventory.cs:254-261), so every inventory slot is looked at: Inventory.GetItemAt over
 --     Inventory.Capacity, keeping the implants CharacterInventory.IsInLimbSlot (:277-296, every slot of the type)
 --     says are in a HealthInterface slot. Each worn implant counts once, as the game's own sum counts each
---     Wearable once. The items' FlowResistance values are read from their prefabs' XML once per identifier (the
+--     Wearable once. Two implants (one in each slot) are over the cap on their own (1.20), so they are held at
+--     C.STACK_CAP without the harness too (the owner's choice).
+--     The items' FlowResistance values are read from their prefabs' XML once per identifier (the
 --     Wearable's StatValue elements, summed as Wearable.cs:514-529 sums them).
 --   * While a character is a wearer, it carries C.STACK_CAP minus the worn values (-0.55 for one implant and the
 --     harness) as a talent-style stat
@@ -126,15 +128,16 @@ local function implants_flow(character)
     return sum
 end
 
--- The amount `character` should carry: C.STACK_CAP less the worn items' values while it wears an implant and
--- the harness (never above 0), else 0.
+-- The amount `character` should carry: C.STACK_CAP less the worn implants' values and the worn harness's,
+-- never above 0 (one implant alone is under the cap; two implants are over it with or without the harness).
+-- 0 for a character with no implant.
 function C.wanted(character)
     if character.Removed == true then return 0 end
     local implants = implants_flow(character)
     if implants == nil then return 0 end
     local harness = worn(character, "OuterClothes", C.HARNESS)
-    if harness == nil then return 0 end
-    return math.min(0, C.STACK_CAP - (implants + C.flow_of(harness)))
+    local total = implants + (harness ~= nil and C.flow_of(harness) or 0)
+    return math.min(0, C.STACK_CAP - total)
 end
 
 -- Sets `character`'s carried amount to what it should be, by the difference.
