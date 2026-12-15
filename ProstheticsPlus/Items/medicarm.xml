@@ -209,7 +209,7 @@
     Tune in game (TESTING.md); tests/check_xml.py pins these against the installed arm blade.
     Both arms carry this same saw.
     The arm's saw is stuck in the hand, so the health interface ignores it; with LuaCs, Lua/saw.lua lets a
-    double-click on it apply it as a vanilla double-click would (README.md, "Surgery with the medic arm's saw").
+    double-click on it apply it as a vanilla double-click would (docs/reference.md, "Surgery with the medic arm's saw").
   -->
   <Item identifier="medicarm_bonesaw" variantof="bonesaw" hideinmenus="true" scale="0.43">
     <ClearAll>

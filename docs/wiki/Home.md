@@ -51,4 +51,4 @@ Prosthetics Plus is the continuation of two earlier mods by the same author, Uti
 - [Install and Multiplayer](Install-and-Multiplayer.md) — Installing, LuaCs vs no-LuaCs features, console commands, compatibility, multiplayer, and safe removal.
 - [Balance](Balance.md) — All mod items compared side by side against their vanilla and Home & Harbor DLC counterparts.
 
-Source: ProstheticsPlus/filelist.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Texts/English.xml, README.md
+Source: ProstheticsPlus/filelist.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Texts/English.xml, docs/reference.md

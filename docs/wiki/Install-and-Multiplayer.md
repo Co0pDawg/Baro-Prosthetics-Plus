@@ -119,4 +119,4 @@ All new items added by the mod (Medic Arms, Diver's Arm, Security Arm, the three
 
 See also: [Home](Home.md), [Balance](Balance.md), [Tool Wheel](Tool-Wheel.md), [Quality](Quality.md).
 
-Source: ProstheticsPlus/filelist.xml, ProstheticsPlus/Lua/Autorun/init.lua, ProstheticsPlus/Lua/quality.lua, README.md, TESTING.md
+Source: ProstheticsPlus/filelist.xml, ProstheticsPlus/Lua/Autorun/init.lua, ProstheticsPlus/Lua/quality.lua, docs/reference.md, TESTING.md
