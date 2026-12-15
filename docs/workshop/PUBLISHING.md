@@ -119,7 +119,7 @@ Give Mod Support Bot the Workshop link.
    `ProstheticsPlus/Lua/Autorun/init.lua` (the load lines and the suites in `tests/lua/` quote it). Add
    a `CHANGELOG.md` entry. Never change `Lua/armwheel.lua` here alone: it is shared with other arm mods, and
    `tests/test_bundle.py` pins its hash.
-2. Run the tests (`README.md`, Development), then copy the package to `LocalMods/` as before, keeping
+2. Run the tests (`docs/development.md`), then copy the package to `LocalMods/` as before, keeping
    the `steamworkshopid` on its filelist.
 3. "Mods", "Publish" tab, select the item under "Published". Check "Mod version": the game adds 1 to the
    last number when the version equals the Workshop copy's (`PublishTab.cs:249-254`). Paste the new
