@@ -21,7 +21,7 @@
     hides the two built-in slots, and does what the game does not on its own when a weapon goes in or comes out.
     By the game's own rules, deconstructing the arm destroys a mounted weapon (removecontaineditemsondeconstruct,
     Deconstructor.cs:353-355), and so does selling it (CargoManager.cs:544). While the mount is on, Lua/mount.lua
-    refuses both for an arm that holds a weapon; with LuaCs off nothing guards them (README.md).
+    refuses both for an arm that holds a weapon; with LuaCs off nothing guards them (docs/reference.md).
     Quality: a Quality component with no stats (the fabricator gives a level only to an item with one,
     Fabricator.cs:663); the level comes from the recipe's RequiredSkill, weapons 50, and the maker's talents
     (Fabricator.cs:660-735): above weapons 60 a chance of +1 (certain at 100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent). With

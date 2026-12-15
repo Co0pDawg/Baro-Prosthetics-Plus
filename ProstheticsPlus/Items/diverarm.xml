@@ -67,7 +67,7 @@
     with one, Fabricator.cs:663) and its recipe a RequiredSkill, weapons 50 (the level comes only from the recipe's
     RequiredSkills and the maker's talents, Fabricator.cs:660-735): a maker above weapons 60 has a chance of +1
     (certain at 100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent) (:618-619, :632-645, :681-717). With LuaCs, Lua/quality.lua
-    gives that level to the arm's tools (README.md, "Quality").
+    gives that level to the arm's tools (docs/reference.md, "Quality").
     Price: base price 1000 (the DLC arm's 900 + the diving knife's 29 + the handheld sonar's 150, rounded down),
     sold="false" and no store entry, so no store sells it (PriceInfo.cs:140, 174).
     Fabricate: at a regular fabricator from one Harpoon Gun Arm, one diving knife and one handheld sonar, no
@@ -302,7 +302,7 @@
     arm's quality share (Lua/battery.lua); the slot and the OnUse cost here are the vanilla ones.
     It has no CustomInterface and is not selectable (characterusable="false"), so it never takes the arm's mode keys
     (client SwappableProsthetic.cs:78-86 yields them only to a selected item's CustomInterface with a fire-mode key).
-    A variant inherits the active handheldsonar, so with Mining Sonar Plus on it gets that mod's sonar (README.md).
+    A variant inherits the active handheldsonar, so with Mining Sonar Plus on it gets that mod's sonar (docs/reference.md).
     Wrist-mounted: the sonar is drawn on the arm's forearm (the arm's wrist sonar sprite above), so this item draws
     nothing: its Sprite is the DLC's 1x1 transparent sprite, as the DLC hides its screwdriver and wrench (DLC :419,
     438). Its InventoryIcon stays the handheld sonar's, so the hand slot and the tool wheel show the sonar. It keeps
@@ -398,7 +398,7 @@
     The house Remove effect (delay="1"): a launcher that leaves every inventory removes itself, and the flares loaded
     in it with it, as the harpoon gun's spears. With LuaCs an arm whose launcher holds flares is not sold or put in a
     deconstructor (Lua/quality.lua); without it, selling or deconstructing the arm removes the launcher and its
-    flares (README.md: empty it first). No Quality component: the launcher has no stats a level could change.
+    flares (docs/reference.md: empty it first). No Quality component: the launcher has no stats a level could change.
   -->
   <Item identifier="diverarm_flarelauncher" category="Equipment" tags="smallitem" hideinmenus="true" scale="0.5" isshootable="true" requireaimtouse="true" impactsoundtag="impact_metal_light">
     <InventoryIcon texture="Content/Items/InventoryIconAtlas.png" sourcerect="640,0,64,64" origin="0.5,0.5" />
