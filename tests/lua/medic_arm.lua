@@ -357,8 +357,9 @@ end
 -- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
 -- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in
 -- front's (Lua/armdepth.lua), the flare launcher's (Lua/flare.lua), the harness cap's (Lua/chest.lua), the
--- Mag-Lock leg's (Lua/maglock.lua) and the health key shortcut's (Lua/healthkey.lua, tested in
--- tests/lua/healthkey.lua), registered by the same init.lua.
+-- Mag-Lock leg's (Lua/maglock.lua), the health key shortcut's (Lua/healthkey.lua, tested in
+-- tests/lua/healthkey.lua) and the research step's (Lua/research.lua, tested in tests/lua/research.lua),
+-- registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
     ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
@@ -394,6 +395,8 @@ local UTILITY_PART = {
     ["ProstheticsPlus.chestWearables"] = true, ["ProstheticsPlus.chestResetTalents"] = true,
     ["ProstheticsPlus.maglockImpact"] = true,
     ["ProstheticsPlus.healthKeyThink"] = true,
+    ["ProstheticsPlus.researchThink"] = true, ["ProstheticsPlus.researchRoundStart"] = true,
+    ["ProstheticsPlus.researchRoundEnd"] = true,
 }
 
 local function hook_count(event)
@@ -439,7 +442,7 @@ test("load on a client registers one think and says it is on", function()
     eq("think hooks", hook_count("think"), 2)
     check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
-    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.5): "), 1)
+    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.6): "), 1)
     -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), and arm quality its
     -- three types (Lua/quality.lua), before the wheel does.
     eq("types registered", table.concat(world.registered, " "),

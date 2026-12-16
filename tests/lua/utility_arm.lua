@@ -2447,7 +2447,7 @@ scenario("a throwing patch registration turns auto hand off and the upgrade stil
     tick(1.0)
     eq("upgraded", slot_ids(arm), table.concat({ ORIGINALS[1], "-", ORIGINALS[3], CUTTER, CROWBAR, FLASH }, ","))
     eq("wrench handed back", in_hand(wearer, "Left"), ORIGINALS[2])
-    check("loaded", printed("[ProstheticsPlus] loaded (v1.0.5)"))
+    check("loaded", printed("[ProstheticsPlus] loaded (v1.0.6)"))
 end)
 
 scenario("a throwing engine call inside the patch turns auto hand off once", function()
@@ -3229,7 +3229,7 @@ scenario("patch A: an item another mod's retry already put in the picker's inven
     eq("the arm is untouched", slot_ids(arm), "-,diverarm_knife,diverarm_sonar," .. FLASH .. "," .. LAUNCHER)
 end)
 
-scenario("auto hand serves exactly the package's eleven arms, each with its tools in mode order", function()
+scenario("auto hand serves exactly the package's twelve arms, each with its tools in mode order", function()
     load_mod()
     local ids = {}
     for id in pairs(ProstheticsPlus.AutoHand.ARM_TOOLS) do ids[#ids + 1] = id end
@@ -3237,7 +3237,7 @@ scenario("auto hand serves exactly the package's eleven arms, each with its tool
     eq("the arms", table.concat(ids, ","),
         "armbladeprosthetic,diverarmprosthetic,flamerarmprosthetic,kinetichammerprosthetic,medicarmprosthetic,"
         .. "medicarmprosthetic_advanced,prosthetic_propulsionarm,prosthetichmgarm,securityarmprosthetic,"
-        .. "utilityarmprosthetic,utilityarmprosthetic_damaged")
+        .. "steamcannonarmprosthetic,utilityarmprosthetic,utilityarmprosthetic_damaged")
     eq("the Diver's Arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.diverarmprosthetic, ","), DIVER_SLOTS)
     eq("the utility arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.utilityarmprosthetic, ","), SIX_IN_ORDER)
     eq("the advanced arm's tools", table.concat(ProstheticsPlus.AutoHand.ARM_TOOLS.medicarmprosthetic_advanced, ","),
@@ -3259,6 +3259,8 @@ local UPGRADES = {
     { id = "kinetichammerprosthetic", tools = { "kinetichammer", FLASH }, base = 1 },
     { id = "armbladeprosthetic", tools = { "armblade_blade", FLASH }, base = 1 },
     { id = "prosthetic_propulsionarm", tools = { "prosthetic_propulsionarm_propulsionitem", FLASH }, base = 1 },
+    -- new in 1.0.6, made with both tools: no older arm to upgrade
+    { id = "steamcannonarmprosthetic", tools = { "steamcannonarm_cannon", FLASH }, base = 2 },
 }
 
 local function first(list, n)
@@ -3281,7 +3283,8 @@ scenario("the step's own lists are each arm's tools in mode order, base first", 
     table.sort(ids)
     eq("the arms", table.concat(ids, ","), "armbladeprosthetic,diverarmprosthetic,flamerarmprosthetic,"
         .. "kinetichammerprosthetic,medicarmprosthetic,medicarmprosthetic_advanced,prosthetic_propulsionarm,"
-        .. "prosthetichmgarm,securityarmprosthetic,utilityarmprosthetic,utilityarmprosthetic_damaged")
+        .. "prosthetichmgarm,securityarmprosthetic,steamcannonarmprosthetic,utilityarmprosthetic,"
+        .. "utilityarmprosthetic_damaged")
     for _, case in ipairs(UPGRADES) do
         local kind = UAP.ARMS[case.id]
         eq(case.id .. ": tools", table.concat(kind.tools, ","), table.concat(case.tools, ","))
@@ -3321,32 +3324,35 @@ for _, case in ipairs(UPGRADES) do
         end)
     end
 
-    scenario(case.id .. " saved with its base tools and one in hand: stowed, upgraded, handed back", function()
-        local arm, wearer
-        load_mod({ setup = function()
-            arm = new_arm(case.id, first(case.tools, case.base), { capacity = n })
-            -- Stuck in the hand as SwappableProsthetic makes the arm's tools.
-            for i = 1, n do
-                if arm.OwnInventory.slots[i] then arm.OwnInventory.slots[i].stuck = true end
-            end
-            wearer = new_character()
-            wear(wearer, arm, "Left")
-            hold(wearer, arm, 1, "Left")
-        end })
-        tick(1.05)
-        eq("stowed once", world.stow_calls, 1)
-        eq("queued in the same pass", call_ids(), joined(case.tools, case.base + 1))
-        flush()
-        eq("every tool in its own slot", slot_ids(arm), table.concat(case.tools, ","))
-        tick(1.0)
-        eq("the first tool is back in hand", in_hand(wearer, "Left"), case.tools[1])
-        eq("dropped", candidates(), 0)
-        local calls = #world.calls
-        tick(5)
-        fire("roundStart")
-        tick(5)
-        eq("nothing added twice", #world.calls, calls)
-    end)
+    -- An arm made with every tool (base = all, the Steam Cannon Arm) has no older version to upgrade.
+    if case.base < n then
+        scenario(case.id .. " saved with its base tools and one in hand: stowed, upgraded, handed back", function()
+            local arm, wearer
+            load_mod({ setup = function()
+                arm = new_arm(case.id, first(case.tools, case.base), { capacity = n })
+                -- Stuck in the hand as SwappableProsthetic makes the arm's tools.
+                for i = 1, n do
+                    if arm.OwnInventory.slots[i] then arm.OwnInventory.slots[i].stuck = true end
+                end
+                wearer = new_character()
+                wear(wearer, arm, "Left")
+                hold(wearer, arm, 1, "Left")
+            end })
+            tick(1.05)
+            eq("stowed once", world.stow_calls, 1)
+            eq("queued in the same pass", call_ids(), joined(case.tools, case.base + 1))
+            flush()
+            eq("every tool in its own slot", slot_ids(arm), table.concat(case.tools, ","))
+            tick(1.0)
+            eq("the first tool is back in hand", in_hand(wearer, "Left"), case.tools[1])
+            eq("dropped", candidates(), 0)
+            local calls = #world.calls
+            tick(5)
+            fire("roundStart")
+            tick(5)
+            eq("nothing added twice", #world.calls, calls)
+        end)
+    end
 
     scenario(case.id .. " with every tool and one in hand is left alone", function()
         local arm, wearer

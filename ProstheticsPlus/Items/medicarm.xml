@@ -9,8 +9,10 @@
     Modes: 0 bare hand, then one per spawnwithid id in order: 1 bone saw, 2 syringe gun, 3 medicine pouch,
     4 flashlight.
     No PreferredContainer has a spawnprobability, so the arm never spawns as loot.
-    No requiresrecipe: unlocking it through the DLC's research would need a second TechnologyRecipeUnlock for a
-    DLC technology, which could replace the DLC's own unlocks and cannot be checked offline. Anyone can make it: RequiredSkill sets the speed (20 s at medical 50, slower below) and the chance of a quality level (Quality, below).
+    No requiresrecipe. (A research gate would add a TechnologyRecipeUnlock with an id of its own for a DLC
+    technology; the game unlocks every one for that technology, so it replaces none of the DLC's unlocks,
+    ResearchRecipeUnlockPrefab.cs:15-32. The Subdermal Regenerator has one: Research/recipeunlocks.xml.)
+    Anyone can make it: RequiredSkill sets the speed (20 s at medical 50, slower below) and the chance of a quality level (Quality, below).
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), shared by every arm of the package and
     the medic arms' last tool: it holds the battery. The arm carries no light of its own; each other tool carries the
     arm light (a beam on the syringe guns, a glow on the saw and the pouch), fed by that flashlight's battery and

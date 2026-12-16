@@ -977,6 +977,145 @@ class MedicalRulesTest(unittest.TestCase):
         assert has(problems, "StatusEffect 1 <ReduceAffliction> sets ['probability']"), problems
 
 
+UNLOCK = (
+    '<TechnologyRecipeUnlock overrideidentifier="prostheticsplus_regenerator" '
+    'technologyprefab="sterilefacilities" unlockitemidentifiers="chestimplant_regenerator" />'
+)
+UNLOCK_ENTRY = '<TechnologyRecipeUnlock file="%ModDir%/Research/recipeunlocks.xml" />'
+# The DLC's research as the gate checks read it: a technology and one of its unlocks.
+DLC_UNLOCKS = {"combatimplants_homeandharbor": "combatimplants"}
+
+
+def unlock_problems(
+    unlocks: str = UNLOCK,
+    entries: str = UNLOCK_ENTRY,
+    change: Callable[[ET.Element], object] = lambda _: None,
+) -> list[str]:
+    """Return check_unlocks' problems for a mod folder with these recipe unlocks.
+
+    Args:
+        unlocks: The TechnologyRecipeUnlock elements of Research/recipeunlocks.xml.
+        entries: The filelist's content entries.
+        change: Breaks the copy of the Regenerator the mod defines.
+    """
+    regenerator = copy.deepcopy(IMPLANTS[REGEN])
+    change(regenerator)
+    defined = {REGEN: ("Items/chest.xml", regenerator, False)}
+    index = engine.GameIndex(
+        items=stand_ins(), technologies={"sterilefacilities"}, recipe_unlocks=dict(DLC_UNLOCKS)
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        mod = Path(tmp)
+        (mod / "Research").mkdir()
+        (mod / "Research" / "recipeunlocks.xml").write_text(
+            f"<TechnologyRecipeUnlocks>{unlocks}</TechnologyRecipeUnlocks>", encoding="utf-8"
+        )
+        (mod / "filelist.xml").write_text(
+            f'<contentpackage name="P">{entries}</contentpackage>', encoding="utf-8"
+        )
+        return list(chest.check_unlocks(defined, mod, mod, index))
+
+
+class GateTest(unittest.TestCase):
+    """The Subdermal Regenerator's research gate, its recipe unlock and its store entry."""
+
+    def test_the_gate(self) -> None:
+        """The Regenerator needs requiresrecipe; the other medical implants refuse it."""
+        problems = medical_problems(
+            REGEN, lambda e: e.find("Fabricate").attrib.pop("requiresrecipe")
+        )
+        assert has(problems, 'needs requiresrecipe="true"'), problems
+        for identifier in (IMMUNO, INFUSER, WEAVE):
+            with self.subTest(identifier=identifier):
+                problems = medical_problems(
+                    identifier, lambda e: e.find("Fabricate").set("requiresrecipe", "true")
+                )
+                assert has(problems, "requiresrecipe is true; nothing unlocks"), problems
+
+    def test_the_store_entry(self) -> None:
+        """Sold at the Descendant medical store only, with its reputation, never unsold."""
+        def store(element: ET.Element) -> ET.Element:
+            return element.find("Price/Price")
+
+        cases = (
+            (lambda e: e.find("Price").attrib.pop("requiredfaction"), "requiredfaction"),
+            (lambda e: store(e).set("storeidentifier", "merchantmedical"),
+             "store Price entries are ['merchantmedical']"),
+            (lambda e: ET.SubElement(e.find("Price"), "Price", storeidentifier="merchantoutpost"),
+             "want only ['merchantmedicaldescendants']"),
+            (lambda e: e.find("Price").remove(store(e)), "store Price entries are []"),
+            (lambda e: store(e).set("minavailable", "2"), "minavailable is 2, want 1"),
+            (lambda e: store(e).find("Reputation").set("min", "40"),
+             "Reputation is [('descendants', 40.0)]"),
+            (lambda e: store(e).remove(store(e).find("Reputation")), "Reputation is []"),
+            (lambda e: e.find("Price").set("sold", "false"), 'a Price sets sold="false"'),
+            (lambda e: store(e).set("sold", "false"), 'a Price sets sold="false"'),
+        )
+        for number, (change, message) in enumerate(cases):
+            with self.subTest(number=number):
+                assert has(medical_problems(REGEN, change), message), message
+        stocked = medical_problems(
+            IMMUNO,
+            lambda e: ET.SubElement(e.find("Price"), "Price", storeidentifier=chest.STORE),
+        )
+        assert has(stocked, "has a store Price entry"), stocked
+
+    def test_the_unlock_file(self) -> None:
+        """One unlock with an id of its own, for an installed technology, unlocks it."""
+        assert unlock_problems() == []
+        reused = UNLOCK.replace("prostheticsplus_regenerator", "combatimplants_homeandharbor")
+        assert has(unlock_problems(reused), "reuses the installed unlock id"), reused
+        assert has(unlock_problems(reused), "no registered TechnologyRecipeUnlock")
+        other = UNLOCK.replace('"sterilefacilities"', '"medicalfacilities"')
+        problems = unlock_problems(other)
+        assert has(problems, "technology 'medicalfacilities' is not one the installed game")
+        assert has(problems, "want 'sterilefacilities'")
+        missing = UNLOCK.replace("chestimplant_regenerator", "chestimplant_immunoenhancer")
+        problems = unlock_problems(missing)
+        assert has(problems, "does not unlock ['chestimplant_regenerator']"), problems
+        assert has(problems, "which is no item of the game or mod"), problems
+        assert has(unlock_problems(UNLOCK + UNLOCK), "defines this unlock id twice")
+        assert has(unlock_problems(entries=""), "no registered TechnologyRecipeUnlock")
+        assert has(
+            unlock_problems(UNLOCK.replace(' overrideidentifier="prostheticsplus_regenerator"', "")),
+            "needs an overrideidentifier of its own",
+        )
+        ungated = unlock_problems(change=lambda e: e.find("Fabricate").attrib.pop("requiresrecipe"))
+        assert has(ungated, "has no requiresrecipe, so it needs no unlock"), ungated
+        broken = unlock_problems(entries='<TechnologyRecipeUnlock file="%ModDir%/Research/none.xml" />')
+        assert has(broken, "cannot read the recipe unlocks"), broken
+
+    def test_the_index_reads_research(self) -> None:
+        """build_game_index reads the technologies and unlocks the filelists register."""
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp)
+            packages = game / "Content" / "ContentPackages"
+            packages.mkdir(parents=True)
+            (packages / "Vanilla.xml").write_text("<contentpackage />", encoding="utf-8")
+            dlc = game / "DLC" / "D"
+            (dlc / "R").mkdir(parents=True)
+            (dlc / "filelist.xml").write_text(
+                '<contentpackage name="D"><Technology file="%ModDir%/R/t.xml"/>'
+                '<TechnologyRecipeUnlock file="%ModDir%/R/u.xml"/>'
+                '<TechnologyRecipeUnlock file="%ModDir%/R/gone.xml"/></contentpackage>',
+                encoding="utf-8",
+            )
+            (dlc / "R" / "t.xml").write_text(
+                '<Technologies><Technology identifier="SterileFacilities"/>'
+                '<Override><Technology identifier="other"/></Override></Technologies>',
+                encoding="utf-8",
+            )
+            (dlc / "R" / "u.xml").write_text(
+                '<TechnologyRecipeUnlocks><TechnologyRecipeUnlock overrideidentifier="A" '
+                'technologyprefab="SterileFacilities"/></TechnologyRecipeUnlocks>',
+                encoding="utf-8",
+            )
+            index = engine.build_game_index(game)
+        assert index.technologies == {"sterilefacilities", "other"}
+        assert index.recipe_unlocks == {"a": "sterilefacilities"}
+        assert any("gone.xml" in str(path) for path, _ in index.unreadable)
+
+
 class PackageTest(unittest.TestCase):
     """The texts and the filelist of the real package."""
 
@@ -996,7 +1135,7 @@ class PackageTest(unittest.TestCase):
         """Each medical implant's name, slot rule and effect are in its description."""
         texts = engine.parse_xml(PACKAGE / "Texts" / "English.xml")
         names = {
-            REGEN: ("Subdermal Regenerator", ("heals", "bleeding", "burns")),
+            REGEN: ("Subdermal Regenerator", ("heals", "bleeding", "burns", "Sterile Facilities")),
             IMMUNO: (
                 "Subdermal Immuno-Enhancer",
                 ("broad-spectrum antibiotics", "infected wounds", "husk", "alcohol"),
@@ -1018,13 +1157,18 @@ class PackageTest(unittest.TestCase):
                     assert phrase in text, (identifier, phrase)
 
     def test_filelist(self) -> None:
-        """chest.xml is registered, the Workshop id is unchanged, the version is 1.0.5."""
+        """chest.xml and the unlock are registered, the Workshop id is unchanged, the version
+        is 1.0.6."""
         filelist = engine.parse_xml(PACKAGE / "filelist.xml")
         assert filelist.get("steamworkshopid") == WORKSHOP_ID
-        assert filelist.get("modversion") == "1.0.5"
+        assert filelist.get("modversion") == "1.0.6"
         files = [(e.tag, e.get("file")) for e in filelist]
-        assert ("Item", "%ModDir%/Items/chest.xml") in files
-        assert ("Item", "%ModDir%/Items/chest.xml") in check_xml.REGISTERED_FILES
+        for entry in (
+            ("Item", "%ModDir%/Items/chest.xml"),
+            ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
+        ):
+            assert entry in files, entry
+            assert entry in check_xml.REGISTERED_FILES, entry
 
 
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
@@ -1043,6 +1187,11 @@ class InstalledGameTest(unittest.TestCase):
         assert list(chest.check_part(defined, GAME_DIR, PACKAGE, self.index, set())) == []
         merged = chest.original("bodyarmordescendant", self.index)
         assert merged is not None and merged.get("category") == "Equipment"
+        # The gate's research, the store and the DLC's own unlock ids, from the install.
+        assert chest.UNLOCK_TECHNOLOGY in self.index.technologies
+        assert chest.STORE in self.index.stores
+        assert len(self.index.recipe_unlocks) >= 13
+        assert chest.UNLOCK_ID not in self.index.recipe_unlocks
 
     def test_installed_effects(self) -> None:
         """The effects the medical implants copy, as the installed game defines them."""
@@ -1082,17 +1231,33 @@ class InstalledGameTest(unittest.TestCase):
             mod = Path(tmp) / "Chest"
             (mod / "Items").mkdir(parents=True)
             (mod / "Texts").mkdir()
+            (mod / "Research").mkdir()
             shutil.copy(PACKAGE / "Items" / "chest.xml", mod / "Items")
             shutil.copy(PACKAGE / "Texts" / "English.xml", mod / "Texts")
+            shutil.copy(PACKAGE / "Research" / "recipeunlocks.xml", mod / "Research")
             (mod / "filelist.xml").write_text(
                 '<contentpackage name="Chest">'
                 '<Item file="%ModDir%/Items/chest.xml"/>'
+                f"{UNLOCK_ENTRY}"
                 '<Text file="%ModDir%/Texts/English.xml"/></contentpackage>',
                 encoding="utf-8",
             )
             args = [str(mod), "--game-dir", str(GAME_DIR), "--only", "chest"]
             with contextlib.redirect_stdout(io.StringIO()):
                 assert check_xml.main(args) == 0
+            unlocks = mod / "Research" / "recipeunlocks.xml"
+            original_unlocks = unlocks.read_text(encoding="utf-8")
+            unlocks.write_text(
+                original_unlocks.replace(
+                    '"prostheticsplus_regenerator"', '"combatimplants_homeandharbor"'
+                ),
+                encoding="utf-8",
+            )
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                assert check_xml.main(args) == 1
+            assert "reuses the installed unlock id combatimplants_homeandharbor" in out.getvalue()
+            unlocks.write_text(original_unlocks, encoding="utf-8")
             path = mod / "Items" / "chest.xml"
             text = path.read_text(encoding="utf-8")
             path.write_text(

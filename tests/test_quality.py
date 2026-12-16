@@ -34,6 +34,7 @@ FILES = (
     "diverarm.xml",
     "securityarm.xml",
     "descendantarms.xml",
+    "steamcannonarm.xml",
     "armlight.xml",
 )
 GUN = quality.GUN_ID

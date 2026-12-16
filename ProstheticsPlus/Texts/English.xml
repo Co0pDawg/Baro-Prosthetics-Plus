@@ -69,6 +69,13 @@
   <armwheel.armbladeprosthetic.mode2>Flashlight</armwheel.armbladeprosthetic.mode2>
   <armwheel.prosthetic_propulsionarm.mode1>Propulsor</armwheel.prosthetic_propulsionarm.mode1>
   <armwheel.prosthetic_propulsionarm.mode2>Flashlight</armwheel.prosthetic_propulsionarm.mode2>
+  <entityname.steamcannonarmprosthetic>Steam Cannon Arm Prosthetic</entityname.steamcannonarmprosthetic>
+  <entitydescription.steamcannonarmprosthetic>A flamer arm prosthetic rebuilt around a Prototype Steam Cannon, with a working hand and a flashlight. The scalding steam works underwater too and starts no fires.</entitydescription.steamcannonarmprosthetic>
+  <entityname.steamcannonarm_cannon>Steam Cannon Arm (Steam Cannon)</entityname.steamcannonarm_cannon>
+  <entitydescription.steamcannonarm_cannon>The built-in Prototype Steam Cannon of a steam cannon arm prosthetic. Runs on a welding fuel tank.</entitydescription.steamcannonarm_cannon>
+  <prostheticsplus.ingredient.flamerunique>Prototype Steam Cannon</prostheticsplus.ingredient.flamerunique>
+  <armwheel.steamcannonarmprosthetic.mode1>Steam Cannon</armwheel.steamcannonarmprosthetic.mode1>
+  <armwheel.steamcannonarmprosthetic.mode2>Flashlight</armwheel.steamcannonarmprosthetic.mode2>
   <prostheticsplus.light.nobattery>no battery</prostheticsplus.light.nobattery>
   <entityname.thermallighteyes>Ocular Thermal Illuminators</entityname.thermallighteyes>
   <entitydescription.thermallighteyes>Eye prosthetics with thermal vision and a built in flashlight: hold the aim key to light the beam. Made from flashlight eyes and thermal eyes.</entitydescription.thermallighteyes>
@@ -83,7 +90,7 @@
   <entityname.chestimplant_safetyharness>Integrated Safety Harness</entityname.chestimplant_safetyharness>
   <entitydescription.chestimplant_safetyharness>A safety harness built into the body, with two thirds of a safety harness's protection and flow resistance. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_safetyharness>
   <entityname.chestimplant_regenerator>Subdermal Regenerator</entityname.chestimplant_regenerator>
-  <entitydescription.chestimplant_regenerator>A regenerative implant set under the skin that slowly heals wounds, bleeding and burns while worn. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_regenerator>
+  <entitydescription.chestimplant_regenerator>A regenerative implant set under the skin that slowly heals wounds, bleeding and burns while worn. Crafting it needs the Sterile Facilities outpost research. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_regenerator>
   <entityname.chestimplant_immunoenhancer>Subdermal Immuno-Enhancer</entityname.chestimplant_immunoenhancer>
   <entitydescription.chestimplant_immunoenhancer>Trickles broad-spectrum antibiotics into the bloodstream while worn: clears infected wounds and keeps up a resistance to husk infection, but leaves a slight sensitivity to alcohol. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_immunoenhancer>
   <entityname.throatimplant_calyxanide>Tracheal Calyxanide Infuser</entityname.throatimplant_calyxanide>

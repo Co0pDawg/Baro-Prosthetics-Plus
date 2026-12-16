@@ -42,6 +42,7 @@ ITEM_FILES = (
     "diverarm.xml",
     "securityarm.xml",
     "descendantarms.xml",
+    "steamcannonarm.xml",
     "armlight.xml",
 )
 TEXTS = PACKAGE / "Texts" / "English.xml"

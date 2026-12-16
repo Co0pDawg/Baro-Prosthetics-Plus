@@ -9,6 +9,7 @@
 --   Security Arm         base stun baton                          added flashlight
 --   the DLC's Flamer, HMG, Kinetic Hammer, Arm Blade and Propulsion arms (Items/descendantarms.xml)
 --                        base the DLC arm's one tool               added flashlight
+--   Steam Cannon Arm     base steam cannon, flashlight            added none (new in 1.0.6, made with both)
 -- An arm saved before the mod was enabled holds only the three DLC tools and gets the plasma cutter,
 -- the crowbar and the arm flashlight; a Diver's Arm saved before the flare launcher gets it as mode 5.
 -- Each tool goes to its own slot (tool N in slot N), so the modes an old arm already has keep their
@@ -51,6 +52,7 @@ UAP.ARMS = {
     kinetichammerprosthetic = { base = { "kinetichammer" }, added = { FLASHLIGHT } },
     armbladeprosthetic = { base = { "armblade_blade" }, added = { FLASHLIGHT } },
     prosthetic_propulsionarm = { base = { "prosthetic_propulsionarm_propulsionitem" }, added = { FLASHLIGHT } },
+    steamcannonarmprosthetic = { base = { "steamcannonarm_cannon", FLASHLIGHT }, added = {} },
 }
 -- Built from each entry: tools (base then added, mode order), slot (tool identifier -> its slot, 1-based,
 -- = its mode) and count (the number of tools).

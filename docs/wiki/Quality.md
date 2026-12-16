@@ -16,6 +16,7 @@ Every craftable arm in this mod asks for a skill at level 50:
 | Security Arm Prosthetic | Fabricator (Descendants) | Weapons 50 |
 | Flamer Arm, HMG Arm, Kinetic Hammer, Armblade ([Descendant Arms](Descendant-Arms.md)) | Fabricator (Descendants) | Weapons 50 (added over DLC recipe) |
 | Propulsion Arm ([Descendant Arms](Descendant-Arms.md)) | Fabricator | Weapons 50 (added over DLC recipe) |
+| Steam Cannon Arm Prosthetic ([Descendant Arms](Descendant-Arms.md#steam-cannon-arm-prosthetic-106), 1.0.6) | Fabricator | Weapons 50 |
 
 - Anyone can still craft an arm below skill 50 (it takes longer: about 4x slower at skill 49, up to 16x slower at skill 0).
 - Skill above 60 adds a chance for **Good** quality; skill above 80 adds a chance for **Excellent**; at skill 100 both bonus rolls are certain, so every arm comes out at least **Excellent**.
@@ -46,6 +47,7 @@ These built-in tools have no quality stats (matching their vanilla counterparts 
 - Medic Arm (Bone Saw), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Medic Arm (Medicine Pouch)
 - Diver's Arm (Sonar), Diver's Arm (Flare Launcher)
 - Flamer Arm (Flamer) (the vanilla Flamer has none), Propulsion Arm (Propulsor) (the DLC original has none)
+- Steam Cannon Arm (steam cannon) (1.0.6; the vanilla Prototype Steam Cannon has none, so the arm's level changes nothing on it, and no quality stat changes a steam cannon's burn)
 - Arm Flashlight
 - Utility Arm (Screwdriver), Utility Arm (Wrench) (DLC originals clear quality and the overrides keep it cleared; in vanilla, repair speed is read from the device being repaired)
 

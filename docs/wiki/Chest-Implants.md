@@ -84,11 +84,11 @@ With Lua For Barotrauma (LuaCs) enabled:
 
 New in 1.0.4. Four implants for the Health Interface slot that treat the wearer instead of protecting: they give no damage reduction. Each wears the small port with a faint glow (range 12, no shadows, no monster attraction): the Regenerator and the Immuno-Enhancer on the chest, the Calyxanide Infuser and the Panacea Weave at the throat. Every effect runs while the implant is worn (a Wearable `OnWearing` effect on the wearer, which the game applies every frame while the item is worn in that slot, `Wearable.cs:546-560`, `:748-777`). None needs LuaCs, none causes lasting organ damage, and none touches Husk Symbiosis. `tests/check_xml.py` reads these from the installed game: the gene's heal, the husk infection resistance maximum, Drunk Vulnerability's decay, the antibiotics' infection rate, Husk Symbiosis' purge, the ingredients' prices and the icons. The recipes, times, tints and the alcohol hold (10, added at 2 per second) are fixed in the tests. **Effects run in game once** (2026-12-13, single player, spawned): each treated the afflictions as described, no fault found; crafting, deconstructing, the throat ports' position and multiplayer not run.
 
-All four are craft-only at the **Medical Fabricator** with no research: none is sold in stores and none spawns as loot. A worn implant counts as an ingredient (the fabricator also takes from your own inventory, worn items included, `Fabricator.cs:938-942`), so take off an Immuno-Enhancer or Infuser you want to keep before making the next one. All ingredients must be undamaged (for the Panacea Weave's Alien Power Cell, whose condition is its charge, that means a full cell; read from the item files, not run in game).
+All four are made at the **Medical Fabricator**. Since 1.0.6 the Subdermal Regenerator needs research and is also sold ([below](#the-regenerators-research-gate-106)); the other three need no research and are not sold. None spawns as loot. A worn implant counts as an ingredient (the fabricator also takes from your own inventory, worn items included, `Fabricator.cs:938-942`), so take off an Immuno-Enhancer or Infuser you want to keep before making the next one. All ingredients must be undamaged (for the Panacea Weave's Alien Power Cell, whose condition is its charge, that means a full cell; read from the item files, not run in game).
 
 | Implant | Time | Skill | Ingredients | Deconstruct | Base value | Port |
 |---|---|---|---|---|---|---|
-| **Subdermal Regenerator** | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit | 560 | Chest, green |
+| **Subdermal Regenerator** (Sterile Facilities research) | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit | 560 | Chest, green |
 | **Subdermal Immuno-Enhancer** | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 350 | Chest, pale yellow |
 | **Tracheal Calyxanide Infuser** | 30 s | Medical 60 | 1 Subdermal Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 1450 | Throat, husk-resistance green |
 | **Subdermal Panacea Weave** | 30 s | Medical 60 | 1 Tracheal Calyxanide Infuser, 2 Broad-spectrum Antibiotics, 1 Alien Power Cell | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 1790 | Throat, cyan |
@@ -108,6 +108,20 @@ Heals slowly while worn, at the Hammerhead Matriarch gene's weakest strength (he
 | Bleeding healed | 0.0025 every 0.1 s (0.025 per second) | 0.0025 every 0.1 s (0.025 per second) | Copied from the gene |
 | Burns healed | None | 0.01 every 0.1 s (0.1 per second) | Burns at the wound rate |
 | Medical skill gained | None | None (the wearer heals themselves) | No skill farming |
+
+### The Regenerator's research gate (1.0.6)
+
+Since 1.0.6 the Subdermal Regenerator's recipe is locked until your campaign finishes the Home & Harbor **Sterile Facilities** outpost research. The mod adds one research unlock of its own for that technology (`prostheticsplus_regenerator`, `Research/recipeunlocks.xml`). It replaces none of the DLC's unlocks, so Sterile Facilities still unlocks everything it did.
+
+The **Descendant medical merchant** also sells it, at reputation 20 with the Descendants, at least one in stock, base price 560.
+
+- **A new campaign:** finish Sterile Facilities and the recipe unlocks with the rest of that research.
+- **A campaign that finished Sterile Facilities before 1.0.6, with LuaCs:** at the next round start the recipe unlocks (`Lua/research.lua`). The console line is `[ProstheticsPlus] research step: Sterile Facilities is finished; the Subdermal Regenerator recipe is known`. In multiplayer the server does it and sends the recipe to the clients.
+- **The same campaign without LuaCs:** you cannot craft it. Buy it from the Descendant medical merchant.
+- **Outside a campaign** (a mission, a sandbox round): nothing unlocks the recipe.
+- The console command `pp_research` shows whether the research manager was found, whether Sterile Facilities is finished and whether you have the recipe. It changes nothing.
+
+Not run in game.
 
 ### Subdermal Immuno-Enhancer
 
@@ -149,8 +163,8 @@ A mesh woven under the skin of the throat and chest: the Tracheal Calyxanide Inf
 
 ## Upgrading saves
 
-The seven implants are new items; nothing in a saved game needs converting, so there is no upgrade step for them.
+The seven implants are new items; nothing in a saved game needs converting, so there is no upgrade step for them. The one exception is the Regenerator's 1.0.6 recipe in a campaign that finished Sterile Facilities earlier: see [the research gate](#the-regenerators-research-gate-106).
 
 See also: [Eye Prosthetics](Eyes.md), [Balance](Balance.md), [Install and Multiplayer](Install-and-Multiplayer.md), [Home](Home.md).
 
-Source: ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Texts/English.xml, tests/checks/chest.py
+Source: ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Research/recipeunlocks.xml, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Lua/research.lua, ProstheticsPlus/Texts/English.xml, tests/checks/chest.py

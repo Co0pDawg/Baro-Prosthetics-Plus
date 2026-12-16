@@ -57,6 +57,14 @@ files Vanilla.xml registers, read by ``load_afflictions``) and medicines:
   (which would reach Husk Symbiosis), and every affliction named is installed;
 * its recipe, deconstruct output and time are its ``MedicalSpec``'s, its price the
   ingredients' base prices summed, its icon its ``MedicalSpec.icon`` item's.
+
+The Subdermal Regenerator (``GATED``, 1.0.6) is the one item behind research: its
+Fabricate needs ``requiresrecipe``, and ``check_unlocks`` reads the recipe unlocks the
+mod's filelist registers. ``UNLOCK_ID`` must be one of them, for the installed
+``UNLOCK_TECHNOLOGY``, unlocking it; no unlock reuses an installed unlock id (it would
+replace that unlock). It is also sold, at ``STORE`` only, with the reputation
+``check_store_price`` pins, so a campaign that cannot research it can still buy it. The
+other medical implants stay unsold and ungated.
 """
 
 import copy
@@ -76,7 +84,9 @@ from checks.engine import (
     is_true,
     parse_float,
     parse_xml,
+    research_prefabs,
     resolve_item,
+    resolve_path,
     split_list,
 )
 from checks.eyes import (
@@ -117,6 +127,18 @@ ANTIBIOTICS = "antibiotics"
 CALYXANIDE = "calyxanide"
 ALIEN_CELL = "alienpowercell"
 ANTIBIOTIC_GLUE = "antibleeding3"
+# The Regenerator's research gate (1.0.6): the recipe unlock the mod adds for a DLC
+# technology, with an id of its own (the game unlocks every prefab for a technology, so
+# a new id replaces none of the DLC's), and the store that sells it.
+GATED = (REGENERATOR,)
+UNLOCK_ID = "prostheticsplus_regenerator"
+UNLOCK_TECHNOLOGY = "sterilefacilities"
+STORE = "merchantmedicaldescendants"
+STORE_FACTION = "descendants"
+STORE_REPUTATION = 20.0
+STORE_MIN_AVAILABLE = 1.0
+MOD_FILELIST = "filelist.xml"
+UNLOCK_ENTRY = "TechnologyRecipeUnlock"
 
 
 @dataclass(frozen=True)
@@ -774,8 +796,13 @@ def check_medical(
     root = ET.Element("Item", MEDICAL_ROOT)
     yield from check_root_and_tint(item, root, identifier, label)
     yield from check_copied_parts(item, [("InventoryIcon", spec.icon)], index, label)
-    yield from check_price(item, ingredient_price(spec.recipe.ingredients, index), label)
-    yield from check_recipe(item, spec.recipe, index, label)
+    price = ingredient_price(spec.recipe.ingredients, index)
+    gated = identifier in GATED
+    if gated:
+        yield from check_store_price(item, price, label)
+    else:
+        yield from check_price(item, price, label)
+    yield from check_recipe(item, spec.recipe, index, label, requires_recipe=gated)
     yield from check_deconstruct(
         item, spec.deconstruct, spec.recipe.ingredients, index, label
     )
@@ -792,6 +819,142 @@ def ingredient_price(
     if None in prices:
         return None
     return sum((p or 0) * n for p, (_, n) in zip(prices, ingredients))
+
+
+def check_store_price(item: ET.Element, want: int | None, label: str) -> Iterator[str]:
+    """Yield a problem unless the item is sold at ``STORE`` only, as the gate needs.
+
+    One Price with base price ``want``, ``requiredfaction`` ``STORE_FACTION`` and not
+    ``sold="false"``, holding one store Price for ``STORE`` with ``minavailable``
+    ``STORE_MIN_AVAILABLE`` and one Reputation of ``STORE_FACTION`` at least
+    ``STORE_REPUTATION``. Whether the store exists is check_items' rule.
+    """
+    prices = children(item, "Price")
+    if want is None:
+        yield f"{label}: cannot read the base prices its price is summed from"
+    elif len(prices) != 1 or base_price(item) != want:
+        yield (
+            f"{label}: want one Price with baseprice {want}, found {len(prices)} "
+            f"Price(s), baseprice {base_price(item)}"
+        )
+    if len(prices) != 1:
+        return
+    price = prices[0]
+    if (attr(price, "requiredfaction") or "").lower() != STORE_FACTION:
+        yield (
+            f"{label}: its Price needs requiredfaction=\"{STORE_FACTION}\", found "
+            f"{attr(price, 'requiredfaction')!r}"
+        )
+    stores = children(price, "Price")
+    sold = [attr(p, "sold") for p in (price, *stores)]
+    if any((value or "").strip().lower() == "false" for value in sold):
+        yield f'{label}: a Price sets sold="false"; the {STORE} store must sell it'
+    names = [(attr(p, "storeidentifier") or "").lower() for p in stores]
+    if names != [STORE]:
+        yield f"{label}: store Price entries are {names}, want only [{STORE!r}]"
+        return
+    store = stores[0]
+    if parse_float(attr(store, "minavailable")) != STORE_MIN_AVAILABLE:
+        yield (
+            f"{label}: the {STORE} entry's minavailable is "
+            f"{attr(store, 'minavailable')}, want {STORE_MIN_AVAILABLE:g}"
+        )
+    reputations = [
+        ((attr(r, "faction") or "").lower(), parse_float(attr(r, "min")))
+        for r in children(store, "Reputation")
+    ]
+    if reputations != [(STORE_FACTION, STORE_REPUTATION)]:
+        yield (
+            f"{label}: the {STORE} entry's Reputation is {reputations}, want "
+            f"[({STORE_FACTION!r}, {STORE_REPUTATION:g})]"
+        )
+
+
+def mod_unlocks(
+    game_dir: Path, mod_dir: Path, index: GameIndex
+) -> tuple[list[tuple[str, ET.Element]], list[str]]:
+    """Read the recipe unlocks the mod's filelist registers.
+
+    Returns:
+        (file as written, TechnologyRecipeUnlock element) for each unlock, and a problem
+        for each registered file that cannot be read.
+    """
+    filelist = mod_dir / MOD_FILELIST
+    try:
+        root = parse_xml(filelist)
+    except PARSE_ERRORS as err:
+        return [], [f"{filelist}: cannot read the recipe unlocks it registers: {err}"]
+    unlocks: list[tuple[str, ET.Element]] = []
+    problems: list[str] = []
+    for entry in children(root, UNLOCK_ENTRY):
+        value = attr(entry, "file") or ""
+        path, reason = resolve_path(value, game_dir, mod_dir, index.packages)
+        if path is None:
+            problems.append(f"{MOD_FILELIST}: {UNLOCK_ENTRY} {value!r} {reason}")
+            continue
+        try:
+            file_root = parse_xml(path)
+        except PARSE_ERRORS as err:
+            problems.append(f"{value}: cannot read the recipe unlocks: {err}")
+            continue
+        for prefab in research_prefabs(file_root):
+            if isinstance(prefab.tag, str) and prefab.tag.lower() == UNLOCK_ENTRY.lower():
+                unlocks.append((value, prefab))
+            elif isinstance(prefab.tag, str):
+                problems.append(f"{value}: <{prefab.tag}> is not a {UNLOCK_ENTRY}")
+    return unlocks, problems
+
+
+def check_unlocks(
+    defined: Defined, game_dir: Path, mod_dir: Path, index: GameIndex
+) -> Iterator[str]:
+    """Yield a problem where the mod's recipe unlocks are not the Regenerator's gate.
+
+    Each unlock has an id of its own (none of the installed ones, which it would
+    replace, and no other of the mod's), an installed technology and items that exist,
+    each with ``requiresrecipe``. ``UNLOCK_ID`` must be among them, for
+    ``UNLOCK_TECHNOLOGY``, unlocking every item in ``GATED``.
+    """
+    unlocks, problems = mod_unlocks(game_dir, mod_dir, index)
+    yield from problems
+    seen: set[str] = set()
+    for source, unlock in unlocks:
+        identifier = (attr(unlock, "overrideidentifier") or "").lower()
+        label = f"{source}: recipe unlock {identifier or '(no id)'}"
+        if not identifier:
+            yield f"{label}: needs an overrideidentifier of its own"
+        elif identifier in index.recipe_unlocks:
+            yield (
+                f"{label}: reuses the installed unlock id {identifier}, so it replaces "
+                f"that unlock (of {index.recipe_unlocks[identifier]})"
+            )
+        elif identifier in seen:
+            yield f"{label}: the mod defines this unlock id twice"
+        seen.add(identifier)
+        technology = (attr(unlock, "technologyprefab") or "").lower()
+        if technology not in index.technologies:
+            yield f"{label}: technology {technology!r} is not one the installed game has"
+        items = split_list(attr(unlock, "unlockitemidentifiers"))
+        if not items:
+            yield f"{label}: unlocks no item"
+        for item_id in items:
+            if item_id in defined:
+                recipes = children(defined[item_id][1], "Fabricate")
+                if not any(is_true(attr(r, "requiresrecipe")) for r in recipes):
+                    yield f"{label}: {item_id} has no requiresrecipe, so it needs no unlock"
+            elif item_id not in index.items:
+                yield f"{label}: unlocks {item_id}, which is no item of the game or mod"
+        if identifier == UNLOCK_ID:
+            if technology != UNLOCK_TECHNOLOGY:
+                yield f"{label}: technology is {technology!r}, want {UNLOCK_TECHNOLOGY!r}"
+            missing = [i for i in GATED if i not in items]
+            if missing:
+                yield f"{label}: does not unlock {missing}"
+    if UNLOCK_ID not in seen:
+        yield (
+            f"{MOD_FILELIST}: no registered {UNLOCK_ENTRY} {UNLOCK_ID}; nothing unlocks "
+            f"{list(GATED)}"
+        )
 
 
 def check_part(
@@ -815,6 +978,8 @@ def check_part(
         if identifier in defined:
             source, item, _ = defined[identifier]
             yield from check_implant(item, identifier, index, f"{source}: {identifier}")
+    if any(identifier in defined for identifier in GATED):
+        yield from check_unlocks(defined, game_dir, mod_dir, index)
     medical = [identifier for identifier in MEDICAL if identifier in defined]
     if not medical:
         return

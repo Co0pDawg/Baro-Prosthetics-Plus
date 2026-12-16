@@ -2,7 +2,7 @@
 
 This page collects every item in Prosthetics Plus and compares its stats, crafting cost, value, and trade-offs against the vanilla Barotrauma or Home & Harbor DLC item it extends or matches.
 
-Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants, and on 2026-12-13 the four medical implants' effects (spawned, single player; their crafting and deconstruction were not run); the other items new in 1.0.4 (Ocular Omni-Peepers and the Mag-Lock Cybernetic Leg), the 1.0.4 glow on the Utility Arm's screwdriver and wrench, and most items and Lua features listed here have not been run in game yet.
+Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants, and on 2026-12-13 the four medical implants' effects (spawned, single player; their crafting and deconstruction were not run); the other items new in 1.0.4 (Ocular Omni-Peepers and the Mag-Lock Cybernetic Leg), the 1.0.4 glow on the Utility Arm's screwdriver and wrench, the 1.0.6 Steam Cannon Arm Prosthetic and the Subdermal Regenerator's 1.0.6 research gate and store sale, and most items and Lua features listed here have not been run in game yet.
 
 ## Overview of all craftable and wearable items
 
@@ -18,6 +18,7 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 | **Kinetic Hammer Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 4 Titanium-Aluminum Alloy, 2 Physicorium | Descendant armory merchant (min 2); DLC med cabinet loot (0.1) | 1200 | 15 s -> 3 Alloy, 1 Physicorium |
 | **Armblade Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 3 Titanium-Aluminum Alloy, 3 Steel Bar | Descendant armory merchant (min 2); DLC med cabinet loot (0.2) | 800 | 15 s -> 2 Alloy, 2 Steel Bar |
 | **Propulsion Arm** (DLC override) | Left or Right Hand Prosthetic | Fabricator, research required | 20 s | Weapons 50 | 4 Titanium-Aluminum Alloy, 1 Physicorium, 1 Incendium Fuel Tank | Not sold; no loot | 1200 | 15 s -> 3 Alloy |
+| **Steam Cannon Arm Prosthetic** (new in 1.0.6) | Left or Right Hand Prosthetic | Fabricator | 20 s | Weapons 50 | 1 Flamer Arm Prosthetic, 1 Prototype Steam Cannon | Not sold; no loot | 1955 | 15 s -> 1 Flamer Arm Prosthetic |
 | **Ocular Thermal Illuminators** | Health Interface | Fabricator (Descendants) | 10 s | Mechanical 25 | 1 Ocular Illuminators, 1 Ocular Thermal Sensors | Not sold; no loot | 1050 | 20 s -> 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium |
 | **Ocular Medical Scanners** | Health Interface | Medical Fabricator or Fabricator (Descendants) | 20 s | Medical 40 | 1 Health Scanner HUD, 1 FPGA Circuit, 2 Plastic | Not sold; no loot | 250 | 20 s -> 1 FPGA Circuit, 1 Plastic |
 | **Ocular Omni-Peepers** | Health Interface | Fabricator (Descendants) | 20 s | Medical 40 | 1 Ocular Thermal Illuminators, 1 Ocular Medical Scanners | Not sold; no loot | 1300 | 20 s -> 1 Aluminum, 1 Light Component, 1 Copper, 2 Plastic, 1 Fulgurium, 1 FPGA Circuit, 1 Plastic |
@@ -26,7 +27,7 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 | **Subdermal Body Armor** | Health Interface | Fabricator | 30 s | Weapons 50 | 1 Body Armor, 2 Titanium-Aluminum Alloy | Not sold; no loot | 780 | 40 s -> 1 Body Armor |
 | **Subdermal Descendant Armor** | Health Interface | Fabricator (Descendants) | 30 s | Weapons 50 | 1 Body Armor (Descendants), 2 Titanium-Aluminum Alloy | Not sold; no loot | 800 | 40 s -> 1 Body Armor (Descendants) |
 | **Integrated Safety Harness** | Health Interface | Fabricator | 30 s | Mechanical 50 | 1 Safety Harness, 2 Titanium-Aluminum Alloy | Not sold; no loot | 420 | 20 s -> 1 Safety Harness |
-| **Subdermal Regenerator** | Health Interface | Medical Fabricator | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | Not sold; no loot | 560 | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit |
+| **Subdermal Regenerator** | Health Interface | Medical Fabricator, research required (Sterile Facilities, 1.0.6) | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | Descendant medical merchant (rep 20, min 1, 1.0.6); no loot | 560 | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit |
 | **Subdermal Immuno-Enhancer** | Health Interface | Medical Fabricator | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | Not sold; no loot | 350 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
 | **Tracheal Calyxanide Infuser** | Health Interface | Medical Fabricator | 30 s | Medical 60 | 1 Subdermal Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit | Not sold; no loot | 1450 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
 | **Subdermal Panacea Weave** | Health Interface | Medical Fabricator | 30 s | Medical 60 | 1 Tracheal Calyxanide Infuser, 2 Broad-spectrum Antibiotics, 1 Alien Power Cell | Not sold; no loot | 1790 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
@@ -204,6 +205,16 @@ See [Descendant Arms](Descendant-Arms.md). The five DLC weapon arms keep their D
 | Crafting skill | None | Weapons 50 | Allows the fabricator to roll arm quality levels; still 20 s at skill 50 |
 | Description | "replaces the hand" | Names the working hand and the flashlight | The old text is no longer true |
 
+### Steam Cannon Arm Prosthetic (1.0.6)
+
+| Stat | Flamer Arm Prosthetic (this mod) | Steam Cannon Arm Prosthetic | Why |
+|---|---|---|---|
+| Weapon | DLC arm flamer: dry air only, 1.25 burn and burning, starts fires, 25 fuel per use | Vanilla Prototype Steam Cannon, one-handed: works underwater, 1.5 burn, no burning or fires, 10 fuel per use | A steam weapon for flooded rooms, paid for with a unique steam cannon |
+| How to get it | Descendant fabricator, research, or the Descendant armory merchant | Regular fabricator from the Flamer Arm and a Prototype Steam Cannon; not sold, no loot | It is an upgrade of the Flamer Arm |
+| Base value | 1200 | 1955 (1200 + 755) | The two parts' prices summed |
+| Deconstruct | 3 Alloy, 1 Physicorium, 1 Rubber | 1 Flamer Arm Prosthetic (the steam cannon is lost) | Worth no more than 90% of its price |
+| Modes, look, quality, flashlight | See above | The Flamer Arm's, tinted copper | A copy of the Flamer Arm but for the weapon |
+
 ### Armblade Prosthetic and Propulsion Arm
 
 | Stat | Home & Harbor DLC | This mod | Why |
@@ -221,6 +232,7 @@ See [Descendant Arms](Descendant-Arms.md). The five DLC weapon arms keep their D
 | Kinetic Hammer | Cleared | +10% striking power per level (vanilla Diving Knife) | Range-200 glow | None |
 | Armblade | Cleared | +10% striking power per level (vanilla Diving Knife) | Range-200 glow | None |
 | Propulsor (Propulsion Arm) | None | None | Range-200 glow | None |
+| Steam cannon (Steam Cannon Arm Prosthetic, 1.0.6) | None; the vanilla Prototype Steam Cannon has none | None | Range-480 beam | The vanilla steam cannon held one-handed as the DLC's arm flamer: works underwater, 1.5 burn per hit, no fires, 10 fuel per use, welding fuel only |
 
 ## Arm light, flashlight, and battery scaling
 

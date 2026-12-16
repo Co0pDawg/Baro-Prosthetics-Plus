@@ -29,6 +29,7 @@ FILES = (
     "diverarm.xml",
     "securityarm.xml",
     "descendantarms.xml",
+    "steamcannonarm.xml",
     "armlight.xml",
 )
 
@@ -275,6 +276,7 @@ class BeamTest(unittest.TestCase):
             "diverarm_flarelauncher",
             "flamerarm_flamer",
             "prosthetichmgarm_hmg",
+            "steamcannonarm_cannon",
         )
         assert arm_light.GLOW_TOOLS == (
             "utilityarm_screwdriver",

@@ -11,14 +11,16 @@ defaults to the ``ProstheticsPlus`` folder next to this script's folder.
 ``--only security-arm``, ``--only descendant-arms``, ``--only eyes``, ``--only legs`` or
 ``--only chest`` runs one
 part's rules on a package that holds only that part, without the bundle checks or the arm light's rules
-(which span every arm, so they run only on the whole package).
+(which span every arm, so they run only on the whole package). The Steam Cannon Arm's rules
+have no ``--only`` either: the arm is compared with the DLC weapon arms' Flamer Arm.
 
 The engine (how the game reads the files) is ``checks/engine.py``; each arm's rules
 are ``checks/utility_arm.py``, ``checks/medic_arm.py``, ``checks/diver_arm.py`` and
 ``checks/security_arm.py``, the DLC weapon arms' ``checks/descendant_arms.py``, and the
 arm light's (shared by every arm)
 ``checks/arm_light.py``, and the eye items', the scooter leg's and the chest implants'
-``checks/eyes.py``, ``checks/legs.py`` and ``checks/chest.py``.
+``checks/eyes.py``, ``checks/legs.py`` and ``checks/chest.py``, and the Steam Cannon Arm's
+``checks/steam_cannon.py``.
 Checks, against the real game and Home & Harbor DLC files:
 
 1. every mod XML file parses, every filelist content entry has a ``file`` that
@@ -67,12 +69,17 @@ Checks, against the real game and Home & Harbor DLC files:
    (``checks/chest.py``: slots, protection at two thirds of the installed originals',
    limbs, the port and its glow, recipe, price, loot and tint; the medical implants'
    effects against the installed afflictions Vanilla.xml registers and the installed
-   antibiotics);
+   antibiotics; the Subdermal Regenerator's research gate, its recipe unlock against the
+   installed technologies and unlock ids, and its store entry) and the Steam Cannon Arm's
+   (``checks/steam_cannon.py``: the arm against the mod's Flamer Arm, its recipe, price
+   and ingredient header; the cannon merged onto the installed Prototype Steam Cannon,
+   every vanilla status effect kept, its range, burn and no fire, fuel only, and the DLC
+   arm flamer's hold and look);
 7. the bundle: the filelist is named ``Prosthetics Plus``, lists the old package
    names ``Prosthetic Arms Plus`` (this package's development name), ``Utility Arm
    Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
    trimmed, XMLExtensions.cs:316, ContentPackage.cs:444-445, matched exactly,
-   :546), and registers the nine item files and the text file;
+   :546), and registers the ten item files, the recipe unlock file and the text file;
 8. installed XML files that cannot be read, and registered Item files that are
    missing, are named in the output; the run fails when one of them is a file these
    checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml).
@@ -98,6 +105,7 @@ from checks import (
     legs,
     medic_arm,
     security_arm,
+    steam_cannon,
     utility_arm,
 )
 from checks.engine import (  # noqa: F401  (re-exported for the tests)
@@ -140,6 +148,8 @@ REGISTERED_FILES = (
     ("Item", "%ModDir%/Items/eyes.xml"),
     ("Item", "%ModDir%/Items/legs.xml"),
     ("Item", "%ModDir%/Items/chest.xml"),
+    ("Item", "%ModDir%/Items/steamcannonarm.xml"),
+    ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 
@@ -195,6 +205,12 @@ ARM_LIGHT = Part(
 EYES = Part("eyes", eyes.REQUIRED_IDS, eyes.OVERRIDE_IDS, eyes.check_part)
 LEGS = Part("legs", legs.REQUIRED_IDS, legs.OVERRIDE_IDS, legs.check_part)
 CHEST = Part("chest", chest.REQUIRED_IDS, chest.OVERRIDE_IDS, chest.check_part)
+STEAM_CANNON = Part(
+    "steam-cannon",
+    steam_cannon.REQUIRED_IDS,
+    steam_cannon.OVERRIDE_IDS,
+    steam_cannon.check_part,
+)
 PARTS = (
     UTILITY_ARM,
     MEDIC_ARM,
@@ -205,6 +221,7 @@ PARTS = (
     EYES,
     LEGS,
     CHEST,
+    STEAM_CANNON,
 )
 
 
@@ -221,7 +238,7 @@ def check_package(
         game_dir: The Barotrauma install folder.
         mod_dir: The content package folder (holds filelist.xml).
         index: The game index from :func:`build_game_index`.
-        parts: The parts whose rules run (default: all nine).
+        parts: The parts whose rules run (default: all ten).
         bundle: Whether to run the bundle checks (check 7).
 
     Returns:
@@ -486,7 +503,8 @@ def main(argv: list[str] | None = None) -> int:
         help="Barotrauma install folder; default: $BAROTRAUMA_DIR or the Steam path",
     )
     parser.add_argument(
-        "--only", choices=[part.name for part in PARTS if part is not ARM_LIGHT],
+        "--only",
+        choices=[part.name for part in PARTS if part not in (ARM_LIGHT, STEAM_CANNON)],
         help="run one part's rules on a package of that part alone, without the "
         "bundle checks",
     )

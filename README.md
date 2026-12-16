@@ -22,10 +22,11 @@ Requirements:
 - A new **Diver's Arm** with a **harpoon gun**, a **diving knife**, a **wrist-mounted sonar** and a flare launcher.
 - A new **Security Arm** with a **stun baton** and, with LuaCs, a mount for one one-handed weapon.
 - The DLC's Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms get a flashlight mode, and the first three a bare hand.
+- A new **Steam Cannon Arm Prosthetic**: a Flamer Arm rebuilt around a Prototype Steam Cannon, with a bare hand and a flashlight. It works underwater and starts no fires.
 - Every arm of the mod has a **flashlight mode** that holds a battery.
 - Three eye prosthetics: the **Ocular Thermal Illuminators** (the DLC's flashlight eyes and thermal eyes in one), the **Ocular Medical Scanners** (a health scanner in the eye slot) and the **Ocular Omni-Peepers** (those two in one).
 - Two legs: the **Cybernetic Descendant Scooter Leg** (the DLC's Descendant leg with the scooter leg's motor) and the **Mag-Lock Cybernetic Leg** (the vanilla leg with a battery slot; with LuaCs it keeps you on your feet when the submarine is hit).
-- Chest implants for the health interface slot: the **Subdermal Body Armor**, **Subdermal Descendant Armor** and **Integrated Safety Harness** (two thirds of the original's protection), and four medical implants: the **Subdermal Regenerator** (slow healing of wounds, bleeding and burns), the **Subdermal Immuno-Enhancer** (clears infected wounds and keeps up husk resistance, with a slight alcohol sensitivity), the **Tracheal Calyxanide Infuser** (husk immunity) and the **Subdermal Panacea Weave** (the Infuser and the Immuno-Enhancer in one).
+- Chest implants for the health interface slot: the **Subdermal Body Armor**, **Subdermal Descendant Armor** and **Integrated Safety Harness** (two thirds of the original's protection), and four medical implants: the **Subdermal Regenerator** (slow healing of wounds, bleeding and burns), the **Subdermal Immuno-Enhancer** (clears infected wounds and keeps up husk resistance, with a slight alcohol sensitivity), the **Tracheal Calyxanide Infuser** (husk immunity) and the **Subdermal Panacea Weave** (the Infuser and the Immuno-Enhancer in one). Since 1.0.6 the Regenerator needs the Sterile Facilities research to craft, and the Descendant medical store sells it.
 - With LuaCs: a tool wheel to pick any arm's mode directly, an automatic hand that stows the arm's tool when you pick something up, an arm light with beams on the tools, one battery per arm, arm quality levels, and a Shift + health key shortcut that opens the health window on Augments and prostheses. Arms already in a save get the tools their arm gained since.
 
 The full feature list is in [docs/reference.md](docs/reference.md).
@@ -41,20 +42,22 @@ The full feature list is in [docs/reference.md](docs/reference.md).
 | **Security Arm** (new) | 0 bare hand, 1 **stun baton**, 2 **flashlight**, 3 **a mounted one-handed weapon** (with LuaCs, while one is mounted) |
 | **Flamer Arm**, **HMG Arm**, **Kinetic Hammer** (the DLC's, changed by this mod) | 0 **bare hand**, 1 the arm's weapon, 2 **flashlight** (see [Descendant arms](docs/reference.md#descendant-arms)) |
 | **Armblade**, **Propulsion Arm** (the DLC's, changed by this mod) | 0 bare hand, 1 armblade or propulsor, 2 **flashlight** |
+| **Steam Cannon Arm Prosthetic** (new) | 0 **bare hand**, 1 **steam cannon**, 2 **flashlight** |
 
 
 ## Testing status
 
 - The Lua logic has offline tests (plain Lua against stub game globals), and Python checks compare the XML with your game install.
 - In game (single player, Barotrauma 1.15.38.1, version 1.0.3, 2026-12-10): the changed Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms, the three armor and harness chest implants, the flare launcher, the tool wheel, the automatic hand and the arm light were run with no fault found. On 2026-12-13 the four medical implants' effects were run in single player with no fault found.
-- Not yet run in game: the Ocular Omni-Peepers, the Mag-Lock Cybernetic Leg, the 1.0.4 health key shortcut, and several other parts listed in [docs/reference.md](docs/reference.md#tested-in-game).
+- Not yet run in game: the Ocular Omni-Peepers, the Mag-Lock Cybernetic Leg, the 1.0.4 health key shortcut, the 1.0.6 Steam Cannon Arm Prosthetic, the Regenerator's research gate and store sale, and several other parts listed in [docs/reference.md](docs/reference.md#tested-in-game).
 - Multiplayer has not been played.
 - The in-game check list is [TESTING.md](TESTING.md).
 
 ## Compatibility
 
 - The utility arm part and the DLC weapon arms override some DLC items, so another mod that overrides the same items conflicts with this one; only one version can be active, and the load order decides which. The list of overridden items is in [docs/reference.md](docs/reference.md#compatibility).
-- The medic arms, the Diver's Arm, the Security Arm, the three eye prosthetics, the seven chest and throat implants, the scooter leg and the Mag-Lock leg are new items. They override no game or DLC item, text or research file, so they work next to other mods. You can wear any of the arms on either side, together with another prosthetic arm.
+- The medic arms, the Diver's Arm, the Security Arm, the Steam Cannon Arm Prosthetic, the three eye prosthetics, the seven chest and throat implants, the scooter leg and the Mag-Lock leg are new items. They override no game or DLC item, text or research file, so they work next to other mods. You can wear any of the arms on either side, together with another prosthetic arm.
+- Since 1.0.6 the mod adds one research unlock of its own (`prostheticsplus_regenerator`): the DLC's Sterile Facilities research now also unlocks the Subdermal Regenerator. It replaces none of the DLC's unlocks. With LuaCs, a campaign that finished Sterile Facilities before 1.0.6 learns the recipe at the next round start. Without LuaCs such a campaign cannot craft the Regenerator and must buy it. Outside a campaign nothing unlocks it.
 - **Don't enable Utility Arm Plus or Medic Arm next to this mod**: it already contains both.
 - Every player needs the mod in multiplayer. Removing the mod and multiplayer details are in [docs/reference.md](docs/reference.md).
 
@@ -67,7 +70,7 @@ Player-facing guides live in [the wiki](docs/wiki/Home.md):
 - [Medic Arm](docs/wiki/Medic-Arm.md) — Medic Arm, Advanced Medic Arm, bone saw surgery, syringe guns, and pouch
 - [Diver's Arm](docs/wiki/Divers-Arm.md) — harpoon gun, gun slot, diving knife, wrist sonar, and flare launcher
 - [Security Arm](docs/wiki/Security-Arm.md) — stun baton and one-handed weapon mount
-- [Descendant Arms](docs/wiki/Descendant-Arms.md) — the DLC's Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms with a flashlight mode, and a bare hand on the first three
+- [Descendant Arms](docs/wiki/Descendant-Arms.md) — the DLC's Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms with a flashlight mode, and a bare hand on the first three, and the new Steam Cannon Arm Prosthetic
 - [Tool Wheel](docs/wiki/Tool-Wheel.md) — radial tool wheel, automatic hand, and arm in front
 - [Arm Light and Battery](docs/wiki/Arm-Light-and-Battery.md) — flashlight mode, tool beams and glows, and one battery per arm
 - [Quality](docs/wiki/Quality.md) — arm quality levels, scaling, and `pp_armquality`

@@ -7,9 +7,9 @@ Download it from the [Steam Workshop](https://steamcommunity.com/sharedfiles/fil
 ## What the mod adds
 
 - Expands the DLC **Utility Arm Prosthetic** (and **Worn Utility Arm Prosthetic**) with a plasma cutter, a crowbar, and a flashlight.
-- Adds four new multi-mode arms: **Medic Arm Prosthetic**, **Advanced Medic Arm Prosthetic**, **Diver's Arm Prosthetic**, and **Security Arm Prosthetic**.
+- Adds five new multi-mode arms: **Medic Arm Prosthetic**, **Advanced Medic Arm Prosthetic**, **Diver's Arm Prosthetic**, **Security Arm Prosthetic**, and (1.0.6) **Steam Cannon Arm Prosthetic**, a Flamer Arm rebuilt around a Prototype Steam Cannon.
 - Gives five DLC weapon arms (**Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm**) a flashlight mode, and gives the Flamer, HMG, and Kinetic Hammer arms a bare hand.
-- Adds three eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**, **Ocular Omni-Peepers**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), four medical implants (**Subdermal Regenerator**, **Subdermal Immuno-Enhancer**, **Tracheal Calyxanide Infuser**, **Subdermal Panacea Weave**), and two legs (**Cybernetic Descendant Scooter Leg**, **Mag-Lock Cybernetic Leg**).
+- Adds three eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**, **Ocular Omni-Peepers**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), four medical implants (**Subdermal Regenerator**, which since 1.0.6 needs the Sterile Facilities research or a Descendant medical merchant, **Subdermal Immuno-Enhancer**, **Tracheal Calyxanide Infuser**, **Subdermal Panacea Weave**), and two legs (**Cybernetic Descendant Scooter Leg**, **Mag-Lock Cybernetic Leg**).
 - Gives every arm in the mod a built-in flashlight mode and quality levels. With LuaCs, every arm also gets tool lights, one shared battery, a tool wheel, an automatic hand, and arm-in-front drawing.
 - With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for arms already in a save.
 - With LuaCs, **Shift + health key: straight to Augments and prostheses**: the health window opens on the view where prostheses, eyes and implants are worn, and with your own window open the same keys flip between that view and the health view. Not run in game; see [Install and Multiplayer](Install-and-Multiplayer.md).
@@ -32,7 +32,7 @@ Prosthetics Plus is the continuation of two earlier mods by the same author, Uti
 - [Medic Arm](Medic-Arm.md) — Medic Arm and Advanced Medic Arm, loading the syringe gun and medicine pouch, and bone saw surgery.
 - [Diver's Arm](Divers-Arm.md) — Rebuilt Harpoon Gun Arm with working hand, gun slot and coil-rifle mode, diving knife, wrist sonar, and flare launcher.
 - [Security Arm](Security-Arm.md) — Stun baton, flashlight, and one-handed weapon mount.
-- [Descendant Arms](Descendant-Arms.md) — The DLC Flamer, HMG, Kinetic Hammer, Armblade, and Propulsion arms with a flashlight mode, and a bare hand on the first three.
+- [Descendant Arms](Descendant-Arms.md) — The DLC Flamer, HMG, Kinetic Hammer, Armblade, and Propulsion arms with a flashlight mode, and a bare hand on the first three, and the new Steam Cannon Arm Prosthetic.
 
 ### Other prosthetics and implants
 

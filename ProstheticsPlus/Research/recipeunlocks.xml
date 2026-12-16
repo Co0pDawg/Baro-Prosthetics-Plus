@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Prosthetics Plus research unlocks (1.0.6). The Home & Harbor DLC registers this file type; until its plugin has
+  loaded, the game keeps the entry as a dynamically loaded file (ContentFile.cs CreateFromXElement).
+  The DLC's Sterile Facilities outpost research (sterilefacilities, DLC Content/Research/Technologies.xml) unlocks
+  the Subdermal Regenerator's recipe (Items/chest.xml). When a research finishes, the game unlocks the items of
+  every unlock prefab for that technology (ResearchRecipeUnlockPrefab.cs:15-32), and overrideidentifier is the
+  prefab's own id: this one is the mod's own, so it adds to the DLC's unlocks and replaces none. Never reuse a DLC id.
+  tests/checks/chest.py checks the id, the technology and the items against your install.
+-->
+<TechnologyRecipeUnlocks>
+  <TechnologyRecipeUnlock
+    overrideidentifier="prostheticsplus_regenerator"
+    technologyprefab="sterilefacilities"
+    unlockitemidentifiers="chestimplant_regenerator" />
+</TechnologyRecipeUnlocks>

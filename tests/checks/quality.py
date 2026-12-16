@@ -1,8 +1,8 @@
 """The arm quality checks: each arm's Quality, its tools' quality stats, the gun slot.
 
 Called from each arm's ``check_part`` (``checks/utility_arm.py``, ``medic_arm.py``,
-``diver_arm.py``, ``security_arm.py``, ``descendant_arms.py`` and ``arm_light.py`` for the
-flashlight); with
+``diver_arm.py``, ``security_arm.py``, ``descendant_arms.py``, ``steam_cannon.py`` and
+``arm_light.py`` for the flashlight); with
 LuaCs, ``Lua/quality.lua`` hands each arm's level to its tools:
 
 * each arm (``ARM_IDS``) has exactly one Quality component with no stats of its own (the
@@ -68,6 +68,7 @@ ARM_IDS = (
     "kinetichammerprosthetic",
     "armbladeprosthetic",
     "prosthetic_propulsionarm",
+    "steamcannonarmprosthetic",
 )
 # Each tool that keeps quality stats, and the vanilla item whose stats it has.
 TOOL_COUNTERPARTS = {
@@ -93,6 +94,7 @@ NO_STATS = {
     "diverarm_flarelauncher": None,
     "flamerarm_flamer": "flamer",
     "prosthetic_propulsionarm_propulsionitem": None,
+    "steamcannonarm_cannon": "flamerunique",
 }
 GUN_ID = "diverarm_harpoongun"
 COIL_ID = "harpooncoilrifle"

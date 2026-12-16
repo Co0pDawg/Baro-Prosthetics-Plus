@@ -111,6 +111,7 @@ ARM_IDS = (
     "kinetichammerprosthetic",
     "armbladeprosthetic",
     "prosthetic_propulsionarm",
+    "steamcannonarmprosthetic",
 )
 UTILITY_ARM_ID = "utilityarmprosthetic"
 DAMAGED_ARM_ID = "utilityarmprosthetic_damaged"
@@ -124,6 +125,7 @@ BEAM_TOOLS = (
     "diverarm_flarelauncher",
     "flamerarm_flamer",
     "prosthetichmgarm_hmg",
+    "steamcannonarm_cannon",
 )
 # The tools that come after the flashlight, by arm: added later, after it, so an arm
 # saved before them keeps its mode numbers (Lua/core.lua's upgrade step adds them).

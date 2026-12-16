@@ -720,8 +720,8 @@ test("round end and round start put every beam out and forget every switch", fun
     eq("every beam tool is scanned", table.concat(ids, ","),
         "armblade_blade,diverarm_flarelauncher,diverarm_harpoongun,diverarm_knife,diverarm_sonar,flamerarm_flamer,"
         .. "kinetichammer,medicarm_advancedsyringegun,medicarm_bonesaw,medicarm_pouch,medicarm_syringegun,"
-        .. "prosthetic_propulsionarm_propulsionitem,prosthetichmgarm_hmg,securityarm_stunbaton,utilityarm_crowbar,"
-        .. "utilityarm_plasmacutter,utilityarm_screwdriver,utilityarm_weldingtool,utilityarm_wrench")
+        .. "prosthetic_propulsionarm_propulsionitem,prosthetichmgarm_hmg,securityarm_stunbaton,steamcannonarm_cannon,"
+        .. "utilityarm_crowbar,utilityarm_plasmacutter,utilityarm_screwdriver,utilityarm_weldingtool,utilityarm_wrench")
     local strays = {}
     for i, id in ipairs(ids) do
         strays[i] = new_tool(id)

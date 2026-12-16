@@ -48,13 +48,21 @@ class MergeError(Exception):
 
 @dataclass
 class GameIndex:
-    """Item definitions, stores and DLC texts of the game, and where each DLC lives."""
+    """Item definitions, stores, DLC texts and research of the game, and where each DLC lives.
+
+    ``technologies`` holds the identifier of every ``<Technology>`` and ``recipe_unlocks``
+    the technology of every ``<TechnologyRecipeUnlock>`` by its ``overrideidentifier``
+    (lower case), from the files the installed filelists register as ``Technology`` and
+    ``TechnologyRecipeUnlock``.
+    """
 
     items: dict[str, ET.Element] = field(default_factory=dict)
     packages: dict[str, Path] = field(default_factory=dict)
     stores: set[str] = field(default_factory=set)
     text_keys: set[str] = field(default_factory=set)
     unreadable: list[tuple[Path, str]] = field(default_factory=list)
+    technologies: set[str] = field(default_factory=set)
+    recipe_unlocks: dict[str, str] = field(default_factory=dict)
 
 
 def parse_xml(path: Path) -> ET.Element:
@@ -190,6 +198,22 @@ def build_game_index(game_dir: Path) -> GameIndex:
                 if identifier:
                     index.items.setdefault(identifier.lower(), item)
             index.stores.update(store_ids(item_root))
+        for entry in (*children(root, "Technology"), *children(root, "TechnologyRecipeUnlock")):
+            value = attr(entry, "file")
+            if value is None:
+                continue
+            path, _ = resolve_path(value, game_dir, folder, index.packages)
+            if path is None or not path.is_file():
+                index.unreadable.append(
+                    (path or folder / value, f"registered {entry.tag} file is missing")
+                )
+                continue
+            try:
+                research_root = parse_xml(path)
+            except PARSE_ERRORS as err:
+                index.unreadable.append((path, str(err)))
+                continue
+            add_research(index, research_root)
     for path in text_files:
         try:
             root = parse_xml(path)
@@ -199,6 +223,39 @@ def build_game_index(game_dir: Path) -> GameIndex:
         if (attr(root, "language") or "").lower() == "english":
             index.text_keys.update(child.tag.lower() for child in root)
     return index
+
+
+def research_prefabs(root: ET.Element) -> Iterator[ET.Element]:
+    """Yield the ``<Technology>`` and ``<TechnologyRecipeUnlock>`` prefabs of a research file.
+
+    The children of the root, and of an ``<Override>`` among them, as the generic prefab
+    loader reads them (GenericPrefabFile.cs:76-124); a root that is itself one prefab
+    counts as one.
+    """
+    if root.tag.lower() in ("technology", "technologyrecipeunlock"):
+        yield root
+        return
+    for child in root:
+        if not isinstance(child.tag, str):
+            continue
+        listed = list(child) if child.tag.lower() == "override" else [child]
+        yield from listed
+
+
+def add_research(index: GameIndex, root: ET.Element) -> None:
+    """Add a research file's technologies and recipe unlocks to the index (first wins)."""
+    for prefab in research_prefabs(root):
+        tag = prefab.tag.lower() if isinstance(prefab.tag, str) else ""
+        if tag == "technology":
+            identifier = attr(prefab, "identifier")
+            if identifier:
+                index.technologies.add(identifier.lower())
+        elif tag == "technologyrecipeunlock":
+            identifier = attr(prefab, "overrideidentifier")
+            if identifier:
+                index.recipe_unlocks.setdefault(
+                    identifier.lower(), (attr(prefab, "technologyprefab") or "").lower()
+                )
 
 
 def dlc_text_files(root: ET.Element, folder: Path) -> Iterator[Path]:
