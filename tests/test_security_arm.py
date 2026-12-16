@@ -367,5 +367,16 @@ class InstalledGameTest(unittest.TestCase):
         assert has(problems, "variantof is divingknife, want stunbaton")
 
 
+class DescriptionTest(unittest.TestCase):
+    """The arm's description tells the player how to open the mount."""
+
+    def test_it_says_how_to_open_the_mount(self) -> None:
+        """Nothing else in the game does: the slot opens only on a hover over the arm."""
+        found = [e.text or "" for e in TEXTS.iter("entitydescription.securityarmprosthetic")]
+        assert len(found) == 1, found
+        for words in ("hover over the arm", "health window", "Augments and prostheses", "inventory", "Lua For Barotrauma"):
+            assert words in found[0], words
+
+
 if __name__ == "__main__":
     unittest.main()
