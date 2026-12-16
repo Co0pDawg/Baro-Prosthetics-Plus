@@ -32,8 +32,9 @@ lights only) must equal it exactly, so a DLC update or an unintended edit fails:
 * every tool (``TOOLS``): the house beam (``checks/arm_light.py``'s ``BEAM_TOOLS``) or
   glow (the others) as the
   last child of its Holdable or MeleeWeapon; ``<Quality/>`` out of ClearAll where the
-  vanilla parent has quality stats (``QUALITY_KEPT``); on the HMG, the variant entries
-  that drop the vanilla hmg's flashlight slot and its slot icon
+  vanilla parent has quality stats (``QUALITY_KEPT``); on the kinetic hammer, a Quality
+  with the parent's striking power and the blast's damage (``QUALITY_ADDED``); on the HMG,
+  the variant entries that drop the vanilla hmg's flashlight slot and its slot icon
   (``FLASHLIGHT_SLOT_DROPPED``);
 * every tool as the game builds it (merged onto its parent) has no flashlight slot left;
   the installed merged HMG has exactly one SubContainer, which takes ``flashlight``, and
@@ -143,6 +144,14 @@ DLC_SWAPS = {
 }
 # The tools whose vanilla parent has quality stats: <Quality/> leaves their ClearAll.
 QUALITY_KEPT = ("prosthetichmgarm_hmg", "kinetichammer", "armblade_blade")
+# The tools with a stat their parent lacks, as the last child: every stat is written out,
+# the parent's first, because a variant's stats merge onto the parent's by index.
+QUALITY_ADDED = {
+    "kinetichammer": (
+        '<Quality><QualityStat stattype="StrikingPowerMultiplier" value="0.1"/>'
+        '<QualityStat stattype="ExplosionDamage" value="0.1"/></Quality>'
+    ),
+}
 # The tools whose merged DLC version has a flashlight slot, which the override drops.
 FLASHLIGHT_SLOT_DROPPED = ("prosthetichmgarm_hmg",)
 REQUIRED_IDS = (*ARM_IDS, *TOOL_IDS)
@@ -376,6 +385,8 @@ def expected_tool(tool_id: str, dlc_tool: ET.Element, label: str) -> tuple[ET.El
             ET.SubElement(containers[0], "SlotIcon", {"slotindex": "0"})
             ET.SubElement(containers[0], "SlotIcon")
             ET.SubElement(containers[0], "SubContainer")
+    if tool_id in QUALITY_ADDED:
+        want.append(ET.fromstring(QUALITY_ADDED[tool_id]))
     return want, problems
 
 

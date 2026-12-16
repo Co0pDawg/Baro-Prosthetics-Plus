@@ -37,7 +37,7 @@ Without LuaCs, tools keep whatever quality level they already have (Normal on ne
 | Diver's Arm (Diving Knife) | Striking power +10% | Diving Knife |
 | Security Arm (Stun Baton) | Striking power +25% | Stun Baton |
 | HMG Arm (HMG) | Firepower +10% (gained: the DLC cleared it) | HMG |
-| Kinetic Hammer | Striking power +10% (gained: the DLC cleared it) | Diving Knife (its parent item) |
+| Kinetic Hammer | Striking power +10% (gained: the DLC cleared it); explosion damage +10% on its phosphorus blast (1.0.6; the blast's radius does not grow) | Diving Knife (its parent item); Frag Grenade for the blast |
 | Armblade | Striking power +10% (gained: the DLC cleared it) | Diving Knife (its parent item) |
 
 ### Tools without quality stats

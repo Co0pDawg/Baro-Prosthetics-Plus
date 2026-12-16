@@ -82,6 +82,9 @@ TOOL_COUNTERPARTS = {
     "kinetichammer": "divingknife",
     "armblade_blade": "divingknife",
 }
+# Stats a tool has on top of its counterpart's, and a vanilla item with that stat and value:
+# the kinetic hammer's blast, as the vanilla frag grenade's (Explosion.cs:303-308).
+ADDED_STATS = {"kinetichammer": (("explosiondamage", 0.1), "fraggrenade")}
 # Each tool with no quality stats, and its vanilla counterpart (which has none either),
 # or None for a tool with no vanilla counterpart.
 NO_STATS = {
@@ -173,7 +176,10 @@ def check_arm_quality(arm: ET.Element, label: str) -> Iterator[str]:
 def check_tool_quality(
     tool_id: str, merged: ET.Element, index: GameIndex, label: str
 ) -> Iterator[str]:
-    """Yield a problem unless the tool's quality stats are its counterpart's."""
+    """Yield a problem unless the tool's quality stats are its counterpart's.
+
+    A tool of ``ADDED_STATS`` has one more, which the named vanilla item must have too.
+    """
     counterpart_id = TOOL_COUNTERPARTS.get(tool_id) or NO_STATS.get(tool_id)
     want: list[tuple[str, float]] = []
     if counterpart_id is not None:
@@ -187,6 +193,18 @@ def check_tool_quality(
             return
         want = quality_stats(counterpart) or []
     mine = quality_stats(merged) or []
+    if tool_id in ADDED_STATS:
+        added, source_id = ADDED_STATS[tool_id]
+        try:
+            source = resolve_item(source_id, index.items)
+        except MergeError as err:
+            yield f"{label}: cannot resolve {source_id}: {err}"
+            return
+        if source is None or added not in (quality_stats(source) or []):
+            yield f"{label}: the installed {source_id} no longer has the quality stat {added}"
+        if added not in mine:
+            yield f"{label}: quality stats {mine} lack {added}"
+        mine = [stat for stat in mine if stat != added]
     if tool_id in TOOL_COUNTERPARTS:
         if not want:
             yield f"{label}: the installed {counterpart_id} has no quality stats to copy"

@@ -17,7 +17,7 @@ Version 1.0.6 adds a new arm built from the Flamer Arm: the [Steam Cannon Arm Pr
 
 Every one of these arms also gets:
 
-- A **Quality** level. The recipe now asks for **Weapons 50**, so the fabricator can roll a higher [Quality](Quality.md). Anyone can still make it. With LuaCs the arm hands its level down to its weapon: the HMG gains the vanilla HMG's +10% firepower per level, and the kinetic hammer and the armblade the vanilla Diving Knife's +10% striking power per level, bonuses the DLC cleared, so up to +30% at Masterwork. The flamer and the propulsor have no quality stats.
+- A **Quality** level. The recipe now asks for **Weapons 50**, so the fabricator can roll a higher [Quality](Quality.md). Anyone can still make it. With LuaCs the arm hands its level down to its weapon: the HMG gains the vanilla HMG's +10% firepower per level, and the kinetic hammer and the armblade the vanilla Diving Knife's +10% striking power per level, bonuses the DLC cleared, so up to +30% at Masterwork. The hammer's phosphorus blast also gains +10% explosion damage per level (1.0.6). The flamer and the propulsor have no quality stats.
 - The [Arm Light](Arm-Light-and-Battery.md) (with LuaCs): a range-480 beam on the flamer and the HMG, and a range-200 glow on the kinetic hammer, the armblade and the propulsor.
 - The [Tool Wheel](Tool-Wheel.md), the automatic hand, and upgrades for arms already in a save (with LuaCs).
 
@@ -73,6 +73,7 @@ Take the battery out of the arm's flashlight before you deconstruct or sell the 
 | Recipe skill and quality | No skill, no quality | Weapons 50, Normal to Masterwork | Lets the fabricator roll arm quality, as on the mod's other arms |
 | HMG quality | Cleared on the arm's HMG | Gains +10% firepower per level, up to +30% at Masterwork (from the vanilla HMG; LuaCs) | Restores the vanilla weapon's quality bonus |
 | Kinetic Hammer and Armblade quality | Cleared | Gain +10% striking power per level, up to +30% at Masterwork (from the vanilla Diving Knife they are built on; LuaCs) | Restores the vanilla quality bonus |
+| Kinetic Hammer blast by quality (1.0.6) | None | +10% explosion damage per level, up to +30% at Masterwork; same radius (LuaCs) | A better hammer hits harder with phosphorus too, at the vanilla explosives' rate |
 | Flamer and Propulsor quality | No stats | No stats | The vanilla Flamer has no quality stats |
 | Left Armblade hand | No hand sprite in the bare-hand mode; the hand sprite set to blade mode | Hand in bare-hand and flashlight modes, hidden in blade mode, as on the right side | The left bare hand and the held flashlight need a visible hand |
 | HMG flashlight slot | One slot for a vanilla flashlight on the gun | Removed | The arm's flashlight mode replaces it |

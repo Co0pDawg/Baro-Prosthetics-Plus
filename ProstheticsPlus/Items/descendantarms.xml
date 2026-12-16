@@ -365,6 +365,7 @@
         divingknife, the hammer's and the blade's parent: StrikingPowerMultiplier, 0.1 per level), so with LuaCs the
         arm's level reaches them (Lua/quality.lua). The vanilla flamer has none, so the flamer's ClearAll is the DLC's;
         the propulsor is no variant and has none;
+      * the hammer only: a Quality with that striking power and ExplosionDamage 0.1 for its phosphorus blast (1.0.6);
       * the HMG only: the vanilla hmg's flashlight slot is gone. The DLC HMG restates only its ammo Containable, so it
         kept the hmg's flashlight SubContainer and that slot's SlotIcon (slotindex 1) by the variant merge
         (IImplementsVariants.cs:72-135); <SlotIcon slotindex="0"/> keeps the ammo SlotIcon, the empty <SlotIcon/> and
@@ -523,6 +524,13 @@
           <Remove />
         </StatusEffect>
       </ItemComponent>
+      <!-- The diving knife's striking power, then the blast: the game scales an explosion's damage by its item's
+           ExplosionDamage (Explosion.cs:303-308), +10% per level as on the vanilla explosives. The striking power is
+           written out because a variant's stats merge by index: the first replaces the knife's only one. -->
+      <Quality>
+        <QualityStat stattype="StrikingPowerMultiplier" value="0.1"/>
+        <QualityStat stattype="ExplosionDamage" value="0.1"/>
+      </Quality>
     </Item>
   </Override>
 

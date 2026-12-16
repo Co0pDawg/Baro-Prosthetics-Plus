@@ -194,7 +194,7 @@ See [Security Arm](Security-Arm.md).
 
 ## Descendant arms and tools
 
-See [Descendant Arms](Descendant-Arms.md). The five DLC weapon arms keep their DLC price, ingredients, stores, loot, research and deconstruct output (listed in the overview above). Each one gains the arm flashlight as mode 2, a Weapons 50 recipe skill and a Quality component. With LuaCs, which hands the arm's level down to its weapon, the HMG, kinetic hammer and armblade gain the vanilla weapon's quality bonus that the DLC cleared (HMG +10% firepower per level, hammer and armblade +10% striking power per level, so up to +30% at Masterwork). The crude versions are not changed.
+See [Descendant Arms](Descendant-Arms.md). The five DLC weapon arms keep their DLC price, ingredients, stores, loot, research and deconstruct output (listed in the overview above). Each one gains the arm flashlight as mode 2, a Weapons 50 recipe skill and a Quality component. With LuaCs, which hands the arm's level down to its weapon, the HMG, kinetic hammer and armblade gain the vanilla weapon's quality bonus that the DLC cleared (HMG +10% firepower per level, hammer and armblade +10% striking power per level, so up to +30% at Masterwork), and the hammer's phosphorus blast +10% explosion damage per level (1.0.6, the vanilla Frag Grenade's value). The crude versions are not changed.
 
 ### Flamer, HMG, and Kinetic Hammer arms
 
@@ -229,7 +229,7 @@ See [Descendant Arms](Descendant-Arms.md). The five DLC weapon arms keep their D
 |---|---|---|---|---|
 | Flamer (Flamer Arm) | Cleared; the vanilla Flamer has none | None | Range-480 beam | None |
 | HMG (HMG Arm) | Cleared | +10% firepower per level (vanilla HMG) | Range-480 beam | Vanilla HMG flashlight slot removed (the arm's flashlight mode replaces it) |
-| Kinetic Hammer | Cleared | +10% striking power per level (vanilla Diving Knife) | Range-200 glow | None |
+| Kinetic Hammer | Cleared | +10% striking power per level (vanilla Diving Knife); +10% explosion damage per level on the phosphorus blast (vanilla Frag Grenade; 1.0.6) | Range-200 glow | None |
 | Armblade | Cleared | +10% striking power per level (vanilla Diving Knife) | Range-200 glow | None |
 | Propulsor (Propulsion Arm) | None | None | Range-200 glow | None |
 | Steam cannon (Steam Cannon Arm Prosthetic, 1.0.6) | None; the vanilla Prototype Steam Cannon has none | None | Range-480 beam | The vanilla steam cannon held one-handed as the DLC's arm flamer: works underwater, 1.5 burn per hit, no fires, 10 fuel per use, welding fuel only |
