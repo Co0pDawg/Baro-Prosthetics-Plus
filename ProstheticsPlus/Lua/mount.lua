@@ -13,7 +13,11 @@
 --     (client Inventory.cs:1469, ItemContainer.Combine :857). Neither stops taking an item out, so on a
 --     client the two built-in slots are hidden: an After-patch on Inventory.CreateSlots (client
 --     Inventory.cs:495, not overridden by ItemInventory) sets VisualSlot.Disabled on them, and a disabled
---     slot is neither drawn nor hovered (:594, 644). Only the mount slot shows.
+--     slot is neither drawn nor hovered (:594, 644). Only the mount slot shows. The game still lays out
+--     all three in one column, the mount slot last (Inventory.UpdateSubInventory :831-890), two empty places
+--     away from the arm. So a Before-patch on Inventory.Update, which UpdateSubInventory calls right after it
+--     has placed the slots (:906), puts every slot of the arm on the first one's place, next to the arm.
+--     This patch only moves the slot: if it fails it logs once and the mount works on, the slot farther away.
 --   * One weapon at a time, and no deconstructing (every process): an After-patch on
 --     ItemInventory.CanBePutInSlot refuses a weapon for a Security Arm while another weapon of that arm is
 --     out in its hand, so the weapon in the hand always has its slot to go back to; it also refuses a
@@ -455,6 +459,31 @@ function M.after_list(instance)
     end)
 end
 
+-- Before-patch on Inventory.Update(float, Camera, bool): puts a Security Arm's slots all on the first
+-- slot's place, the nearest to the arm, each time the game has laid them out as a pop-up (subInventory true).
+-- The two hidden ones too, so the area that keeps the pop-up open does not cover the slots behind it.
+-- Returns nothing. A failure leaves the slot where the game puts it.
+function M.on_update_slots(instance, ptable)
+    if M.enabled ~= true or M.keep_place then return end
+    local ok, err = pcall(function()
+        if ptable["subInventory"] ~= true or not M.is_security_arm(instance.Owner) then return end
+        local slots = instance.visualSlots
+        local first = slots[1]
+        for i = 2, #slots do
+            slots[i].Rect = first.Rect
+            slots[i].InteractRect = first.InteractRect
+        end
+    end)
+    if not ok then M.slot_stays(err) end
+end
+
+-- Logs once that the mount slot keeps the place the game gives it.
+function M.slot_stays(err)
+    if M.keep_place then return end
+    M.keep_place = true
+    UAP.Log("mount slot not moved next to the arm: " .. tostring(err))
+end
+
 function M.on_item_created(item)
     guarded(function() if M.is_security_arm(item) then M.set_open(item, true) end end)
 end
@@ -482,6 +511,7 @@ end
 function M.install(authoritative, client)
     M.reset()
     M.enabled = true
+    M.keep_place = false
     local reachable, missing = pcall(make_accessible)
     if not reachable then M.fail(missing) end
     local ok, err = pcall(function()
@@ -521,6 +551,14 @@ function M.install(authoritative, client)
     if not ok then
         M.fail(err)
         return
+    end
+    if client then
+        ok, err = pcall(function()
+            Hook.Patch("ProstheticsPlus.mountSlotPlace", "Barotrauma.Inventory", "Update",
+                { "System.Single", "Barotrauma.Camera", "System.Boolean" }, M.on_update_slots,
+                Hook.HookMethodType.Before)
+        end)
+        if not ok then M.slot_stays(err) end
     end
     if UAP.is_round_running() then M.open_all() end
     if M.enabled then UAP.Log("weapon mount on") end

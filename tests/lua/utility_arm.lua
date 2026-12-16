@@ -1082,6 +1082,7 @@ local MOUNT_PATCHES = {
     ["ProstheticsPlus.mountContained"] = true, ["ProstheticsPlus.mountRemoved"] = true, ["ProstheticsPlus.mountSetModeBefore"] = true,
     ["ProstheticsPlus.mountSetModeAfter"] = true, ["ProstheticsPlus.mountListBefore"] = true,
     ["ProstheticsPlus.mountListAfter"] = true, ["ProstheticsPlus.mountSlots"] = true,
+    ["ProstheticsPlus.mountSlotPlace"] = true,
     ["ProstheticsPlus.armDepthHeld"] = true,
     ["ProstheticsPlus.qualityCanPut"] = true, ["ProstheticsPlus.qualitySellable"] = true,
     ["ProstheticsPlus.qualityContained"] = true, ["ProstheticsPlus.qualityRemoved"] = true,

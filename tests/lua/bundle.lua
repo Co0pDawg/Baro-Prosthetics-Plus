@@ -136,7 +136,7 @@ local WANT = {
             .. CHEST_PATCHES .. "ProstheticsPlus.freeHands," .. MAGLOCK_PATCH
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,"
-            .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem"
+            .. "ProstheticsPlus.mountSlotPlace,ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",
         receives = "",
         commands = "pp_armquality,pp_research",
@@ -156,7 +156,7 @@ local WANT = {
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld," .. CHEST_PATCHES
             .. "ProstheticsPlus.freeHands," .. MAGLOCK_PATCH
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountListAfter,ProstheticsPlus.mountListBefore,"
-            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem"
+            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlotPlace,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. ",ProstheticsPlus.takeItem",
         receives = "ProstheticsPlus.armLight.state",
         commands = "",

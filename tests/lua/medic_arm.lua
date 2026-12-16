@@ -374,7 +374,7 @@ local UTILITY_PART = {
     ["ProstheticsPlus.mountContained"] = true, ["ProstheticsPlus.mountRemoved"] = true,
     ["ProstheticsPlus.mountSetModeBefore"] = true, ["ProstheticsPlus.mountSetModeAfter"] = true,
     ["ProstheticsPlus.mountListBefore"] = true, ["ProstheticsPlus.mountListAfter"] = true,
-    ["ProstheticsPlus.mountSlots"] = true,
+    ["ProstheticsPlus.mountSlots"] = true, ["ProstheticsPlus.mountSlotPlace"] = true,
     ["ProstheticsPlus.armDepthThink"] = true, ["ProstheticsPlus.armDepthRoundStart"] = true,
     ["ProstheticsPlus.armDepthRoundEnd"] = true, ["ProstheticsPlus.armDepthStop"] = true,
     ["ProstheticsPlus.armDepthHeld"] = true,

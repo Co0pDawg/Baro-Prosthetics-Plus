@@ -54,7 +54,7 @@
   <entityname.armflashlight>Arm Flashlight</entityname.armflashlight>
   <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the lights on the arm's other tools.</entitydescription.armflashlight>
   <entityname.securityarmprosthetic>Security Arm Prosthetic</entityname.securityarmprosthetic>
-  <entitydescription.securityarmprosthetic>An arm prosthetic with a built in stun baton and flashlight, and a mount for one one-handed weapon, which becomes another mode of the arm.</entitydescription.securityarmprosthetic>
+  <entitydescription.securityarmprosthetic>An arm prosthetic with a built in stun baton and flashlight, and a mount for one one-handed weapon, which becomes another mode of the arm. To mount a weapon, hover over the arm in the health window or in your inventory and drag the weapon into the slot that opens. The mount needs Lua For Barotrauma.</entitydescription.securityarmprosthetic>
   <entityname.securityarm_stunbaton>Security Arm (Stun Baton)</entityname.securityarm_stunbaton>
   <entitydescription.securityarm_stunbaton>The built-in stun baton of a security arm prosthetic. Runs on a battery cell.</entitydescription.securityarm_stunbaton>
   <armwheel.securityarmprosthetic.mode1>Stun Baton</armwheel.securityarmprosthetic.mode1>

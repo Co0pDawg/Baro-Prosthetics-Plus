@@ -49,7 +49,7 @@ The mount holds one exact vanilla or Home & Harbor DLC item at a time (modded va
 
 #### Mounting and unmounting
 
-1. With the arm in your inventory or a cabinet, open the arm as a container. Only the mount slot is shown (the stun baton and flashlight slots are hidden).
+1. Hover over the arm, either worn (open the health window and tick **Augments and prostheses**) or in your inventory. One slot opens next to it, the mount slot (the stun baton and flashlight slots are hidden). Before 1.0.6 it opened two empty places away from the arm. An arm inside a cabinet does not open: take it into your inventory first.
 2. Drag one accepted weapon into the mount slot. Its ammo or battery stays inside the weapon, and it becomes mode 3 (listed under its own name in the [Tool Wheel](Tool-Wheel.md)).
 3. To unmount, switch the arm out of mode 3 first (a weapon held in mode 3 is locked in hand), then drag the weapon out of the mount slot. It returns to being a normal weapon and the arm drops back to three modes.
 
@@ -76,7 +76,7 @@ If you wear two Security Arms, each arm mounts its own weapon.
 
 ## Known limits and testing status
 
-- The Security Arm, its stun baton, its weapon mount, and multiplayer support have not been tested in game.
+- The Security Arm was used in game on 2026-12-16 (single player, version 1.0.4): with nothing mounted, its modes skip the weapon mode. Mounting a weapon, the mount slot's new place (1.0.6), and multiplayer have not been confirmed in game.
 - Whether opening a worn Security Arm directly from its prosthetic slot works is not yet confirmed; if it does not open while worn, take the arm off first to mount or unmount.
 - If your inventory is full when buying one of the eight listed weapons at an outpost, the game may deliver it into a carried Security Arm's empty mount slot; drag it out to unmount it.
 - A bot wearing a Security Arm that equips the mounted weapon directly instead of switching modes will unmount it and hold it as a normal weapon (nothing is lost).

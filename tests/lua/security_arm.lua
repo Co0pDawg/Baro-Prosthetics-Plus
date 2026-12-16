@@ -634,7 +634,7 @@ local function install_stubs()
             world.hooks[world.side][event][name] = fn
         end,
         Patch = function(id, class, method, params, fn, kind)
-            if world.patch_throws then error("patch refused") end
+            if world.patch_throws == true or world.patch_throws == id then error("patch refused") end
             if type(params) == "function" and kind == nil then
                 params, fn, kind = nil, params, fn -- Hook.Patch(id, class, method, fn, kind): by name only
             end
@@ -753,7 +753,7 @@ test("install: one line, the patches for each process, every arm opened", functi
     eq("single player patches", sp, "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountSellable,"
         .. "ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSetModeBefore,"
         .. "ProstheticsPlus.mountSetModeAfter,"
-        .. "ProstheticsPlus.mountSlots")
+        .. "ProstheticsPlus.mountSlots,ProstheticsPlus.mountSlotPlace")
     local can_put_patch = world.patches.server["Barotrauma.ItemInventory.CanBePutInSlot"].After
     eq("CanBePutInSlot by its four parameters", table.concat(can_put_patch.params, ","),
         "Barotrauma.Item,System.Int32,System.Boolean,System.Boolean")
@@ -774,7 +774,7 @@ test("install: one line, the patches for each process, every arm opened", functi
     load_mount("client")
     eq("client patches", table.concat(world.patch_ids, ","), "ProstheticsPlus.mountCanPut,"
         .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountListBefore,ProstheticsPlus.mountListAfter,"
-        .. "ProstheticsPlus.mountSlots")
+        .. "ProstheticsPlus.mountSlots,ProstheticsPlus.mountSlotPlace")
     local read = world.patches.client["Barotrauma.SwappableProsthetic.ClientEventRead"]
     eq("ClientEventRead by name only (IReadMessage is an interface LuaCs cannot name)", read.Before.params, nil)
     eq("its After-patch too", read.After.params, nil)
@@ -1529,6 +1529,60 @@ test("client: a Security Arm's two built-in slots are hidden, the mount slot sho
     M.on_create_slots({ Owner = arm, visualSlots = { { Disabled = false } } })
     eq("unexpected slots: off with one line", logs_matching("mount off: "), 1)
     eq("off", M.enabled, false)
+end)
+
+-- Three slots as UpdateSubInventory lays them out: one column away from the arm, the mount slot last.
+local function laid_out()
+    local slots = {}
+    for i = 1, 3 do slots[i] = { Rect = "rect" .. i, InteractRect = "interact" .. i } end
+    return slots
+end
+
+test("client: the mount slot moves to the first slot's place, next to the arm, in the pop-up only", function()
+    install_stubs()
+    local M = load_mount("client")
+    local arm = new_arm()
+    local update = patch("Barotrauma.Inventory.Update", "Before")
+    local patched = world.patches.client["Barotrauma.Inventory.Update"].Before
+    eq("by its parameters", table.concat(patched.params, ","), "System.Single,Barotrauma.Camera,System.Boolean")
+    local slots = laid_out()
+    eq("returns nothing", update({ Owner = arm, visualSlots = slots }, { subInventory = true }), nil)
+    for i = 1, 3 do
+        eq("slot " .. i .. " on the first place", slots[i].Rect, "rect1")
+        eq("slot " .. i .. " hovered there", slots[i].InteractRect, "interact1")
+    end
+    slots = laid_out()
+    update({ Owner = arm, visualSlots = slots }, { subInventory = false })
+    eq("not as a pop-up: untouched", slots[3].Rect, "rect3")
+    slots = laid_out()
+    update({ Owner = new_crate(), visualSlots = slots }, { subInventory = true })
+    eq("a crate untouched", slots[3].Rect, "rect3")
+    M.enabled = false
+    update({ Owner = arm, visualSlots = slots }, { subInventory = true })
+    eq("nothing while the mount is off", slots[3].Rect, "rect3")
+end)
+
+test("client: the mount slot that cannot be moved: one line, the mount stays on", function()
+    install_stubs()
+    local M = load_mount("client")
+    local arm = new_arm()
+    M.on_update_slots({ Owner = arm }, { subInventory = true })
+    M.on_update_slots({ Owner = arm }, { subInventory = true })
+    eq("one line", logs_matching("mount slot not moved next to the arm: "), 1)
+    eq("no off line", logs_matching("mount off: "), 0)
+    eq("on", M.enabled, true)
+    local slots = laid_out()
+    M.on_update_slots({ Owner = arm, visualSlots = slots }, { subInventory = true })
+    eq("not tried again", slots[3].Rect, "rect3")
+
+    install_stubs()
+    world.patch_throws = "ProstheticsPlus.mountSlotPlace"
+    arm = new_arm()
+    M = load_mount("client")
+    eq("a patch that cannot register: one line", logs_matching("mount slot not moved next to the arm: "), 1)
+    eq("still on", M.enabled, true)
+    eq("the on line", logs_matching("weapon mount on"), 1)
+    eq("the arm open", raw(arm).container.DrawInventory, true)
 end)
 
 test("multiplayer client: a weapon the server's new list drops loses the arm's marks", function()
