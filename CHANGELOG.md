@@ -7,7 +7,8 @@ For Barotrauma 1.15.40.0, which changed two items this mod builds on. **Not run 
 - **The medic arms' bone saw amputates again** (`medicarm_bonesaw`, both arms). Game 1.15.40.0 moved the vanilla bone saw's treatment effects from its MeleeWeapon to an ItemComponent. The arm saw had an ItemComponent of its own, with the effect that removes the saw when it is outside an arm, and the game merged that into the vanilla one by index: the amputation effect stopped being a treatment, so strokes hurt the patient but never took the limb off. The effect now sits in the saw's MeleeWeapon.
 - **Kinetic Hammer:** bots may use the hammer with no phosphorus in it, as the DLC's own hammer now lets them (`usablewhenempty`).
 - **No upgrade step:** a saved arm's saw and hammer are built from the current item definition when the save loads.
-- `tests/check_xml.py` now fails when an arm tool's Remove effect has merged into one of its parent's effects, or when the vanilla saw's effects do not all survive in the arm's saw.
+- **Needs Barotrauma 1.15.40.0 or newer.** On an older version the arm saw does not amputate, because there the vanilla saw's effects are still in the MeleeWeapon.
+- `tests/check_xml.py` now fails when any item's Remove effect merges into one of its parent's effects, or when the vanilla saw's effects do not all survive in the arm's saw.
 
 ## 1.0.4 (unreleased)
 

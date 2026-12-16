@@ -10,7 +10,7 @@ Adds new arm prosthetics (a Medic Arm, a Diver's Arm and a Security Arm), more t
 
 Requirements:
 
-- Barotrauma **1.15.40.0** with the **Home & Harbor** DLC. The mod uses the DLC's arm art and needs the DLC to load.
+- Barotrauma **1.15.40.0 or newer** with the **Home & Harbor** DLC. The mod uses the DLC's arm art and needs the DLC to load.
 - Optional: **Lua For Barotrauma (LuaCs)**, Workshop id 2559634234, Lua only ("Enable CSharp" can stay off). Everything else works without it. LuaCs adds the tool wheel, the automatic hand, the arm light's beams, arm quality, the weapon mount and more; what needs it, and on whose machine, is in the [full requirements](docs/reference.md#requirements).
 
 **This mod was "Utility Arm Plus" and "Medic Arm" before.** It is both of them in one mod. Don't enable an old copy of either next to it: disable or remove them, and remove the old `UtilityArmPlus` and `MedicArm` folders from `LocalMods`, and the `ProstheticArmsPlus` folder of a development copy of this mod. Saves made with them keep their arms: the item ids are unchanged, and a local copy of this mod also answers to the three old package names (Prosthetic Arms Plus, Utility Arm Plus and Medic Arm).

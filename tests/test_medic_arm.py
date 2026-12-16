@@ -703,13 +703,31 @@ class ToolPurposeTest(unittest.TestCase):
         assert has(problems, "no component has an OnTreatment StatusEffect applying")
         assert has(problems, "<ItemComponent> StatusEffect[0] (OnTreatment) does not")
         assert has(problems, "medicarm_bonesaw", "no OnNotContained StatusEffect")
-        old_layout = VANILLA_ITEMS.replace(
-            'holdangle="50"/>\n    <ItemComponent>', 'holdangle="50">'
-        ).replace("</ItemComponent>\n  </Item>\n  <Item identifier=\"syringegun\"",
-                  "</MeleeWeapon>\n  </Item>\n  <Item identifier=\"syringegun\"")
-        assert old_layout != VANILLA_ITEMS
+        assert has(problems, "<Remove/> StatusEffect in <ItemComponent> merges into")
+        root = ET.fromstring(VANILLA_ITEMS)
+        saw = next(i for i in root if i.get("identifier") == "bonesaw")
+        weapon, effects = saw.find("MeleeWeapon"), saw.find("ItemComponent")
+        weapon.extend(list(effects))
+        saw.remove(effects)
+        problems = problems_for(vanilla=ET.tostring(root, encoding="unicode"))
         want = "<MeleeWeapon> StatusEffect[0] (OnTreatment) does not survive"
-        assert has(problems_for(vanilla=old_layout), want)
+        assert has(problems, want)
+        assert has(problems, "<Remove/> StatusEffect in <MeleeWeapon> merges into")
+
+    def test_any_tool_overwriting_a_parent_effect_fails(self) -> None:
+        """The collision check covers every variant, also a childless parent effect."""
+        root = ET.fromstring(VANILLA_ITEMS)
+        gun = next(i for i in root if i.get("identifier") == "syringegun")
+        gun.append(
+            ET.fromstring(
+                '<ItemComponent><StatusEffect type="OnUse" targettype="Contained" '
+                'Condition="-1.0"/></ItemComponent>'
+            )
+        )
+        problems = problems_for(vanilla=ET.tostring(root, encoding="unicode"))
+        assert has(
+            problems, "medicarm_syringegun", "merges into the parent's StatusEffect[0]"
+        )
 
     def test_gun_keeps_weapon_and_syringe_slot(self) -> None:
         """Clearing the RangedWeapon or the syringe container fails."""

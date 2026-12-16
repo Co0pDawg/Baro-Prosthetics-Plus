@@ -38,7 +38,7 @@ You switch modes with an arm's mode keys, as with the DLC arms: the previous and
 
 ## Requirements
 
-- Barotrauma **1.15.40.0** with the **Home & Harbor** DLC. The mod uses the DLC's arm art and needs the DLC to load.
+- Barotrauma **1.15.40.0 or newer** with the **Home & Harbor** DLC. The mod uses the DLC's arm art and needs the DLC to load.
 - Optional: **Lua For Barotrauma (LuaCs)**, Workshop id 2559634234, Lua only ("Enable CSharp" can stay off). Everything else works without it. It is needed for:
   - upgrading arms that were already in a save (on the server, or your own game in single player); without it every new arm still has all its modes, while arms already in your save keep the modes they had;
   - firing the Diver's Arm's [flare launcher](#the-flare-launcher) (the server, or your own game in single player); without it the launcher loads and unloads flares but fires nothing;
