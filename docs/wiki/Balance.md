@@ -9,10 +9,10 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 | Item | Slot | Fabricator | Time | Skill | Ingredients | Store / Loot | Base value | Deconstruct |
 |---|---|---|---|---|---|---|---|---|
 | **Utility Arm Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Mechanical 50 | 3 Titanium-Aluminum Alloy, 1 Steel Bar, 2 Rubber | Descendant Engineering Merchant (rep 20, min 2); DLC med cabinet loot (0.5) | 700 | 15 s -> 2 Alloy, 1 Rubber |
-| **Medic Arm Prosthetic** | Left or Right Hand Prosthetic | Fabricator (Descendants) | 20 s | Medical 50 | 3 Titanium-Aluminum Alloy, 2 Plastic, 2 Rubber | Descendant Medical Merchant (rep 20, min 2); no loot | 700 | 15 s -> 2 Alloy, 1 Plastic |
+| **Medic Arm Prosthetic** | Left or Right Hand Prosthetic | Fabricator (Descendants), research required (Cybernetic Enhancement, 1.0.6) | 20 s | Medical 50 | 3 Titanium-Aluminum Alloy, 2 Plastic, 2 Rubber | Descendant Medical Merchant (rep 20, min 2); no loot | 700 | 15 s -> 2 Alloy, 1 Plastic |
 | **Advanced Medic Arm Prosthetic** | Left or Right Hand Prosthetic | Medical Fabricator | 20 s | Medical 50 | 1 Medic Arm Prosthetic, 1 Advanced Syringe Gun | Not sold; no loot | 1000 | 15 s -> 1 Medic Arm Prosthetic |
 | **Diver's Arm Prosthetic** | Left or Right Hand Prosthetic | Fabricator | 20 s | Weapons 50 | 1 Harpoon Gun Arm Prosthetic, 1 Diving Knife, 1 Handheld Sonar | Not sold; no loot | 1000 | 15 s -> 1 Harpoon Gun Arm Prosthetic |
-| **Security Arm Prosthetic** | Left or Right Hand Prosthetic | Fabricator (Descendants) | 20 s | Weapons 50 | 3 Titanium-Aluminum Alloy, 2 Steel Bar, 1 Stun Baton | Not sold; no loot | 900 | 15 s -> 2 Alloy, 1 Steel Bar |
+| **Security Arm Prosthetic** | Left or Right Hand Prosthetic | Fabricator (Descendants), research required (Combat Cybernetics, 1.0.6) | 20 s | Weapons 50 | 3 Titanium-Aluminum Alloy, 2 Steel Bar, 1 Stun Baton | Descendant Arms Dealer (rep 40, min 2, 1.0.6); no loot | 900 | 15 s -> 2 Alloy, 1 Steel Bar |
 | **Flamer Arm Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 4 Titanium-Aluminum Alloy, 2 Physicorium, 2 Rubber | Descendant armory merchant (min 2); DLC med cabinet loot (0.2) | 1200 | 15 s -> 3 Alloy, 1 Physicorium, 1 Rubber |
 | **HMG Arm Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 5 Titanium-Aluminum Alloy, 3 Physicorium | Descendant armory merchant (1-2); DLC med cabinet loot (0.2) | 1500 | 15 s -> 3 Alloy, 2 Physicorium |
 | **Kinetic Hammer Prosthetic** (DLC override) | Left or Right Hand Prosthetic | Fabricator (Descendants), research required | 20 s | Weapons 50 | 4 Titanium-Aluminum Alloy, 2 Physicorium | Descendant armory merchant (min 2); DLC med cabinet loot (0.1) | 1200 | 15 s -> 3 Alloy, 1 Physicorium |
@@ -28,7 +28,7 @@ Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel,
 | **Subdermal Descendant Armor** | Health Interface | Fabricator (Descendants) | 30 s | Weapons 50 | 1 Body Armor (Descendants), 2 Titanium-Aluminum Alloy | Not sold; no loot | 800 | 40 s -> 1 Body Armor (Descendants) |
 | **Integrated Safety Harness** | Health Interface | Fabricator | 30 s | Mechanical 50 | 1 Safety Harness, 2 Titanium-Aluminum Alloy | Not sold; no loot | 420 | 20 s -> 1 Safety Harness |
 | **Subdermal Regenerator** | Health Interface | Medical Fabricator, research required (Sterile Facilities, 1.0.6) | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | Descendant medical merchant (rep 20, min 1, 1.0.6); no loot | 560 | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit |
-| **Subdermal Immuno-Enhancer** | Health Interface | Medical Fabricator | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | Not sold; no loot | 350 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
+| **Subdermal Immuno-Enhancer** | Health Interface | Medical Fabricator, research required (Sterile Facilities, 1.0.6) | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | Descendant medical merchant (rep 20, min 1, 1.0.6); no loot | 350 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
 | **Tracheal Calyxanide Infuser** | Health Interface | Medical Fabricator | 30 s | Medical 60 | 1 Subdermal Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit | Not sold; no loot | 1450 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
 | **Subdermal Panacea Weave** | Health Interface | Medical Fabricator | 30 s | Medical 60 | 1 Tracheal Calyxanide Infuser, 2 Broad-spectrum Antibiotics, 1 Alien Power Cell | Not sold; no loot | 1790 | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy |
 
@@ -85,7 +85,7 @@ See [Medic Arm](Medic-Arm.md). Neither arm has tools with quality stats, so craf
 | Modes | 2 (Armblade) / 4 (DLC Utility Arm) | 5 (bare hand, bone saw, syringe gun or advanced syringe gun, medicine pouch, flashlight) | Dedicated medical prosthetic |
 | Always-on Health Scanner HUD | None (vanilla Health Scanner HUD uses Head slot; vanilla Advanced Syringe Gun scans only while held) | None on Medic Arm; always-on range-500 scanner (fade-out 50, no battery) on Advanced Medic Arm | Rewards upgrading with an Advanced Syringe Gun while freeing the Head slot |
 | Store and loot | Utility Arm: 700, Descendant Engineering Merchant rep 20, loot 0.5 | Medic Arm: 700, Descendant Medical Merchant rep 20, no loot; Advanced: 1000, craft-only, no loot | Mirrors Utility Arm pricing; Advanced adds the 310 gun value rounded down |
-| Fabricate | Utility Arm: Descendant Fabricator, 20 s, 3 Alloy + 1 Steel + 2 Rubber, research required | Medic Arm: Descendant Fabricator, 20 s, Medical 50, 3 Alloy + 2 Plastic + 2 Rubber, no research; Advanced: Medical Fabricator, 20 s, Medical 50, 1 Medic Arm + 1 Advanced Syringe Gun | Advanced requires an existing talent-crafted Advanced Syringe Gun |
+| Fabricate | Utility Arm: Descendant Fabricator, 20 s, 3 Alloy + 1 Steel + 2 Rubber, research required | Medic Arm: Descendant Fabricator, 20 s, Medical 50, 3 Alloy + 2 Plastic + 2 Rubber, research required (Cybernetic Enhancement, 1.0.6); Advanced: Medical Fabricator, 20 s, Medical 50, 1 Medic Arm + 1 Advanced Syringe Gun | Advanced requires an existing talent-crafted Advanced Syringe Gun |
 | Deconstruct | 15 s -> 2 Alloy, 1 Rubber | Medic Arm: 15 s -> 2 Alloy, 1 Plastic; Advanced: 15 s -> 1 Medic Arm | Advanced deconstruct does not refund the Advanced Syringe Gun |
 
 ### Medic Arm (Bone Saw)
@@ -179,8 +179,8 @@ See [Security Arm](Security-Arm.md).
 | Modes | 2 (Armblade) / 4 (DLC Utility Arm) | 3 without LuaCs (bare hand, stun baton, flashlight); 4 with LuaCs when a one-handed weapon is mounted | Built-in non-lethal baton plus one swappable sidearm |
 | Supported mounted weapons (LuaCs) | None | 8 one-handed weapons: Revolver, Stun Gun, Machine Pistol, Alien Pistol, Gloop Lobber, Diving Knife, Europan Handshake, Ceremonial Sword | Keeps mount restricted to one-handed weapons; mounted weapon keeps its own quality and ammo |
 | Quality | None | Quality component (levels 0-3); with LuaCs scales stun baton and battery costs (never the mounted weapon) | Avoids overriding a mounted weapon's own quality |
-| Store and loot | Armblade: 800, rep 30, loot 0.2 | 900, craft-only (not sold, no loot) | Medic Arm 700 + Stun Baton 200 |
-| Fabricate | Armblade: Descendant Fabricator, 20 s, research required, 3 Alloy + 3 Steel | Descendant Fabricator, 20 s, Weapons 50, no research; 3 Titanium-Aluminum Alloy, 2 Steel Bar, 1 Stun Baton | Uses a real Stun Baton in crafting |
+| Store and loot | Armblade: 800, rep 30, loot 0.2 | 900, Descendant Arms Dealer rep 40, min 2 (1.0.6, the Harpoon Gun Arm's entry), no loot | Medic Arm 700 + Stun Baton 200 |
+| Fabricate | Armblade: Descendant Fabricator, 20 s, research required, 3 Alloy + 3 Steel | Descendant Fabricator, 20 s, Weapons 50, research required (Combat Cybernetics, 1.0.6); 3 Titanium-Aluminum Alloy, 2 Steel Bar, 1 Stun Baton | Uses a real Stun Baton in crafting |
 | Deconstruct | Armblade: 15 s -> 2 Alloy, 2 Steel | 15 s -> 2 Titanium-Aluminum Alloy, 1 Steel Bar | Stun Baton is not returned |
 
 ### Security Arm (Stun Baton)
@@ -289,7 +289,7 @@ See [Chest Implants](Chest-Implants.md) for full details. Every armor or harness
 
 ## Medical implants
 
-See [Chest Implants](Chest-Implants.md#medical-implants) for full details. They take the Health Interface slot, give no protection, and are made at the Medical Fabricator. The Regenerator also needs the Sterile Facilities research, and the Descendant medical merchant sells it (1.0.6); the other three are craft-only. Their effects were run in game once (2026-12-13, spawned); their crafting and deconstruction were not.
+See [Chest Implants](Chest-Implants.md#medical-implants) for full details. They take the Health Interface slot, give no protection, and are made at the Medical Fabricator. The Regenerator and the Immuno-Enhancer also need the Sterile Facilities research, and the Descendant medical merchant sells them (1.0.6); the other two are craft-only. Their effects were run in game once (2026-12-13, spawned); their crafting and deconstruction were not.
 
 | Implant | Compared with | Key difference | Cost |
 |---|---|---|---|

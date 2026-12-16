@@ -17,7 +17,7 @@
   <armwheel.utilityarmprosthetic_damaged.mode5>Crowbar</armwheel.utilityarmprosthetic_damaged.mode5>
   <armwheel.utilityarmprosthetic_damaged.mode6>Flashlight</armwheel.utilityarmprosthetic_damaged.mode6>
   <entityname.medicarmprosthetic>Medic Arm Prosthetic</entityname.medicarmprosthetic>
-  <entitydescription.medicarmprosthetic>An arm prosthetic with a built in bone saw, syringe gun, medicine pouch and flashlight.</entitydescription.medicarmprosthetic>
+  <entitydescription.medicarmprosthetic>An arm prosthetic with a built in bone saw, syringe gun, medicine pouch and flashlight. Crafting it needs the Cybernetic Enhancement outpost research.</entitydescription.medicarmprosthetic>
   <entityname.medicarmprosthetic_advanced>Advanced Medic Arm Prosthetic</entityname.medicarmprosthetic_advanced>
   <entitydescription.medicarmprosthetic_advanced>An arm prosthetic with a built in bone saw, advanced syringe gun, medicine pouch and flashlight, and a health scanner that works whenever the arm is worn.</entitydescription.medicarmprosthetic_advanced>
   <entityname.medicarm_bonesaw>Medic Arm (Bone Saw)</entityname.medicarm_bonesaw>
@@ -54,7 +54,7 @@
   <entityname.armflashlight>Arm Flashlight</entityname.armflashlight>
   <entitydescription.armflashlight>The built-in flashlight of a prosthetic arm. Holds a battery cell, which also powers the lights on the arm's other tools.</entitydescription.armflashlight>
   <entityname.securityarmprosthetic>Security Arm Prosthetic</entityname.securityarmprosthetic>
-  <entitydescription.securityarmprosthetic>An arm prosthetic with a built in stun baton and flashlight, and a mount for one one-handed weapon, which becomes another mode of the arm. To mount a weapon, hover over the arm in the health window (with Augments and prostheses ticked) or in your inventory and drag the weapon into the slot that opens. The mount needs Lua For Barotrauma.</entitydescription.securityarmprosthetic>
+  <entitydescription.securityarmprosthetic>An arm prosthetic with a built in stun baton and flashlight, and a mount for one one-handed weapon, which becomes another mode of the arm. Crafting it needs the Combat Cybernetics outpost research. To mount a weapon, hover over the arm in the health window (with Augments and prostheses ticked) or in your inventory and drag the weapon into the slot that opens. The mount needs Lua For Barotrauma.</entitydescription.securityarmprosthetic>
   <entityname.securityarm_stunbaton>Security Arm (Stun Baton)</entityname.securityarm_stunbaton>
   <entitydescription.securityarm_stunbaton>The built-in stun baton of a security arm prosthetic. Runs on a battery cell.</entitydescription.securityarm_stunbaton>
   <armwheel.securityarmprosthetic.mode1>Stun Baton</armwheel.securityarmprosthetic.mode1>
@@ -93,7 +93,7 @@
   <entityname.chestimplant_regenerator>Subdermal Regenerator</entityname.chestimplant_regenerator>
   <entitydescription.chestimplant_regenerator>A regenerative implant set under the skin that slowly heals wounds, bleeding and burns while worn. Crafting it needs the Sterile Facilities outpost research. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_regenerator>
   <entityname.chestimplant_immunoenhancer>Subdermal Immuno-Enhancer</entityname.chestimplant_immunoenhancer>
-  <entitydescription.chestimplant_immunoenhancer>Trickles broad-spectrum antibiotics into the bloodstream while worn: clears infected wounds and keeps up a resistance to husk infection, but leaves a slight sensitivity to alcohol. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_immunoenhancer>
+  <entitydescription.chestimplant_immunoenhancer>Trickles broad-spectrum antibiotics into the bloodstream while worn: clears infected wounds and keeps up a resistance to husk infection, but leaves a slight sensitivity to alcohol. Crafting it needs the Sterile Facilities outpost research. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.chestimplant_immunoenhancer>
   <entityname.throatimplant_calyxanide>Tracheal Calyxanide Infuser</entityname.throatimplant_calyxanide>
   <entitydescription.throatimplant_calyxanide>The husk parasite settles in the throat; this implant releases trace Calyxanide there, so the wearer cannot be infected by husks while it is worn. Goes in the health interface slot (Head augments), which holds one item at a time: this, an eye prosthetic or the gene splicer.</entitydescription.throatimplant_calyxanide>
   <entityname.throatimplant_panaceaweave>Subdermal Panacea Weave</entityname.throatimplant_panaceaweave>

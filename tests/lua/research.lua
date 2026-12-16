@@ -38,7 +38,7 @@ end
 
 -- Stub world ----------------------------------------------------------------------------------------
 
-local EVENT = "prostheticsplus_regeneratorresearch"
+local EVENT = "prostheticsplus_research"
 local world
 
 local function strict(name, members)
@@ -236,7 +236,7 @@ test("install registers its hooks and the command, one on line, and reaches no t
     check("round end hook", hook("roundEnd", "ProstheticsPlus.researchRoundEnd") ~= nil)
     eq("the command", world.commands.pp_research, 1)
     check("the help says Lua cannot see the research",
-        world.command_help:find("Lua cannot see the Sterile Facilities research itself", 1, true) ~= nil)
+        world.command_help:find("Lua cannot see the researches themselves", 1, true) ~= nil)
     eq("no client-request handler in single player", world.client_commands.pp_research, nil)
     eq("on line", logged("[ProstheticsPlus] research step on (v1.0.6)"), 1)
     eq("the on line names the event", logged("through the event " .. EVENT), 1)
@@ -268,7 +268,7 @@ test("started from think, not from round start, once a round, by id with an empt
     eq("once a round, however long it runs", #world.triggers, 1)
     eq("disarmed", R.armed, false)
     eq("started", R.started, true)
-    eq("one started line", logged("research step: started the Regenerator check (" .. EVENT .. ")"), 1)
+    eq("one started line", logged("research step: started the research check (" .. EVENT .. ")"), 1)
     eq("nothing registered (the sandbox refuses the DLC's types)", #world.registered, 0)
     for _, name in ipairs(world.statics) do
         check("only Barotrauma statics", name:sub(1, #"Barotrauma.") == "Barotrauma.", name)
@@ -285,7 +285,7 @@ test("again next round: one start per round, the started line once", function()
     round_end()
     round(3)
     eq("three rounds, three starts", #world.triggers, 3)
-    eq("one started line", logged("started the Regenerator check"), 1)
+    eq("one started line", logged("started the research check"), 1)
 end)
 
 test("round end disarms the step", function()
@@ -387,28 +387,36 @@ end)
 
 test("pp_research reports each state and starts nothing", function()
     local R = setup()
-    local tail = " (Lua cannot see the research itself)"
+    local tail = " (Lua cannot see the researches themselves)"
+    local none = "Subdermal Regenerator no, Subdermal Immuno-Enhancer no, Medic Arm no, Security Arm no"
     world.command_fn({})
     eq("before a round", world.logs[#world.logs], "[ProstheticsPlus] pp_research: event loaded: yes; this round:"
-        .. " not started; Subdermal Regenerator recipe unlocked: no" .. tail)
+        .. " not started; recipes unlocked: " .. none .. tail)
+    eq("asked four times", #world.has_reads, 4)
     eq("asked for the player", (world.has_reads[1] or {}).who, world.player)
-    eq("asked for the recipe", (world.has_reads[1] or {}).id, "chestimplant_regenerator")
+    local asked = {}
+    for _, read in ipairs(world.has_reads) do asked[#asked + 1] = read.id end
+    eq("asked for each recipe", table.concat(asked, ","),
+        "chestimplant_regenerator,chestimplant_immunoenhancer,medicarmprosthetic,securityarmprosthetic")
     round(0)
     eq("armed, before the think", R.report(world.player), "pp_research: event loaded: yes; this round: not started;"
-        .. " Subdermal Regenerator recipe unlocked: no" .. tail)
+        .. " recipes unlocked: " .. none .. tail)
     think(1)
     world.unlocked.chestimplant_regenerator = true
+    world.unlocked.securityarmprosthetic = true
+    local some = "Subdermal Regenerator yes, Subdermal Immuno-Enhancer no, Medic Arm no, Security Arm yes"
     eq("started", R.report(world.player), "pp_research: event loaded: yes; this round: started;"
-        .. " Subdermal Regenerator recipe unlocked: yes" .. tail)
-    eq("no character", R.report(nil), "pp_research: event loaded: yes; this round: started;"
-        .. " Subdermal Regenerator recipe unlocked: unknown" .. tail)
+        .. " recipes unlocked: " .. some .. tail)
+    eq("no character", R.report(nil), "pp_research: event loaded: yes; this round: started; recipes unlocked:"
+        .. " Subdermal Regenerator unknown, Subdermal Immuno-Enhancer unknown, Medic Arm unknown, Security Arm unknown"
+        .. tail)
     local starts = #world.triggers
     round_end()
     world.event_loaded = false
     eq("not loaded", R.report(world.player), "pp_research: event loaded: no; this round: not started;"
-        .. " Subdermal Regenerator recipe unlocked: yes" .. tail)
+        .. " recipes unlocked: " .. some .. tail)
     Game.GameSession = new_session(false)
-    eq("no campaign", R.report(world.player), "pp_research: not in a campaign; nothing unlocks the Regenerator here")
+    eq("no campaign", R.report(world.player), "pp_research: not in a campaign; nothing unlocks these recipes here")
     Game.GameSession = new_session(true)
     world.lookup_fails = true
     local reply = R.report(world.player)
@@ -429,7 +437,7 @@ test("on a server: a client's request gets the reply for its character", functio
     handler(client, {}, {})
     eq("one reply", #world.replies, 1)
     eq("to that client", (world.replies[1] or {})[2], client)
-    check("its text", ((world.replies[1] or {})[1] or ""):find("recipe unlocked: no", 1, true) ~= nil)
+    check("its text", ((world.replies[1] or {})[1] or ""):find("recipes unlocked: Subdermal Regenerator no", 1, true) ~= nil)
     eq("for its character", (world.has_reads[1] or {}).who, who)
     eq("nothing started", #world.triggers, 0)
 end)

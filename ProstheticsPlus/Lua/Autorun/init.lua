@@ -4,7 +4,7 @@
 -- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
 -- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it; the
 -- harness implant and a worn Safety Harness reach the game's 100% flow resistance; the Mag-Lock leg is a plain
--- Cybernetic Leg; a campaign that finished Sterile Facilities before 1.0.6 must buy the Subdermal Regenerator):
+-- Cybernetic Leg; a campaign that finished a gating research before 1.0.6 must buy the items it gates):
 --   * the upgrade step (Lua/core.lua): an arm of the package saved with fewer tools gets the missing
 --     ones it gained since (the utility arms' plasma cutter, crowbar and flashlight, every other arm's
 --     flashlight, the Diver's Arm's flare launcher), in their own slots; new arms get all their tools from
@@ -37,9 +37,10 @@
 --   * the health key shortcut (Lua/healthkey.lua): Shift + the health key opens the health window on its
 --     "Augments and prostheses" view, and flips the player's own open health window between its two views;
 --   * the research step (Lua/research.lua): once a round in a campaign it starts the mod's event
---     (Events/regeneratorresearch.xml), which waits for a player and unlocks the Subdermal Regenerator's recipe
---     if the DLC's Sterile Facilities research is finished (1.0.6 gates it behind that research); its console
---     command pp_research shows what it sees and changes nothing.
+--     (Events/research.xml), which waits for a player and, for each of the DLC's Sterile Facilities, Cybernetic
+--     Enhancement and Combat Cybernetics researches that is finished, unlocks the recipes 1.0.6 gates behind it
+--     (the Subdermal Regenerator and Immuno-Enhancer, the Medic Arm, the Security Arm); its console command
+--     pp_research shows what it sees and changes nothing.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its

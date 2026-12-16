@@ -58,27 +58,15 @@ files Vanilla.xml registers, read by ``load_afflictions``) and medicines:
 * its recipe, deconstruct output and time are its ``MedicalSpec``'s, its price the
   ingredients' base prices summed, its icon its ``MedicalSpec.icon`` item's.
 
-The Subdermal Regenerator (``GATED``, 1.0.6) is the one item behind research: its
-Fabricate needs ``requiresrecipe``, and ``check_unlocks`` reads the recipe unlocks the
-mod's filelist registers. ``UNLOCK_ID`` must be one of them, for the installed
-``UNLOCK_TECHNOLOGY``, unlocking it; no unlock reuses an installed unlock id (it would
-replace that unlock). It is also sold, at ``STORE`` only, with the reputation
-``check_store_price`` pins, so a campaign that cannot research it can still buy it. The
-other medical implants stay unsold and ungated.
-
-A campaign that finished the research before 1.0.6 learns the recipe through the
-mod's scripted event ``EVENT_ID``, which Lua/research.lua starts once a round:
-``check_event`` reads the ``RandomEvents`` files the filelist registers and wants that
-event once, with commonness 0, tagging the Team1 player (``TAG_CRITERIA``, a
-predicate, so it waits for the player), asking one CheckTechnologyAction for
-``UNLOCK_TECHNOLOGY`` (installed) and, in its Success only, unlocking exactly the
-``GATED`` recipes (defined by the package) on the tag the TagAction sets.
-``check_lua`` wants no ``LUA_FORBIDDEN`` in the mod's executable Lua (comments
-blanked): with C# scripting off, the LuaCs sandbox registers no DLC type.
+The Subdermal Regenerator and the Subdermal Immuno-Enhancer (1.0.6) are behind
+research (``checks/research.py`` ``GATES``, which also checks their recipe unlock and
+the research event): their Fabricate needs ``requiresrecipe``. They are also sold, at
+``STORE`` only, with the reputation ``check_store_price`` pins, so a campaign that
+cannot research them can still buy them. The Infuser and the Panacea Weave follow the
+Immuno-Enhancer through their ingredients: unsold, without ``requiresrecipe``.
 """
 
 import copy
-import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -95,9 +83,7 @@ from checks.engine import (
     is_true,
     parse_float,
     parse_xml,
-    research_prefabs,
     resolve_item,
-    resolve_path,
     split_list,
 )
 from checks.eyes import (
@@ -114,6 +100,7 @@ from checks.eyes import (
     with_mod_items,
 )
 from checks.medic_arm import TINT_ATTRIBUTES, base_price
+from checks.research import GATED
 
 # Each implant and the installed original it is made from.
 IMPLANTS = {
@@ -138,23 +125,11 @@ ANTIBIOTICS = "antibiotics"
 CALYXANIDE = "calyxanide"
 ALIEN_CELL = "alienpowercell"
 ANTIBIOTIC_GLUE = "antibleeding3"
-# The Regenerator's research gate (1.0.6): the recipe unlock the mod adds for a DLC
-# technology, with an id of its own (the game unlocks every prefab for a technology, so
-# a new id replaces none of the DLC's), and the store that sells it.
-GATED = (REGENERATOR,)
-UNLOCK_ID = "prostheticsplus_regenerator"
-UNLOCK_TECHNOLOGY = "sterilefacilities"
+# The store that sells the gated medical implants (checks/research.py GATED).
 STORE = "merchantmedicaldescendants"
 STORE_FACTION = "descendants"
 STORE_REPUTATION = 20.0
 STORE_MIN_AVAILABLE = 1.0
-MOD_FILELIST = "filelist.xml"
-UNLOCK_ENTRY = "TechnologyRecipeUnlock"
-EVENT_ID = "prostheticsplus_regeneratorresearch"
-EVENT_ENTRY = "RandomEvents"
-TAG_CRITERIA = "player"
-TAG_TEAM = "Team1"
-LUA_FORBIDDEN = "HomeAndHarbor"
 
 
 @dataclass(frozen=True)
@@ -886,290 +861,6 @@ def check_store_price(item: ET.Element, want: int | None, label: str) -> Iterato
         )
 
 
-def mod_unlocks(
-    game_dir: Path, mod_dir: Path, index: GameIndex
-) -> tuple[list[tuple[str, ET.Element]], list[str]]:
-    """Read the recipe unlocks the mod's filelist registers.
-
-    Returns:
-        (file as written, TechnologyRecipeUnlock element) for each unlock, and a problem
-        for each registered file that cannot be read.
-    """
-    filelist = mod_dir / MOD_FILELIST
-    try:
-        root = parse_xml(filelist)
-    except PARSE_ERRORS as err:
-        return [], [f"{filelist}: cannot read the recipe unlocks it registers: {err}"]
-    unlocks: list[tuple[str, ET.Element]] = []
-    problems: list[str] = []
-    for entry in children(root, UNLOCK_ENTRY):
-        value = attr(entry, "file") or ""
-        path, reason = resolve_path(value, game_dir, mod_dir, index.packages)
-        if path is None:
-            problems.append(f"{MOD_FILELIST}: {UNLOCK_ENTRY} {value!r} {reason}")
-            continue
-        try:
-            file_root = parse_xml(path)
-        except PARSE_ERRORS as err:
-            problems.append(f"{value}: cannot read the recipe unlocks: {err}")
-            continue
-        for prefab in research_prefabs(file_root):
-            if isinstance(prefab.tag, str) and prefab.tag.lower() == UNLOCK_ENTRY.lower():
-                unlocks.append((value, prefab))
-            elif isinstance(prefab.tag, str):
-                problems.append(f"{value}: <{prefab.tag}> is not a {UNLOCK_ENTRY}")
-    return unlocks, problems
-
-
-def check_unlocks(
-    defined: Defined, game_dir: Path, mod_dir: Path, index: GameIndex
-) -> Iterator[str]:
-    """Yield a problem where the mod's recipe unlocks are not the Regenerator's gate.
-
-    Each unlock has an id of its own (none of the installed ones, which it would
-    replace, and no other of the mod's), an installed technology and items that exist,
-    each with ``requiresrecipe``. ``UNLOCK_ID`` must be among them, for
-    ``UNLOCK_TECHNOLOGY``, unlocking every item in ``GATED``.
-    """
-    unlocks, problems = mod_unlocks(game_dir, mod_dir, index)
-    yield from problems
-    seen: set[str] = set()
-    for source, unlock in unlocks:
-        identifier = (attr(unlock, "overrideidentifier") or "").lower()
-        label = f"{source}: recipe unlock {identifier or '(no id)'}"
-        if not identifier:
-            yield f"{label}: needs an overrideidentifier of its own"
-        elif identifier in index.recipe_unlocks:
-            yield (
-                f"{label}: reuses the installed unlock id {identifier}, so it replaces "
-                f"that unlock (of {index.recipe_unlocks[identifier]})"
-            )
-        elif identifier in seen:
-            yield f"{label}: the mod defines this unlock id twice"
-        seen.add(identifier)
-        technology = (attr(unlock, "technologyprefab") or "").lower()
-        if technology not in index.technologies:
-            yield f"{label}: technology {technology!r} is not one the installed game has"
-        items = split_list(attr(unlock, "unlockitemidentifiers"))
-        if not items:
-            yield f"{label}: unlocks no item"
-        for item_id in items:
-            if item_id in defined:
-                recipes = children(defined[item_id][1], "Fabricate")
-                if not any(is_true(attr(r, "requiresrecipe")) for r in recipes):
-                    yield f"{label}: {item_id} has no requiresrecipe, so it needs no unlock"
-            elif item_id not in index.items:
-                yield f"{label}: unlocks {item_id}, which is no item of the game or mod"
-        if identifier == UNLOCK_ID:
-            if technology != UNLOCK_TECHNOLOGY:
-                yield f"{label}: technology is {technology!r}, want {UNLOCK_TECHNOLOGY!r}"
-            missing = [i for i in GATED if i not in items]
-            if missing:
-                yield f"{label}: does not unlock {missing}"
-    if UNLOCK_ID not in seen:
-        yield (
-            f"{MOD_FILELIST}: no registered {UNLOCK_ENTRY} {UNLOCK_ID}; nothing unlocks "
-            f"{list(GATED)}"
-        )
-
-
-def event_prefabs(root: ET.Element) -> Iterator[ET.Element]:
-    """Yield the event prefabs of a RandomEvents file, as RandomEventsFile reads them.
-
-    The children of each ``<EventPrefabs>`` under the root, and under an
-    ``<Override>`` among them (RandomEventsFile.cs:10-42).
-    """
-    for child in root:
-        if not isinstance(child.tag, str):
-            continue
-        tag = child.tag.lower()
-        if tag == "eventprefabs":
-            yield from (e for e in child if isinstance(e.tag, str))
-        elif tag == "override":
-            yield from event_prefabs(child)
-
-
-def mod_events(
-    game_dir: Path, mod_dir: Path, index: GameIndex
-) -> tuple[list[tuple[str, ET.Element]], list[str]]:
-    """Read the event prefabs the mod's filelist registers.
-
-    Returns:
-        (file as written, event element) for each event, and a problem for each
-        registered file that cannot be read.
-    """
-    filelist = mod_dir / MOD_FILELIST
-    try:
-        root = parse_xml(filelist)
-    except PARSE_ERRORS as err:
-        return [], [f"{filelist}: cannot read the events it registers: {err}"]
-    events: list[tuple[str, ET.Element]] = []
-    problems: list[str] = []
-    for entry in children(root, EVENT_ENTRY):
-        value = attr(entry, "file") or ""
-        path, reason = resolve_path(value, game_dir, mod_dir, index.packages)
-        if path is None:
-            problems.append(f"{MOD_FILELIST}: {EVENT_ENTRY} {value!r} {reason}")
-            continue
-        try:
-            file_root = parse_xml(path)
-        except PARSE_ERRORS as err:
-            problems.append(f"{value}: cannot read the events: {err}")
-            continue
-        events.extend((value, event) for event in event_prefabs(file_root))
-    return events, problems
-
-
-def tagged(event: ET.Element, name: str) -> list[ET.Element]:
-    """Return every element named ``name`` (any case) inside the event, in order."""
-    return [e for e in event.iter() if isinstance(e.tag, str) and e.tag.lower() == name]
-
-
-def check_event(
-    defined: Defined, game_dir: Path, mod_dir: Path, index: GameIndex
-) -> Iterator[str]:
-    """Yield a problem where the research event is not the one Lua/research.lua needs.
-
-    One registered ScriptedEvent ``EVENT_ID``, commonness 0, with one TagAction on
-    ``TAG_CRITERIA`` of ``TAG_TEAM`` that counts the downed and waits (no
-    ``ContinueIfNoTargetsFound``); it asks one CheckTechnologyAction for
-    ``UNLOCK_TECHNOLOGY`` (installed) and, in its Success only, unlocks exactly the
-    ``GATED`` recipes (defined by the package) on the tag a TagAction of the event sets.
-    The TagAction comes first: the actions run in order.
-    """
-    events, problems = mod_events(game_dir, mod_dir, index)
-    yield from problems
-    found = [(s, e) for s, e in events if (attr(e, "identifier") or "").lower() == EVENT_ID]
-    if not found:
-        yield (
-            f"{MOD_FILELIST}: no registered {EVENT_ENTRY} file defines the event "
-            f"{EVENT_ID}, which Lua/research.lua starts"
-        )
-        return
-    if len(found) > 1:
-        yield f"{MOD_FILELIST}: the event {EVENT_ID} is defined {len(found)} times"
-    source, event = found[0]
-    label = f"{source}: event {EVENT_ID}"
-    if event.tag.lower() != "scriptedevent":
-        yield f"{label}: is a <{event.tag}>, want a <ScriptedEvent>"
-    if parse_float(attr(event, "commonness")) != 0:
-        yield (
-            f"{label}: commonness is {attr(event, 'commonness')}, want 0 (the game must "
-            "never pick it on its own)"
-        )
-    checks = tagged(event, "checktechnologyaction")
-    technologies = [(attr(c, "technologyidentifier") or "").lower() for c in checks]
-    if technologies != [UNLOCK_TECHNOLOGY]:
-        yield (
-            f"{label}: its CheckTechnologyAction technologies are {technologies}, want "
-            f"[{UNLOCK_TECHNOLOGY!r}]"
-        )
-    for technology in technologies:
-        if technology not in index.technologies:
-            yield f"{label}: technology {technology!r} is not one the installed game has"
-    gated: list[str] = []
-    for check in checks:
-        for success in children(check, "Success"):
-            for effect in tagged(success, "statuseffect"):
-                gated += split_list(attr(effect, "unlockrecipe") or attr(effect, "unlockrecipes"))
-    every: list[str] = []
-    for effect in tagged(event, "statuseffect"):
-        every += split_list(attr(effect, "unlockrecipe") or attr(effect, "unlockrecipes"))
-    if sorted(every) != sorted(gated):
-        yield f"{label}: unlocks a recipe outside its CheckTechnologyAction's Success"
-    if sorted(set(every)) != sorted(GATED):
-        yield f"{label}: unlocks {every}, want the gated {list(GATED)}"
-    for recipe in every:
-        if recipe not in defined:
-            yield f"{label}: unlocks {recipe}, which the package does not define"
-    tag_actions = tagged(event, "tagaction")
-    if len(tag_actions) != 1:
-        yield f"{label}: has {len(tag_actions)} TagActions, want one"
-    for action in tag_actions:
-        criteria = (attr(action, "criteria") or "").strip().lower()
-        if criteria != TAG_CRITERIA:
-            yield (
-                f"{label}: its TagAction criteria is {criteria!r}, want {TAG_CRITERIA!r} (a "
-                "predicate, so the event waits for the player)"
-            )
-        team = (attr(action, "team") or "").strip().lower()
-        if team != TAG_TEAM.lower():
-            yield f"{label}: its TagAction team is {team!r}, want {TAG_TEAM!r}"
-        downed = (attr(action, "ignoreincapacitatedcharacters") or "").strip().lower()
-        if downed != "false":
-            yield (
-                f"{label}: its TagAction IgnoreIncapacitatedCharacters is {downed!r}, want "
-                "'false' (a downed player counts)"
-            )
-        if is_true(attr(action, "continueifnotargetsfound")):
-            yield (
-                f'{label}: its TagAction sets ContinueIfNoTargetsFound="true"; it must wait '
-                "for the player"
-            )
-    order = [child.tag.lower() for child in event if isinstance(child.tag, str)]
-    if order != ["tagaction", "checktechnologyaction"]:
-        yield (
-            f"{label}: its actions are {order}, want the TagAction and then the "
-            "CheckTechnologyAction (they run in order, and the unlock needs the tagged player)"
-        )
-    tags = sorted((attr(t, "tag") or "").lower() for t in tag_actions)
-    targets = [(attr(a, "targettag") or "").lower() for a in tagged(event, "statuseffectaction")]
-    if not targets:
-        yield f"{label}: has no StatusEffectAction to unlock the recipe"
-    for target in targets:
-        if target not in tags:
-            yield (
-                f"{label}: its StatusEffectAction targets {target!r}, which no TagAction "
-                f"of the event sets ({tags})"
-            )
-
-
-def lua_code(text: str) -> str:
-    """Return Lua source with its comments blanked, keeping the line numbers.
-
-    Long comments (``--[[ ]]``, ``--[==[ ]==]``) and line comments; a ``--`` inside a
-    string also starts one here, which only hides more of the line.
-    """
-    out: list[str] = []
-    position = 0
-    while position < len(text):
-        start = text.find("--", position)
-        if start < 0:
-            out.append(text[position:])
-            break
-        out.append(text[position:start])
-        opening = re.match(r"--\[(=*)\[", text[start:])
-        if opening:
-            close = "]" + opening.group(1) + "]"
-            end = text.find(close, start + len(opening.group(0)))
-            end = len(text) if end < 0 else end + len(close)
-        else:
-            end = text.find("\n", start)
-            end = len(text) if end < 0 else end
-        out.append("\n" * text.count("\n", start, end))
-        position = end
-    return "".join(out)
-
-
-def check_lua(mod_dir: Path) -> Iterator[str]:
-    """Yield a problem for each ``LUA_FORBIDDEN`` name in the mod's executable Lua.
-
-    With C# scripting off (the LuaCs default) the script's LuaUserData registers only
-    Barotrauma.* types (SafeLuaUserDataService.cs:74-106), so code that names a DLC
-    type would switch itself off for most players. Comments may name it.
-    """
-    folder = mod_dir / "Lua"
-    for path in sorted(folder.rglob("*.lua")) if folder.is_dir() else []:
-        code = lua_code(path.read_text(encoding="utf-8"))
-        for number, line in enumerate(code.splitlines(), start=1):
-            if LUA_FORBIDDEN in line:
-                yield (
-                    f"{path.relative_to(mod_dir).as_posix()}:{number}: names "
-                    f"{LUA_FORBIDDEN} in code; the LuaCs sandbox refuses every "
-                    f"{LUA_FORBIDDEN} type"
-                )
-
-
 def check_part(
     defined: Defined,
     game_dir: Path,
@@ -1191,10 +882,6 @@ def check_part(
         if identifier in defined:
             source, item, _ = defined[identifier]
             yield from check_implant(item, identifier, index, f"{source}: {identifier}")
-    if any(identifier in defined for identifier in GATED):
-        yield from check_unlocks(defined, game_dir, mod_dir, index)
-        yield from check_event(defined, game_dir, mod_dir, index)
-        yield from check_lua(mod_dir)
     medical = [identifier for identifier in MEDICAL if identifier in defined]
     if not medical:
         return

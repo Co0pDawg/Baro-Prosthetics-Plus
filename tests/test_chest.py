@@ -910,7 +910,7 @@ class MedicalRulesTest(unittest.TestCase):
         def stocked(element: ET.Element) -> None:
             ET.SubElement(element.find("Price"), "Price", storeidentifier="merchantmedical")
 
-        assert has(medical_problems(IMMUNO, stocked), "has a store Price entry")
+        assert has(medical_problems(WEAVE, stocked), "has a store Price entry")
 
     def test_icon_root_and_tint(self) -> None:
         """The main medicine's icon, a medical category, its own tint."""
@@ -977,55 +977,20 @@ class MedicalRulesTest(unittest.TestCase):
         assert has(problems, "StatusEffect 1 <ReduceAffliction> sets ['probability']"), problems
 
 
-UNLOCK = (
-    '<TechnologyRecipeUnlock overrideidentifier="prostheticsplus_regenerator" '
-    'technologyprefab="sterilefacilities" unlockitemidentifiers="chestimplant_regenerator" />'
-)
-UNLOCK_ENTRY = '<TechnologyRecipeUnlock file="%ModDir%/Research/recipeunlocks.xml" />'
-# The DLC's research as the gate checks read it: a technology and one of its unlocks.
-DLC_UNLOCKS = {"combatimplants_homeandharbor": "combatimplants"}
-
-
-def unlock_problems(
-    unlocks: str = UNLOCK,
-    entries: str = UNLOCK_ENTRY,
-    change: Callable[[ET.Element], object] = lambda _: None,
-) -> list[str]:
-    """Return check_unlocks' problems for a mod folder with these recipe unlocks.
-
-    Args:
-        unlocks: The TechnologyRecipeUnlock elements of Research/recipeunlocks.xml.
-        entries: The filelist's content entries.
-        change: Breaks the copy of the Regenerator the mod defines.
-    """
-    regenerator = copy.deepcopy(IMPLANTS[REGEN])
-    change(regenerator)
-    defined = {REGEN: ("Items/chest.xml", regenerator, False)}
-    index = engine.GameIndex(
-        items=stand_ins(), technologies={"sterilefacilities"}, recipe_unlocks=dict(DLC_UNLOCKS)
-    )
-    with tempfile.TemporaryDirectory() as tmp:
-        mod = Path(tmp)
-        (mod / "Research").mkdir()
-        (mod / "Research" / "recipeunlocks.xml").write_text(
-            f"<TechnologyRecipeUnlocks>{unlocks}</TechnologyRecipeUnlocks>", encoding="utf-8"
-        )
-        (mod / "filelist.xml").write_text(
-            f'<contentpackage name="P">{entries}</contentpackage>', encoding="utf-8"
-        )
-        return list(chest.check_unlocks(defined, mod, mod, index))
-
-
 class GateTest(unittest.TestCase):
-    """The Subdermal Regenerator's research gate, its recipe unlock and its store entry."""
+    """The gated medical implants' requiresrecipe and store entry (checks/research.py has
+    the gates' unlocks and event)."""
 
     def test_the_gate(self) -> None:
-        """The Regenerator needs requiresrecipe; the other medical implants refuse it."""
-        problems = medical_problems(
-            REGEN, lambda e: e.find("Fabricate").attrib.pop("requiresrecipe")
-        )
-        assert has(problems, 'needs requiresrecipe="true"'), problems
-        for identifier in (IMMUNO, INFUSER, WEAVE):
+        """The Regenerator and the Immuno-Enhancer need requiresrecipe; the Infuser and the
+        Weave, which follow the Immuno-Enhancer through their ingredients, refuse it."""
+        for identifier in (REGEN, IMMUNO):
+            with self.subTest(identifier=identifier):
+                problems = medical_problems(
+                    identifier, lambda e: e.find("Fabricate").attrib.pop("requiresrecipe")
+                )
+                assert has(problems, 'needs requiresrecipe="true"'), problems
+        for identifier in (INFUSER, WEAVE):
             with self.subTest(identifier=identifier):
                 problems = medical_problems(
                     identifier, lambda e: e.find("Fabricate").set("requiresrecipe", "true")
@@ -1033,7 +998,8 @@ class GateTest(unittest.TestCase):
                 assert has(problems, "requiresrecipe is true; nothing unlocks"), problems
 
     def test_the_store_entry(self) -> None:
-        """Sold at the Descendant medical store only, with its reputation, never unsold."""
+        """Both sold at the Descendant medical store only, with its reputation, never unsold;
+        the Infuser and the Weave unsold."""
         def store(element: ET.Element) -> ET.Element:
             return element.find("Price/Price")
 
@@ -1051,197 +1017,18 @@ class GateTest(unittest.TestCase):
             (lambda e: e.find("Price").set("sold", "false"), 'a Price sets sold="false"'),
             (lambda e: store(e).set("sold", "false"), 'a Price sets sold="false"'),
         )
-        for number, (change, message) in enumerate(cases):
-            with self.subTest(number=number):
-                assert has(medical_problems(REGEN, change), message), message
-        stocked = medical_problems(
-            IMMUNO,
-            lambda e: ET.SubElement(e.find("Price"), "Price", storeidentifier=chest.STORE),
-        )
-        assert has(stocked, "has a store Price entry"), stocked
-
-    def test_the_unlock_file(self) -> None:
-        """One unlock with an id of its own, for an installed technology, unlocks it."""
-        assert unlock_problems() == []
-        reused = UNLOCK.replace("prostheticsplus_regenerator", "combatimplants_homeandharbor")
-        assert has(unlock_problems(reused), "reuses the installed unlock id"), reused
-        assert has(unlock_problems(reused), "no registered TechnologyRecipeUnlock")
-        other = UNLOCK.replace('"sterilefacilities"', '"medicalfacilities"')
-        problems = unlock_problems(other)
-        assert has(problems, "technology 'medicalfacilities' is not one the installed game")
-        assert has(problems, "want 'sterilefacilities'")
-        missing = UNLOCK.replace("chestimplant_regenerator", "chestimplant_immunoenhancer")
-        problems = unlock_problems(missing)
-        assert has(problems, "does not unlock ['chestimplant_regenerator']"), problems
-        assert has(problems, "which is no item of the game or mod"), problems
-        assert has(unlock_problems(UNLOCK + UNLOCK), "defines this unlock id twice")
-        assert has(unlock_problems(entries=""), "no registered TechnologyRecipeUnlock")
-        assert has(
-            unlock_problems(UNLOCK.replace(' overrideidentifier="prostheticsplus_regenerator"', "")),
-            "needs an overrideidentifier of its own",
-        )
-        ungated = unlock_problems(change=lambda e: e.find("Fabricate").attrib.pop("requiresrecipe"))
-        assert has(ungated, "has no requiresrecipe, so it needs no unlock"), ungated
-        broken = unlock_problems(entries='<TechnologyRecipeUnlock file="%ModDir%/Research/none.xml" />')
-        assert has(broken, "cannot read the recipe unlocks"), broken
-
-    def test_the_index_reads_research(self) -> None:
-        """build_game_index reads the technologies and unlocks the filelists register."""
-        with tempfile.TemporaryDirectory() as tmp:
-            game = Path(tmp)
-            packages = game / "Content" / "ContentPackages"
-            packages.mkdir(parents=True)
-            (packages / "Vanilla.xml").write_text("<contentpackage />", encoding="utf-8")
-            dlc = game / "DLC" / "D"
-            (dlc / "R").mkdir(parents=True)
-            (dlc / "filelist.xml").write_text(
-                '<contentpackage name="D"><Technology file="%ModDir%/R/t.xml"/>'
-                '<TechnologyRecipeUnlock file="%ModDir%/R/u.xml"/>'
-                '<TechnologyRecipeUnlock file="%ModDir%/R/gone.xml"/></contentpackage>',
-                encoding="utf-8",
-            )
-            (dlc / "R" / "t.xml").write_text(
-                '<Technologies><Technology identifier="SterileFacilities"/>'
-                '<Override><Technology identifier="other"/></Override></Technologies>',
-                encoding="utf-8",
-            )
-            (dlc / "R" / "u.xml").write_text(
-                '<TechnologyRecipeUnlocks><TechnologyRecipeUnlock overrideidentifier="A" '
-                'technologyprefab="SterileFacilities"/></TechnologyRecipeUnlocks>',
-                encoding="utf-8",
-            )
-            index = engine.build_game_index(game)
-        assert index.technologies == {"sterilefacilities", "other"}
-        assert index.recipe_unlocks == {"a": "sterilefacilities"}
-        assert any("gone.xml" in str(path) for path, _ in index.unreadable)
-
-
-TAG_PLAYER = (
-    '<TagAction criteria="player" team="Team1" tag="ppplayer" '
-    'IgnoreIncapacitatedCharacters="false" />'
-)
-EVENT = (
-    '<ScriptedEvent identifier="prostheticsplus_regeneratorresearch" commonness="0">'
-    f"{TAG_PLAYER}"
-    '<CheckTechnologyAction TechnologyIdentifier="sterilefacilities"><Success>'
-    '<StatusEffectAction targettag="ppplayer">'
-    '<StatusEffect target="Character" unlockrecipe="chestimplant_regenerator" />'
-    "</StatusEffectAction></Success></CheckTechnologyAction></ScriptedEvent>"
-)
-EVENT_ENTRY = '<RandomEvents file="%ModDir%/Events/regeneratorresearch.xml" />'
-
-
-def event_problems(events: str = EVENT, entries: str = EVENT_ENTRY) -> list[str]:
-    """Return check_event's problems for a mod folder with these event prefabs.
-
-    Args:
-        events: The children of ``<EventPrefabs>`` in Events/regeneratorresearch.xml.
-        entries: The filelist's content entries.
-    """
-    defined = {REGEN: ("Items/chest.xml", copy.deepcopy(IMPLANTS[REGEN]), False)}
-    index = engine.GameIndex(items=stand_ins(), technologies={"sterilefacilities"})
-    with tempfile.TemporaryDirectory() as tmp:
-        mod = Path(tmp)
-        (mod / "Events").mkdir()
-        (mod / "Events" / "regeneratorresearch.xml").write_text(
-            f"<Randomevents><EventPrefabs>{events}</EventPrefabs></Randomevents>",
-            encoding="utf-8",
-        )
-        (mod / "filelist.xml").write_text(
-            f'<contentpackage name="P">{entries}</contentpackage>', encoding="utf-8"
-        )
-        return list(chest.check_event(defined, mod, mod, index))
-
-
-def lua_problems(source: str) -> list[str]:
-    """Return check_lua's problems for a mod folder with one Lua file."""
-    with tempfile.TemporaryDirectory() as tmp:
-        mod = Path(tmp)
-        (mod / "Lua" / "Autorun").mkdir(parents=True)
-        (mod / "Lua" / "Autorun" / "step.lua").write_text(source, encoding="utf-8")
-        return list(chest.check_lua(mod))
-
-
-class ResearchEventTest(unittest.TestCase):
-    """The event Lua/research.lua starts, and no DLC type in the mod's Lua."""
-
-    def test_the_event_id(self) -> None:
-        """The event is registered once under its id, with commonness 0."""
-        assert event_problems() == []
-        renamed = EVENT.replace("prostheticsplus_regeneratorresearch", "other")
-        assert has(event_problems(renamed), "no registered RandomEvents file defines"), renamed
-        assert has(event_problems(entries=""), "no registered RandomEvents file defines")
-        assert has(event_problems(EVENT + EVENT), "is defined 2 times")
-        common = event_problems(EVENT.replace('commonness="0"', 'commonness="1"'))
-        assert has(common, "commonness is 1, want 0"), common
-        assert has(event_problems(EVENT.replace(' commonness="0"', "")), "commonness is None")
-        broken = event_problems(entries='<RandomEvents file="%ModDir%/Events/none.xml" />')
-        assert has(broken, "cannot read the events"), broken
-
-    def test_the_technology(self) -> None:
-        """It asks for the gate's technology, which the installed game has."""
-        other = event_problems(EVENT.replace('"sterilefacilities"', '"medicalfacilities"'))
-        want = "technologies are ['medicalfacilities'], want ['sterilefacilities']"
-        assert has(other, want), other
-        assert has(other, "technology 'medicalfacilities' is not one the installed game"), other
-
-    def test_the_recipe(self) -> None:
-        """It unlocks the gated recipe the package defines, in the Success only."""
-        other = event_problems(EVENT.replace(REGEN, IMMUNO))
-        assert has(other, "want the gated ['chestimplant_regenerator']"), other
-        assert has(other, "which the package does not define"), other
-        outside = EVENT.replace(
-            "<CheckTechnologyAction",
-            '<StatusEffectAction targettag="ppplayer"><StatusEffect target="Character" '
-            'unlockrecipe="chestimplant_regenerator" /></StatusEffectAction>'
-            "<CheckTechnologyAction",
-        )
-        problems = event_problems(outside)
-        assert has(problems, "outside its CheckTechnologyAction's Success"), problems
-
-    def test_the_tags_match(self) -> None:
-        """The effect targets the tag the event's TagAction sets."""
-        moved = event_problems(EVENT.replace('targettag="ppplayer"', 'targettag="others"'))
-        assert has(moved, "targets 'others', which no TagAction of the event sets"), moved
-        twice = event_problems(EVENT.replace("<Check", TAG_PLAYER + "<Check"))
-        assert has(twice, "has 2 TagActions, want one"), twice
-        late = event_problems(
-            EVENT.replace(TAG_PLAYER, "").replace("</ScriptedEvent>", TAG_PLAYER + "</ScriptedEvent>")
-        )
-        assert has(late, "want the TagAction and then the CheckTechnologyAction"), late
-
-    def test_the_tag_waits_for_a_team1_player(self) -> None:
-        """Criteria player (a predicate that waits), team Team1, downed counted, no give-up."""
-        crew = event_problems(EVENT.replace('criteria="player"', 'criteria="crew"'))
-        assert has(crew, "TagAction criteria is 'crew', want 'player'"), crew
-        team = event_problems(EVENT.replace('team="Team1"', 'team="Any"'))
-        assert has(team, "TagAction team is 'any', want 'Team1'"), team
-        assert has(event_problems(EVENT.replace(' team="Team1"', "")), "team is '', want 'Team1'")
-        downed = event_problems(EVENT.replace('Characters="false"', 'Characters="true"'))
-        assert has(downed, "IgnoreIncapacitatedCharacters is 'true', want 'false'"), downed
-        gives_up = event_problems(
-            EVENT.replace('criteria="player"', 'criteria="player" ContinueIfNoTargetsFound="true"')
-        )
-        assert has(gives_up, 'sets ContinueIfNoTargetsFound="true"'), gives_up
-        waits = EVENT.replace('criteria="player"', 'criteria="player" ContinueIfNoTargetsFound="false"')
-        assert event_problems(waits) == []
-
-    def test_no_dlc_type_in_lua(self) -> None:
-        """Code naming HomeAndHarbor is named with its line; comments are not."""
-        code = 'local a = 1\nLuaUserData.RegisterType("HomeAndHarbor.ResearchManager")\n'
-        assert lua_problems(code) == [
-            "Lua/Autorun/step.lua:2: names HomeAndHarbor in code; the LuaCs sandbox "
-            "refuses every HomeAndHarbor type"
-        ]
-        comments = (
-            "-- HomeAndHarbor in a line comment\n--[[ HomeAndHarbor\nin a long comment ]]\n"
-            "--[==[ HomeAndHarbor ]==] local b = HomeAndHarbor\n"
-        )
-        assert lua_problems(comments) == [
-            "Lua/Autorun/step.lua:4: names HomeAndHarbor in code; the LuaCs sandbox "
-            "refuses every HomeAndHarbor type"
-        ]
-        assert list(chest.check_lua(PACKAGE)) == []
+        for identifier in (REGEN, IMMUNO):
+            for number, (change, message) in enumerate(cases):
+                with self.subTest(identifier=identifier, number=number):
+                    problems = medical_problems(identifier, change)
+                    assert has(problems, message), (message, problems)
+        for identifier in (INFUSER, WEAVE):
+            with self.subTest(identifier=identifier):
+                stocked = medical_problems(
+                    identifier,
+                    lambda e: ET.SubElement(e.find("Price"), "Price", storeidentifier=chest.STORE),
+                )
+                assert has(stocked, "has a store Price entry"), stocked
 
 
 class PackageTest(unittest.TestCase):
@@ -1266,7 +1053,8 @@ class PackageTest(unittest.TestCase):
             REGEN: ("Subdermal Regenerator", ("heals", "bleeding", "burns", "Sterile Facilities")),
             IMMUNO: (
                 "Subdermal Immuno-Enhancer",
-                ("broad-spectrum antibiotics", "infected wounds", "husk", "alcohol"),
+                ("broad-spectrum antibiotics", "infected wounds", "husk", "alcohol",
+                 "Sterile Facilities"),
             ),
             INFUSER: ("Tracheal Calyxanide Infuser", ("throat", "Calyxanide", "husk")),
             WEAVE: (
@@ -1294,7 +1082,7 @@ class PackageTest(unittest.TestCase):
         for entry in (
             ("Item", "%ModDir%/Items/chest.xml"),
             ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
-            ("RandomEvents", "%ModDir%/Events/regeneratorresearch.xml"),
+            ("RandomEvents", "%ModDir%/Events/research.xml"),
         ):
             assert entry in files, entry
             assert entry in check_xml.REGISTERED_FILES, entry
@@ -1316,11 +1104,8 @@ class InstalledGameTest(unittest.TestCase):
         assert list(chest.check_part(defined, GAME_DIR, PACKAGE, self.index, set())) == []
         merged = chest.original("bodyarmordescendant", self.index)
         assert merged is not None and merged.get("category") == "Equipment"
-        # The gate's research, the store and the DLC's own unlock ids, from the install.
-        assert chest.UNLOCK_TECHNOLOGY in self.index.technologies
+        # The gated implants' store, from the install.
         assert chest.STORE in self.index.stores
-        assert len(self.index.recipe_unlocks) >= 13
-        assert chest.UNLOCK_ID not in self.index.recipe_unlocks
 
     def test_installed_effects(self) -> None:
         """The effects the medical implants copy, as the installed game defines them."""
@@ -1355,41 +1140,23 @@ class InstalledGameTest(unittest.TestCase):
         )
 
     def test_only_chest(self) -> None:
-        """``--only chest`` passes a package of the implants alone, and bites."""
+        """``--only chest`` passes a package of the implants alone, and bites (the research
+        gates' rules span parts and run on the whole package only: test_research.py)."""
         with tempfile.TemporaryDirectory() as tmp:
             mod = Path(tmp) / "Chest"
             (mod / "Items").mkdir(parents=True)
             (mod / "Texts").mkdir()
-            (mod / "Research").mkdir()
-            (mod / "Events").mkdir()
             shutil.copy(PACKAGE / "Items" / "chest.xml", mod / "Items")
             shutil.copy(PACKAGE / "Texts" / "English.xml", mod / "Texts")
-            shutil.copy(PACKAGE / "Research" / "recipeunlocks.xml", mod / "Research")
-            shutil.copy(PACKAGE / "Events" / "regeneratorresearch.xml", mod / "Events")
             (mod / "filelist.xml").write_text(
                 '<contentpackage name="Chest">'
-                '<Dependency steamappids="3714450" isoptional="false" order="Above"/>'
                 '<Item file="%ModDir%/Items/chest.xml"/>'
-                f"{UNLOCK_ENTRY}{EVENT_ENTRY}"
                 '<Text file="%ModDir%/Texts/English.xml"/></contentpackage>',
                 encoding="utf-8",
             )
             args = [str(mod), "--game-dir", str(GAME_DIR), "--only", "chest"]
             with contextlib.redirect_stdout(io.StringIO()):
                 assert check_xml.main(args) == 0
-            unlocks = mod / "Research" / "recipeunlocks.xml"
-            original_unlocks = unlocks.read_text(encoding="utf-8")
-            unlocks.write_text(
-                original_unlocks.replace(
-                    '"prostheticsplus_regenerator"', '"combatimplants_homeandharbor"'
-                ),
-                encoding="utf-8",
-            )
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                assert check_xml.main(args) == 1
-            assert "reuses the installed unlock id combatimplants_homeandharbor" in out.getvalue()
-            unlocks.write_text(original_unlocks, encoding="utf-8")
             path = mod / "Items" / "chest.xml"
             text = path.read_text(encoding="utf-8")
             path.write_text(

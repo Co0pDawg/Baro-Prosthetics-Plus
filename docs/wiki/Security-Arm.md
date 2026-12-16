@@ -15,8 +15,8 @@ It includes a built-in stun baton, a flashlight, and (with LuaCs) a weapon mount
 
 ## How to get it
 
-- **Buy:** Not sold in stores. Can be sold for a base price of 900 marks (store adjusts price).
-- **Fabricate:** Made at a **Fabricator (Descendants)** with no research needed.
+- **Buy:** Since 1.0.6 sold by the **Descendant Arms Dealer**, as the DLC's Harpoon Gun Arm: base price 900 marks (store adjusts price), at least 2 stocked once your Descendants reputation is 40 or higher. Not run in game.
+- **Fabricate:** Made at a **Fabricator (Descendants)** once your campaign finishes the Home & Harbor **Combat Cybernetics** outpost research (since 1.0.6; [Chest Implants](Chest-Implants.md#research-gates-106) explains the gates, the research step for old campaigns and `pp_research`). Outside a campaign nothing unlocks the recipe. Not run in game.
   - Ingredients: 3 Titanium-Aluminum Alloy, 2 Steel Bar, 1 Stun Baton.
   - Skill: Weapons 50 (base time 20 seconds; faster above 50, slower below, and higher skill raises [Quality](Quality.md)).
 - **Deconstruct:** 15 seconds into 2 Titanium-Aluminum Alloy and 1 Steel Bar.

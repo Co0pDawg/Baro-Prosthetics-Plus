@@ -51,7 +51,7 @@ FILES = (
     ("Item", "%ModDir%/Items/chest.xml"),
     ("Item", "%ModDir%/Items/steamcannonarm.xml"),
     ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
-    ("RandomEvents", "%ModDir%/Events/regeneratorresearch.xml"),
+    ("RandomEvents", "%ModDir%/Events/research.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 LINES = [f'  <{tag} file="{file}" />' for tag, file in FILES]

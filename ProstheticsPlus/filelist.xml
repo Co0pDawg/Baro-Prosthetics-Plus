@@ -12,6 +12,6 @@
   <Item file="%ModDir%/Items/legs.xml" />
   <Item file="%ModDir%/Items/chest.xml" />
   <TechnologyRecipeUnlock file="%ModDir%/Research/recipeunlocks.xml" />
-  <RandomEvents file="%ModDir%/Events/regeneratorresearch.xml" />
+  <RandomEvents file="%ModDir%/Events/research.xml" />
   <Text file="%ModDir%/Texts/English.xml" />
 </contentpackage>

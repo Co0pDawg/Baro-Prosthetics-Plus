@@ -22,8 +22,8 @@
     Motor placement: candidate B of the render (behind the calf), crop 10,302,26,56, origin 0.92,0.51.
     tests/check_xml.py pins every copied part against the installed DLC legs and the motor crop inside the strip.
     Tinted warm grey 225,205,170,255 so it tells apart from the DLC legs.
-    Fabricate: at the descendant fabricator, 20 s, medical 50, no requiresrecipe, as this package's Medic Arm
-    (Items/medicarm.xml), from one Descendant leg and one scooter leg, by identifier, at full condition
+    Fabricate: at the descendant fabricator, 20 s, medical 50, no requiresrecipe (the Descendant leg it takes is
+    behind the DLC's research), from one Descendant leg and one scooter leg, by identifier, at full condition
     (ItemPrefab.cs:322-323). A battery inside the scooter leg drops loose at the fabricator (Fabricator.cs:446-458).
     The Wearables keep the scooter leg's battery RequiredItem, so both StatValues (MovementSpeed and SwimmingSpeed)
     apply only while a charged battery is inside (Character.cs:6608); the damage modifier does not depend on it.

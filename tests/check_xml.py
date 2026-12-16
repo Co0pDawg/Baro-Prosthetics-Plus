@@ -12,15 +12,16 @@ defaults to the ``ProstheticsPlus`` folder next to this script's folder.
 ``--only chest`` runs one
 part's rules on a package that holds only that part, without the bundle checks or the arm light's rules
 (which span every arm, so they run only on the whole package). The Steam Cannon Arm's rules
-have no ``--only`` either: the arm is compared with the DLC weapon arms' Flamer Arm.
+have no ``--only`` either: the arm is compared with the DLC weapon arms' Flamer Arm. Nor have
+the research gates' rules, which span the medic arms, the Security Arm and the chest implants.
 
 The engine (how the game reads the files) is ``checks/engine.py``; each arm's rules
 are ``checks/utility_arm.py``, ``checks/medic_arm.py``, ``checks/diver_arm.py`` and
 ``checks/security_arm.py``, the DLC weapon arms' ``checks/descendant_arms.py``, and the
 arm light's (shared by every arm)
 ``checks/arm_light.py``, and the eye items', the scooter leg's and the chest implants'
-``checks/eyes.py``, ``checks/legs.py`` and ``checks/chest.py``, and the Steam Cannon Arm's
-``checks/steam_cannon.py``.
+``checks/eyes.py``, ``checks/legs.py`` and ``checks/chest.py``, the Steam Cannon Arm's
+``checks/steam_cannon.py``, and the research gates' ``checks/research.py``.
 Checks, against the real game and Home & Harbor DLC files:
 
 1. every mod XML file parses, every filelist content entry has a ``file`` that
@@ -69,12 +70,14 @@ Checks, against the real game and Home & Harbor DLC files:
    (``checks/chest.py``: slots, protection at two thirds of the installed originals',
    limbs, the port and its glow, recipe, price, loot and tint; the medical implants'
    effects against the installed afflictions Vanilla.xml registers and the installed
-   antibiotics; the Subdermal Regenerator's research gate, its recipe unlock against the
-   installed technologies and unlock ids, and its store entry) and the Steam Cannon Arm's
+   antibiotics; the gated implants' store entry) and the Steam Cannon Arm's
    (``checks/steam_cannon.py``: the arm against the mod's Flamer Arm, its recipe, price
    and ingredient header; the cannon merged onto the installed Prototype Steam Cannon,
    every vanilla status effect kept, its range, burn and no fire, fuel only, and the DLC
-   arm flamer's hold and look);
+   arm flamer's hold and look) and the research gates' (``checks/research.py``: one table
+   of the gated items by DLC technology; each gated item's ``requiresrecipe``, the recipe
+   unlocks against the installed technologies and unlock ids, and the research event's
+   checks, one per technology);
 7. the bundle: the filelist is named ``Prosthetics Plus``, lists the old package
    names ``Prosthetic Arms Plus`` (this package's development name), ``Utility Arm
    Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
@@ -110,6 +113,7 @@ from checks import (
     eyes,
     legs,
     medic_arm,
+    research,
     security_arm,
     steam_cannon,
     utility_arm,
@@ -156,7 +160,7 @@ REGISTERED_FILES = (
     ("Item", "%ModDir%/Items/chest.xml"),
     ("Item", "%ModDir%/Items/steamcannonarm.xml"),
     ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
-    ("RandomEvents", "%ModDir%/Events/regeneratorresearch.xml"),
+    ("RandomEvents", "%ModDir%/Events/research.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 
@@ -218,6 +222,9 @@ STEAM_CANNON = Part(
     steam_cannon.OVERRIDE_IDS,
     steam_cannon.check_part,
 )
+RESEARCH = Part(
+    "research", research.REQUIRED_IDS, research.OVERRIDE_IDS, research.check_part
+)
 PARTS = (
     UTILITY_ARM,
     MEDIC_ARM,
@@ -229,6 +236,7 @@ PARTS = (
     LEGS,
     CHEST,
     STEAM_CANNON,
+    RESEARCH,
 )
 
 
@@ -245,7 +253,7 @@ def check_package(
         game_dir: The Barotrauma install folder.
         mod_dir: The content package folder (holds filelist.xml).
         index: The game index from :func:`build_game_index`.
-        parts: The parts whose rules run (default: all ten).
+        parts: The parts whose rules run (default: all eleven).
         bundle: Whether to run the bundle checks (check 7).
 
     Returns:
@@ -563,7 +571,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--only",
-        choices=[part.name for part in PARTS if part not in (ARM_LIGHT, STEAM_CANNON)],
+        choices=[
+            part.name for part in PARTS if part not in (ARM_LIGHT, STEAM_CANNON, RESEARCH)
+        ],
         help="run one part's rules on a package of that part alone, without the "
         "bundle checks",
     )

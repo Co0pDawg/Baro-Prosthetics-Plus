@@ -10,6 +10,7 @@ a copy and expects that rule's message.
 """
 
 import copy
+import dataclasses
 import os
 import sys
 import unittest
@@ -298,9 +299,9 @@ class InstalledGameTest(unittest.TestCase):
         )
         assert has(problems, "RequiredSkill is [('medical', '50')]")
         problems = self.broken(
-            lambda a: a.find("Fabricate").set("requiresrecipe", "true")
+            lambda a: a.find("Fabricate").attrib.pop("requiresrecipe")
         )
-        assert has(problems, "requiresrecipe is true")
+        assert has(problems, 'needs requiresrecipe="true"; the combatimplants research')
         problems = self.broken(
             lambda a: a.find("Fabricate").set("suitablefabricators", "fabricator")
         )
@@ -322,17 +323,33 @@ class InstalledGameTest(unittest.TestCase):
         assert has(problems, "Deconstruct time differs")
 
     def test_price_store_and_loot(self) -> None:
-        """900 (Medic Arm + baton), sold nowhere, never loot."""
+        """900 (Medic Arm + baton), the installed Harpoon Gun Arm's store entry, never loot."""
         problems = self.broken(lambda a: a.find("Price").set("baseprice", "1000"))
         assert has(problems, "want one Price with baseprice 900")
-        problems = self.broken(lambda a: a.find("Price").set("sold", "true"))
-        assert has(problems, 'its Price needs sold="false"')
-        problems = self.broken(
-            lambda a: a.find("Price").append(
-                ET.Element("Price", storeidentifier="merchantarmory")
-            )
+        not_like = "its Price is not the installed prostheticharpoongun's store entry"
+        cases = (
+            (lambda a: a.find("Price").set("sold", "false"), "@sold"),
+            (lambda a: a.find("Price/Price").set("storeidentifier", "merchantarmory"),
+             '@storeidentifier: "merchantarmory" vs "merchantarmorydescendants"'),
+            (lambda a: a.find("Price/Price/Reputation").set("min", "20"), '@min: "20" vs "40"'),
+            (lambda a: a.find("Price/Price").set("minavailable", "1"), '@minavailable: "1" vs "2"'),
+            (lambda a: a.find("Price").remove(a.find("Price/Price")), "0 child elements vs 1"),
+            (lambda a: a.find("Price").attrib.pop("requiredfaction"), "@requiredfaction"),
+            (lambda a: a.append(ET.Element("Price", baseprice="900")), "2 Price elements"),
         )
-        assert has(problems, "has a store Price entry")
+        for number, (change, message) in enumerate(cases):
+            with self.subTest(number=number):
+                problems = self.broken(change)
+                assert has(problems, not_like) and has(problems, message), problems
+        harpoon = copy.deepcopy(self.index.items[security_arm.STORE_LIKE])
+        harpoon.find("Price/Price/Reputation").set("min", "50")
+        update = dataclasses.replace(
+            self.index, items={**self.index.items, security_arm.STORE_LIKE: harpoon}
+        )
+        problems = list(
+            security_arm.check_part(self.defined(), GAME_DIR, PACKAGE, update, TEXT_KEYS)
+        )
+        assert has(problems, '@min: "40" vs "50"'), problems
         problems = self.broken(
             lambda a: a.find("PreferredContainer").set("spawnprobability", "0.1")
         )

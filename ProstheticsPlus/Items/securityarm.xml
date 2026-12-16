@@ -6,8 +6,15 @@
     Modes: 0 bare hand, 1 stun baton (securityarm_stunbaton below), 2 flashlight (the shared armflashlight,
     Items/armlight.xml), and 3 the mounted weapon while one is mounted. With LuaCs a saved arm without the flashlight
     gets it from the upgrade step (Lua/core.lua) in its own slot. The hand shows in every mode and holds the
-    tool. No PreferredContainer has a spawnprobability, so it never spawns as loot; sold="false" and no store entry,
-    so no store sells it. Base price: the Medic Arm's 700 plus the stun baton's 200.
+    tool. No PreferredContainer has a spawnprobability, so it never spawns as loot. Base price: the Medic Arm's 700
+    plus the stun baton's 200.
+    Research gate (1.0.6): requiresrecipe="true". The DLC's Combat Cybernetics research (combatimplants, the one
+    that unlocks its weapon arms) unlocks the recipe through this mod's own unlock prefab (Research/recipeunlocks.xml,
+    id prostheticsplus_securityarm); it adds to the DLC's unlocks and replaces none. A campaign that finished the
+    research before 1.0.6 gets the recipe from the Lua research step (Lua/research.lua and Events/research.xml).
+    Outside a campaign nothing unlocks it. Sold by the Descendants' armory merchant with the DLC Harpoon Gun Arm's
+    store entry (DLC Prosthetics.xml:621-625, the same base price 900): from reputation 40, two in stock, so a
+    campaign without the research or without Lua can still buy one.
     The arm light (Lua/armlight.lua): the stun baton carries a glow, and each Wearable's forearm sprite holds the
     arm's own glow, lit in the bare hand, fed by the flashlight's battery. A mounted weapon gets no light: with it
     out in the hand, the arm stays dark too.
@@ -35,8 +42,12 @@
     <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="0,2"/>
     <Sprite texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,22,72" depth="0.6"/>
     <Body radius="8" height="60" density="15"/>
-    <Price baseprice="900" sold="false"/>
-    <Fabricate suitablefabricators="descendantfabricator" requiredtime="20">
+    <Price baseprice="900" requiredfaction="descendants">
+      <Price storeidentifier="merchantarmorydescendants" minavailable="2">
+        <Reputation faction="descendants" min="40"/>
+      </Price>
+    </Price>
+    <Fabricate suitablefabricators="descendantfabricator" requiredtime="20" requiresrecipe="true">
       <RequiredSkill identifier="weapons" level="50"/>
       <RequiredItem identifier="titaniumaluminiumalloy" amount="3" />
       <RequiredItem identifier="steel" amount="2" />

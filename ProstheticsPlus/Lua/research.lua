@@ -1,19 +1,20 @@
--- Prosthetics Plus research step (1.0.6): a campaign that finished the Sterile Facilities research before this
--- version learns the Subdermal Regenerator's recipe. Loaded by Lua/Autorun/init.lua; its state is
+-- Prosthetics Plus research step (1.0.6): a campaign that finished one of three Home & Harbor researches before
+-- this version learns the recipes 1.0.6 put behind it. Loaded by Lua/Autorun/init.lua; its state is
 -- ProstheticsPlus.Research. Where the game is authoritative only (single player, a server process).
 -- Read from the source, not run in game.
 --
--- Why: 1.0.6 gates the Regenerator's recipe (Items/chest.xml, requiresrecipe) behind Sterile Facilities with a
--- recipe unlock of its own (Research/recipeunlocks.xml). The DLC unlocks a technology's recipes once, when the
--- research finishes, so a campaign that finished it earlier never gets this one. Without LuaCs such a campaign
--- cannot craft the Regenerator and must buy it (the Descendant medical store sells it); outside a campaign nothing
--- unlocks it.
+-- Why: 1.0.6 gates four recipes (requiresrecipe) behind DLC researches with recipe unlocks of its own
+-- (Research/recipeunlocks.xml): Sterile Facilities the Subdermal Regenerator and the Subdermal Immuno-Enhancer
+-- (Items/chest.xml), Cybernetic Enhancement the Medic Arm (Items/medicarm.xml), Combat Cybernetics the Security Arm
+-- (Items/securityarm.xml). The DLC unlocks a technology's recipes once, when the research finishes, so a campaign
+-- that finished one earlier never gets these. Without LuaCs such a campaign cannot craft them and must buy them
+-- (the Descendant medical and armory merchants sell them); outside a campaign nothing unlocks them.
 --
 -- How: Lua cannot reach the DLC's research. With C# scripting off (the LuaCs default) LuaUserData is the sandboxed
 -- service, which registers only Barotrauma.* types (SafeLuaUserDataService.cs:74-106), so no HomeAndHarbor type is
--- named here. Instead the step starts the mod's scripted event prostheticsplus_regeneratorresearch
--- (Events/regeneratorresearch.xml): it waits for a Team1 player, asks the DLC's CheckTechnologyAction whether
--- Sterile Facilities is finished and, if so, a StatusEffect unlocks the recipe for that player's team.
+-- named here. Instead the step starts the mod's scripted event prostheticsplus_research (Events/research.xml): it
+-- waits for a Team1 player, then asks the DLC's CheckTechnologyAction about each of the three researches in turn
+-- and, for each one finished, a StatusEffect unlocks its recipes for that player's team.
 --
 -- Engine facts it relies on (Barotrauma 1.15.40.0, LuaCs and the Home & Harbor plugin source):
 --   * EventManager.TryTriggerEvent(Identifier id, Identifier tag, ContentPackage callingPackage = null) finds the
@@ -35,11 +36,12 @@
 --
 -- What it does: round start (and load when a round is already running: a Lua reload mid-round) arms the step;
 -- the next think starts the event once for that round, in a campaign only. Outside a campaign it does nothing. A
--- research finished later in the round unlocks the recipe through the DLC's own loop; the step does not poll it.
+-- research finished later in the round unlocks the recipes through the DLC's own loop; the step does not poll it.
 --
 -- The console command pp_research prints what the step sees: whether the event is loaded, whether it started this
--- round (handed to the game's event queue; Lua does not see it run), and whether the recipe is unlocked for the
--- asking character. Lua cannot see the research itself, so it does not show it. It starts and unlocks nothing.
+-- round (handed to the game's event queue; Lua does not see it run), and whether each of the four recipes is
+-- unlocked for the asking character. Lua cannot see the researches themselves, so it does not show them. It starts
+-- and unlocks nothing.
 --
 -- Starting the event and the hooks are wrapped: a failure (or the event missing) logs "research step off: <error>"
 -- once and turns the step off for the session. The command is wrapped on its own: one that cannot be added logs its
@@ -49,14 +51,20 @@ local PAP = ProstheticsPlus
 local R = PAP.Research or {}
 PAP.Research = R
 
-R.EVENT = "prostheticsplus_regeneratorresearch"
-R.RECIPE = "chestimplant_regenerator"
+R.EVENT = "prostheticsplus_research"
+-- The recipes the event unlocks, in the order pp_research reports them: { item id, name }.
+R.RECIPES = {
+    { "chestimplant_regenerator", "Subdermal Regenerator" },
+    { "chestimplant_immunoenhancer", "Subdermal Immuno-Enhancer" },
+    { "medicarmprosthetic", "Medic Arm" },
+    { "securityarmprosthetic", "Security Arm" },
+}
 R.IDENTIFIER_TYPE = "Barotrauma.Identifier"
 R.EVENT_SET_TYPE = "Barotrauma.EventSet"
 R.COMMAND = "pp_research"
-R.COMMAND_HELP = "pp_research: shows whether the Regenerator research event is loaded, whether it started this"
-    .. " round (the game has it queued) and whether the Subdermal Regenerator's recipe is unlocked for you. Lua cannot"
-    .. " see the Sterile Facilities research itself. Changes nothing."
+R.COMMAND_HELP = "pp_research: shows whether the research event is loaded, whether it started this round (the"
+    .. " game has it queued) and whether each recipe it unlocks (Subdermal Regenerator, Subdermal Immuno-Enhancer,"
+    .. " Medic Arm, Security Arm) is unlocked for you. Lua cannot see the researches themselves. Changes nothing."
 R.HOOK_THINK = "ProstheticsPlus.researchThink"
 R.HOOK_ROUND_START = "ProstheticsPlus.researchRoundStart"
 R.HOOK_ROUND_END = "ProstheticsPlus.researchRoundEnd"
@@ -105,7 +113,7 @@ function R.start_event()
         R.started = true
         if not R.logged then
             R.logged = true
-            PAP.Log("research step: started the Regenerator check (" .. R.EVENT .. ")")
+            PAP.Log("research step: started the research check (" .. R.EVENT .. ")")
         end
     end)
     if not ok then R.fail(err) end
@@ -134,22 +142,26 @@ local function yes_no(value)
     return value and "yes" or "no"
 end
 
--- What the step sees, for `character` (nil: no character, so "unlocked" is unknown). Never raises.
+-- What the step sees, for `character` (nil: no character, so each "unlocked" is unknown). Never raises.
 function R.report(character)
     if R.enabled ~= true then return R.COMMAND .. ": the research step is off" end
     local ok, reply = pcall(function()
         local session = campaign_session()
-        if session == nil then return R.COMMAND .. ": not in a campaign; nothing unlocks the Regenerator here" end
+        if session == nil then return R.COMMAND .. ": not in a campaign; nothing unlocks these recipes here" end
         local types = R.reach()
         local found = types.event_set.GetEventPrefab(types.identifier(R.EVENT)) ~= nil
-        local unlocked
-        if character ~= nil then
-            unlocked = session.HasUnlockedRecipe(character, types.identifier(R.RECIPE)) == true
+        local recipes = {}
+        for _, recipe in ipairs(R.RECIPES) do
+            local unlocked
+            if character ~= nil then
+                unlocked = session.HasUnlockedRecipe(character, types.identifier(recipe[1])) == true
+            end
+            recipes[#recipes + 1] = recipe[2] .. " " .. yes_no(unlocked)
         end
         return R.COMMAND .. ": event loaded: " .. yes_no(found)
             .. "; this round: " .. (R.started and "started" or "not started")
-            .. "; Subdermal Regenerator recipe unlocked: " .. yes_no(unlocked)
-            .. " (Lua cannot see the research itself)"
+            .. "; recipes unlocked: " .. table.concat(recipes, ", ")
+            .. " (Lua cannot see the researches themselves)"
     end)
     if not ok then return R.COMMAND .. ": failed: " .. tostring(reply) end
     return reply
@@ -214,8 +226,8 @@ function R.install(authoritative)
     end
     R.enabled = true
     add_command()
-    PAP.Log("research step on (v" .. PAP.VERSION .. "): an old campaign with Sterile Facilities learns the"
-        .. " Subdermal Regenerator recipe through the event " .. R.EVENT)
+    PAP.Log("research step on (v" .. PAP.VERSION .. "): an old campaign that finished a gating research learns"
+        .. " its recipes through the event " .. R.EVENT)
     local read, running = pcall(function() return Game.RoundStarted == true end)
     if read and running then R.begin_round() end
 end

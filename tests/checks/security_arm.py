@@ -31,12 +31,14 @@ built-in tool, the baton's glow) is checked by ``checks/arm_light.py``:
   separate entries, no ``RightHand+LeftHand`` entry, so it is one-handed), not a hand
   locker (handcuffs) and not a stun baton (the arm has one); no installed item uses a
   listed identifier as a tag (a Containable's ``items`` also matches tags);
-* it is not loot (no PreferredContainer with a spawn probability or an amount), no
-  store sells it (one Price, ``sold="false"``, no store entry) and its base price is
-  the Medic Arm's plus the installed stun baton's; it is made at the Medic Arm's
-  fabricator in the Medic Arm's time without ``requiresrecipe``, with one
-  RequiredSkill (weapons 50), from exactly ``INGREDIENTS`` by identifier; it
-  deconstructs into exactly ``DECONSTRUCT`` in the Medic Arm's time;
+* it is not loot (no PreferredContainer with a spawn probability or an amount); its
+  base price is the Medic Arm's plus the installed stun baton's, and its one Price
+  equals the installed ``STORE_LIKE`` (the DLC's Harpoon Gun Arm, same base price)'s:
+  the Descendant armory, its reputation and stock; it is made at the Medic Arm's
+  fabricator in the Medic Arm's time with ``requiresrecipe`` (``checks/research.py``
+  ``GATES`` gates it), with one RequiredSkill (weapons 50), from exactly
+  ``INGREDIENTS`` by identifier; it deconstructs into exactly ``DECONSTRUCT`` in the
+  Medic Arm's time;
 * its texts: name and description of the arm and the baton, the wheel's names of
   modes 1 and 2, and none for mode 3 (the frozen wheel then shows the weapon's own
   name, Lua/armwheel.lua: ``text(...) or tostring(tool.Name)``);
@@ -56,6 +58,7 @@ from pathlib import Path
 
 from checks.arm_light import strip_beams, undo_arm_glows
 from checks.quality import check_quality
+from checks.research import check_gated_recipe
 from checks.diver_arm import LOOT_ATTRIBUTES, check_icon, without_paths
 from checks.engine import (
     HOLDABLE_TYPES,
@@ -73,7 +76,6 @@ from checks.engine import (
     set_attr,
     sprite_mode,
     split_list,
-    store_ids,
 )
 from checks.medic_arm import (
     ARM_ID as MEDIC_ARM_ID,
@@ -106,6 +108,8 @@ MOUNT_IDS = (
 )
 TINT = "235,195,190,255"
 DLC_ARM_ID = "armbladeprosthetic"
+# The installed DLC arm whose store entry (Price) the arm copies.
+STORE_LIKE = "prostheticharpoongun"
 # What the arm copies from the DLC arm blade's look, compared element by element.
 LOOK_PARTS = ("Sprite", "InventoryIcon", "Body")
 # The DLC arm blade's shown hand, which every mode's hand sprite copies.
@@ -449,11 +453,18 @@ def check_trade(
             f"({MEDIC_ARM_ID} {medic_price} + {VANILLA_BATON} {baton_price}), found "
             f"{len(prices)} Price(s), baseprice {mine}"
         )
-    stores = sorted(set(store_ids(arm)))
-    if stores or any(children(price, "Price") for price in prices):
-        yield f"{label}: has a store Price entry {stores}; no store may sell it"
-    if any((attr(price, "sold") or "").strip().lower() != "false" for price in prices):
-        yield f'{label}: its Price needs sold="false"'
+    like = index.items.get(STORE_LIKE)
+    theirs = children(like, "Price") if like is not None else []
+    if len(theirs) != 1:
+        yield f"{label}: the installed game has no one {STORE_LIKE} Price to sell it like"
+    else:
+        difference = diff_elements(prices[0], theirs[0]) if len(prices) == 1 else None
+        if len(prices) != 1 or difference is not None:
+            yield (
+                f"{label}: its Price is not the installed {STORE_LIKE}'s store entry: "
+                f"{difference or f'{len(prices)} Price elements'}"
+            )
+    yield from check_gated_recipe(arm, ARM_ID, label)
     medic_recipe = children(medic, "Fabricate") if medic is not None else []
     recipes = children(arm, "Fabricate")
     if len(recipes) != 1 or len(medic_recipe) != 1:
@@ -466,8 +477,6 @@ def check_trade(
                     f"{label}: Fabricate {name} is {attr(recipe, name)}, the Medic "
                     f"Arm's is {attr(medic_recipe[0], name)}"
                 )
-        if is_true(attr(recipe, "requiresrecipe")):
-            yield f"{label}: requiresrecipe is true; the Medic Arm's recipe has none"
         skills = [
             (attr(s, "identifier"), attr(s, "level"))
             for s in children(recipe, "RequiredSkill")
