@@ -340,7 +340,7 @@ test("the event missing (TryTriggerEvent false): one off line, the step off, not
     world.event_loaded = false
     round(5)
     eq("one try", #world.triggers, 1)
-    eq("off line", logged("[ProstheticsPlus] research step off: the event " .. EVENT .. " is not loaded"), 1)
+    eq("off line", logged("[ProstheticsPlus] research step off: the event " .. EVENT .. " could not be started"), 1)
     eq("off", R.enabled, false)
     round_end()
     round(5)

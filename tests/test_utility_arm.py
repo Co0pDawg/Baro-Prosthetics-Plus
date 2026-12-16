@@ -663,7 +663,7 @@ class DriftTest(unittest.TestCase):
 
 class IntendedChangesTest(unittest.TestCase):
     """The drift check undoes exactly the intended changes: capacity 6, the three added
-    ids, the three added mode sprites; the arm carries no light of its own."""
+    ids, the three added mode sprites, and the arm's two pinned glows (this fixture has none)."""
 
     def drift(self, mod_arm: str, dlc_arm: str | None = None) -> list[str]:
         """Return check_drift's problems for a fixture override and DLC arm."""

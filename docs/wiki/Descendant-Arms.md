@@ -97,7 +97,8 @@ A new arm: the Flamer Arm Prosthetic above, rebuilt around a vanilla **Prototype
 | Damage per hit | 1.25 burn, and sets the target burning | 1.5 burn, no burning | The vanilla steam cannon's values |
 | Fires started | Yes, sometimes | Never | The vanilla steam cannon starts no fires |
 | Range | 500 | 500 | Same |
-| Fuel per use | 25 from a welding fuel tank | 10 | The vanilla steam cannon's values |
+| Fuel per use | 25 from a welding fuel tank | 10 from a welding fuel tank | The vanilla steam cannon's values |
+| Incendium fuel tank | Accepted | Accepted: 2 per use, 3.0 more burn and a 10% chance of a short stun | The vanilla steam cannon's values |
 | Oxygen tank | Not accepted | Not accepted | The arm takes welding fuel only, so the steam cannon's oxygen tank explosion cannot happen |
 
 **Quality** changes nothing on the steam cannon, as on the Flamer Arm: neither the vanilla steam cannon nor the flamer has quality stats.

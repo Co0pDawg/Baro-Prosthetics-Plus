@@ -28,9 +28,11 @@ builds it (merged onto the installed ``CANNON_BASE``):
 * every StatusEffect of every installed ``CANNON_BASE`` component survives unchanged (a
   variant child merges into the parent's child of the same name and index, so an effect
   added to its RepairTool would replace one of the parent's: the bug 1.0.5 fixed);
-* its one RepairTool keeps ``PINNED`` (range, burn damage, no fire), each equal to the
+* its one RepairTool keeps ``PINNED`` (range, ballast flora damage, no fire), each equal to the
   installed ``CANNON_BASE``'s, has no ``usablein`` (it works underwater) and no
   RequiredSkill (no skill check, as the DLC arm flamer);
+* it shows its own description (``descriptionidentifier``) and is not offered as extra
+  cargo (``allowasextracargo``, true on ``CANNON_BASE``), where it would come without the arm;
 * its containers accept only ``FUEL`` (no oxygen tank, so the oxygen explosions never
   fire);
 * its Holdable's attributes, and its Sprite's and InventoryIcon's texture, drawn area
@@ -198,6 +200,13 @@ def check_cannon(
     if merged is None:
         yield f"{label}: cannot build it on {CANNON_BASE}"
         return
+    if (attr(merged, "descriptionidentifier") or "").lower() != TOOL_ID:
+        yield (
+            f"{label}: descriptionidentifier is {attr(merged, 'descriptionidentifier')!r}, want "
+            f"{TOOL_ID!r}: the game would show {CANNON_BASE}'s description"
+        )
+    if (attr(merged, "allowasextracargo") or "").lower() != "false":
+        yield f"{label}: allowasextracargo is not false; servers could pick it without the arm"
     label = f"{label} (merged onto {CANNON_BASE})"
     yield from check_tool(merged, label)
     yield from check_icon(merged, label)

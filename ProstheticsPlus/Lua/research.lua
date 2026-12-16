@@ -38,11 +38,12 @@
 -- research finished later in the round unlocks the recipe through the DLC's own loop; the step does not poll it.
 --
 -- The console command pp_research prints what the step sees: whether the event is loaded, whether it started this
--- round, and whether the recipe is unlocked for the asking character. Lua cannot see the research itself, so it
--- does not show it. It starts and unlocks nothing.
+-- round (handed to the game's event queue; Lua does not see it run), and whether the recipe is unlocked for the
+-- asking character. Lua cannot see the research itself, so it does not show it. It starts and unlocks nothing.
 --
--- Every engine call, the hooks and the command are wrapped: a failure (or the event missing) logs
--- "research step off: <error>" once and turns the step off for the session. The other features do not depend on it.
+-- Starting the event and the hooks are wrapped: a failure (or the event missing) logs "research step off: <error>"
+-- once and turns the step off for the session. The command is wrapped on its own: one that cannot be added logs its
+-- own line, one that fails answers so, and the step stays on. The other features do not depend on any of it.
 
 local PAP = ProstheticsPlus
 local R = PAP.Research or {}
@@ -54,8 +55,8 @@ R.IDENTIFIER_TYPE = "Barotrauma.Identifier"
 R.EVENT_SET_TYPE = "Barotrauma.EventSet"
 R.COMMAND = "pp_research"
 R.COMMAND_HELP = "pp_research: shows whether the Regenerator research event is loaded, whether it started this"
-    .. " round and whether the Subdermal Regenerator's recipe is unlocked for you. Lua cannot see the Sterile"
-    .. " Facilities research itself. Changes nothing."
+    .. " round (the game has it queued) and whether the Subdermal Regenerator's recipe is unlocked for you. Lua cannot"
+    .. " see the Sterile Facilities research itself. Changes nothing."
 R.HOOK_THINK = "ProstheticsPlus.researchThink"
 R.HOOK_ROUND_START = "ProstheticsPlus.researchRoundStart"
 R.HOOK_ROUND_END = "ProstheticsPlus.researchRoundEnd"
@@ -100,7 +101,7 @@ function R.start_event()
         if session == nil then return end
         local types = R.reach()
         local queued = session.EventManager.TryTriggerEvent(types.identifier(R.EVENT), types.identifier(""), nil)
-        if queued ~= true then error("the event " .. R.EVENT .. " is not loaded", 0) end
+        if queued ~= true then error("the event " .. R.EVENT .. " could not be started (not loaded, or the console says why)", 0) end
         R.started = true
         if not R.logged then
             R.logged = true

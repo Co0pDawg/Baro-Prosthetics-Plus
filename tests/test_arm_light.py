@@ -115,7 +115,7 @@ def arm_tools() -> list[str]:
 
 
 class ArmTest(unittest.TestCase):
-    """No light of the arm's own; the flashlight is its last tool (the Diver's Arm: then its flare launcher)."""
+    """An arm's own lights are its two glows; the flashlight is its last tool (the Diver's Arm: then its flare launcher)."""
 
     def test_every_arm_is_clean(self) -> None:
         """Each real arm has its two glows and no panel, and ends with the flashlight (or the tools allowed after it)."""

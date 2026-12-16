@@ -281,6 +281,10 @@ class CannonTest(unittest.TestCase):
         assert has(problems, "no OnNotContained StatusEffect"), problems
         problems = self.cannon_problems(lambda t: t.set("nameidentifier", "flamer"))
         assert has(problems, "nameidentifier is 'flamer'"), problems
+        problems = self.cannon_problems(lambda t: t.attrib.pop("descriptionidentifier"))
+        assert has(problems, "descriptionidentifier is None"), problems
+        problems = self.cannon_problems(lambda t: t.attrib.pop("allowasextracargo"))
+        assert has(problems, "allowasextracargo is not false"), problems
         problems = self.cannon_problems(lambda t: t.set("SpriteColor", "255,255,255,255"))
         assert has(problems, "want the arm's 230,170,140,255"), problems
         problems = self.cannon_problems(lambda t: t.find("ClearAll").remove(t.find("ClearAll/Price")))

@@ -112,7 +112,10 @@ local function new_inventory(capacity, owner)
     local slots = {}
     local inventory = { Capacity = capacity, slots = slots, Owner = owner }
     inventory.GetItemAt = function(index)
-        if world.inventory_throws then error("inventory broke") end
+        if world.inventory_throws then
+            if world.inventory_throws == "once" then world.inventory_throws = false end
+            error("inventory broke")
+        end
         return slots[index + 1]
     end
     return inventory
@@ -381,7 +384,11 @@ local function install_stubs()
         end,
     }
     Item = setmetatable({}, {
-        __index = function(_, key) if key == "ItemList" then return game_list(world.items) end end,
+        __index = function(_, key)
+            if key ~= "ItemList" then return nil end
+            if world.item_list_throws then error("item list broke") end
+            return game_list(world.items)
+        end,
     })
     InvSlotType = {}
     for name, value in pairs(SLOT) do InvSlotType[name] = value end
@@ -939,6 +946,33 @@ test("an engine failure in the bare hand puts the glow out and turns the light o
     eq("the glow put out", lit_glows(arm), "")
 end)
 
+test("a failure with the item list broken too: the wanted arm's glow is still put out", function()
+    local AL, arm = sp_world(nil)
+    world.providers.ProstheticsPlus.toggle(arm)
+    think(0.3)
+    eq("lit before the failure", lit_glows(arm), "Left")
+    world.inventory_throws = true
+    world.item_list_throws = true
+    think(0.3)
+    eq("off", AL.enabled, false)
+    eq("the glow put out by the arm's own pass", lit_glows(arm), "")
+end)
+
+test("a removed arm is forgotten and left alone", function()
+    local AL, arm = sp_world(nil)
+    world.providers.ProstheticsPlus.toggle(arm)
+    think(0.3)
+    eq("lit", lit_glows(arm), "Left")
+    local writes = world.light_writes
+    local charge = arm.flashlight.battery.Condition
+    arm.Removed = true
+    think(1)
+    eq("forgotten", AL.wanted[arm.ID], nil)
+    eq("no light of a removed item is written", world.light_writes, writes)
+    check("at most one step of drain", charge - arm.flashlight.battery.Condition <= 0.2 * 0.3 + 1e-6)
+    eq("still on", AL.enabled, true)
+end)
+
 test("components and the item list as registered lists: the beam is found, lit and put out", function()
     local _, arm = sp_world(4)
     world.registered_lists = true
@@ -1040,6 +1074,18 @@ test("a provider state that raises answers off with the hint and turns the light
     provider.toggle(arm)
     think(1)
     eq("the switch does nothing", lit_glows(arm), "")
+    eq("no battery used", arm.flashlight.battery.Condition, 100)
+end)
+
+test("a state read that raises inside the toggle switches nothing on, though the next read would work", function()
+    local AL, arm = sp_world(nil)
+    world.inventory_throws = "once"
+    world.providers.ProstheticsPlus.toggle(arm)
+    eq("the read raised", world.inventory_throws, false)
+    eq("off, one line", tostring(AL.enabled) .. "|" .. logs_matching("arm light off: "), "false|1")
+    eq("nothing wanted", next(AL.wanted), nil)
+    think(1)
+    eq("dark", lit_glows(arm), "")
     eq("no battery used", arm.flashlight.battery.Condition, 100)
 end)
 
@@ -1174,6 +1220,18 @@ test("multiplayer: senders without a character or inventory, and odd values, are
     check("a state that is no boolean is not on", found == arm and state == false and server.wanted[arm.ID] == nil)
     eq("the light stays on", server.enabled, true)
     eq("no off line", logs_matching("arm light off"), 0)
+end)
+
+test("multiplayer: a state read that raises inside the toggle asks the server for nothing", function()
+    local server, client, arm = mp_world()
+    world.inventory_throws = "once"
+    world.providers.ProstheticsPlus.toggle(arm)
+    eq("the read raised", world.inventory_throws, false)
+    eq("the client's light off", client.enabled, false)
+    eq("no message sent", #world.sent, 0)
+    eq("the server switched nothing", next(server.wanted), nil)
+    think(0.3, "server")
+    eq("dark", lit_tools(arm) .. lit_glows(arm), "")
 end)
 
 test("multiplayer: a remembered state of another character is not shown", function()

@@ -10,7 +10,7 @@ Every arm in this mod includes **Arm Flashlight** as a built-in mode:
 - **Medic Arm Prosthetic** and **Advanced Medic Arm Prosthetic:** mode 4
 - **Diver's Arm Prosthetic:** mode 4
 - **Security Arm Prosthetic:** mode 2
-- **Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm** ([Descendant Arms](Descendant-Arms.md)): mode 2
+- **Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, **Propulsion Arm**, and **Steam Cannon Arm** ([Descendant Arms](Descendant-Arms.md)): mode 2
 
 The flashlight starts empty. Switch to flashlight mode and drag a **Battery Cell** (100 charge) or **Fulgurium Battery Cell** (200 charge) onto the held flashlight in your hand slot.
 
@@ -36,7 +36,7 @@ While shining, a tool light drains the arm's battery at 0.2 condition per second
 | Light type | Shape and range | Tools |
 |---|---|---|
 | Flashlight mode | Directional cone, range 800 | Arm Flashlight on every arm of the mod |
-| Aimed tool beam | Directional cone, range 480 (60% of flashlight) | Utility Arm (Welding Tool), Utility Arm (Plasma Cutter), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Diver's Arm (Harpoon Gun), Diver's Arm (Flare Launcher), Flamer Arm (Flamer), HMG Arm (HMG) |
+| Aimed tool beam | Directional cone, range 480 (60% of flashlight) | Utility Arm (Welding Tool), Utility Arm (Plasma Cutter), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Diver's Arm (Harpoon Gun), Diver's Arm (Flare Launcher), Flamer Arm (Flamer), HMG Arm (HMG), Steam Cannon Arm (Steam Cannon) |
 | Swinging or hanging glow | Round glow, range 200 (matches Diving Suit helmet light) | Utility Arm (Screwdriver), Utility Arm (Wrench), Utility Arm (Crowbar), Medic Arm (Bone Saw), Medic Arm (Medicine Pouch), Diver's Arm (Diving Knife), Diver's Arm (Sonar), Security Arm (Stun Baton), Kinetic Hammer, Armblade, Propulsion Arm (Propulsor) |
 | Arm glow (new in 1.0.6) | Round glow, range 200, from the worn forearm | Every arm of the mod in the bare hand, also while that hand holds a picked-up item |
 | No light | None | Security Arm mounted weapon (the arm does not glow while it is out) |

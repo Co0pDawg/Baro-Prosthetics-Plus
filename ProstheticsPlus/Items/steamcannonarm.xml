@@ -89,10 +89,13 @@
     and a variant child merges into the parent's child of the same name and index (IImplementsVariants.cs:72-125), so
     a StatusEffect put in the RepairTool would replace the parent's first one. tests/check_xml.py checks that every
     vanilla RepairTool status effect, the range 500, firedamage 20 and fireprobability 0 survive the merge.
+    It has its own description (descriptionidentifier; without it nameidentifier picks the vanilla one,
+    MapEntityPrefab.cs LoadDescription), and allowasextracargo="false" undoes the parent's "true", which would offer
+    the arm's cannon on its own in a server's extra cargo list (client ServerSettingsUI.cs:663-666).
     Against the arm flamer: works underwater (no usablein="Air"), starts no fires (fireprobability 0), uses fuel at 10
     against 25 (the fuel tank's Condition), burns 1.5 a tick against 1.25 but sets nobody burning.
   -->
-  <Item identifier="steamcannonarm_cannon" variantof="flamerunique" nameidentifier="flamerunique" hideinmenus="true" SpriteColor="230,170,140,255">
+  <Item identifier="steamcannonarm_cannon" variantof="flamerunique" nameidentifier="flamerunique" descriptionidentifier="steamcannonarm_cannon" hideinmenus="true" allowasextracargo="false" SpriteColor="230,170,140,255">
     <ClearAll>
       <PreferredContainer/>
       <Deconstruct/>

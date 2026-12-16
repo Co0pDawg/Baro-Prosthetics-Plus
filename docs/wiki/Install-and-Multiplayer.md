@@ -6,7 +6,7 @@ This page covers requirements, installation, what requires Lua For Barotrauma (L
 
 - **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.40.0; vanilla and DLC numbers in this wiki were read from 1.15.38.1.)
 - **Load order: keep Prosthetics Plus above Home & Harbor.** The mod declares the DLC as a dependency in its filelist, because its research unlock is a content type that the DLC adds. The game loads the mod list from the bottom up, so the DLC must sit below the mod. With the game's auto order setting on (the default), the game puts the mod above the DLC by itself when it starts and when you press Apply. With auto order off and the DLC above the mod, the game refuses to load Prosthetics Plus. Read from the game's source, not run in game.
-- **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while thirteen extra features use Lua.
+- **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while fourteen extra features use Lua.
 
 ## Installing the mod
 
@@ -40,7 +40,7 @@ Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthe
 | Upgrade saved arms | Arms saved before an update automatically gain newly added tools within seconds of round start | New arms have all tools; arms from older saves keep only the tools they already had | [Utility Arm](Utility-Arm.md) |
 | Tool wheel | Hold an arm's mode key to open a radial wheel and pick any mode or toggle the arm light | Mode keys cycle through modes one by one as in the DLC | [Tool Wheel](Tool-Wheel.md) |
 | Automatic hand | Arms stow their tool when you pick up an item that needs that hand, then bring it back when the hand is free | Switch to bare hand manually before picking items up | [Tool Wheel](Tool-Wheel.md) |
-| Arm light (beams and glows) | Tool wheel light slice switches on a range-480 beam on aimed tools or a range-200 glow on swinging/hanging tools, fed by the arm's battery | Only the flashlight mode produces light; tool beams and glows stay off | [Arm Light and Battery](Arm-Light-and-Battery.md) |
+| Arm light (beams and glows) | Tool wheel light slice switches on a range-480 beam on aimed tools or a range-200 glow on swinging/hanging tools, or the arm's own range-200 glow in the bare hand, fed by the arm's battery | Only the flashlight mode produces light; tool beams, tool glows and the arm's glow stay off | [Arm Light and Battery](Arm-Light-and-Battery.md) |
 | One battery per arm and quality cost | The flashlight's battery moves into the stun baton or wrist sonar while out and back after; battery use drops with arm quality (100% down to 50%) | Each battery tool uses its own battery slot at full vanilla drain | [Arm Light and Battery](Arm-Light-and-Battery.md) |
 | Arm quality and Diver's Arm gun slot | Arm quality passes to built-in tools; Diver's Arm gun slot takes a Harpoon Gun or Harpoon Coil-Rifle; `pp_armquality` command works | Tools keep their current quality (Normal on new arms); Diver's Arm gun slot stays closed; **remove any stored gun before turning LuaCs off or it may be lost on load** | [Quality](Quality.md), [Diver's Arm](Divers-Arm.md) |
 | Medic Arm saw surgery | Double-click the Medic Arm's bone saw in your hand slot while the health window is open to amputate | Keep a vanilla Bone Saw for surgery | [Medic Arm](Medic-Arm.md) |
@@ -121,7 +121,7 @@ Before disabling or removing Prosthetics Plus from a campaign save, **take all l
 3. **Diver's Arm:** Remove spears, any stored Harpoon Gun or Harpoon Coil-Rifle, loaded flares, and batteries (sonar and flashlight).
 4. **Security Arm:** Unmount any mounted weapon and remove batteries (stun baton and flashlight).
 5. **Cybernetic Descendant Scooter Leg and Mag-Lock Cybernetic Leg:** Remove the battery cell.
-6. **Flamer, HMG, Kinetic Hammer, Armblade, Propulsion and Steam Cannon arms:** Take the battery out of the arm's flashlight. After removal the flashlight is lost, and the Flamer, HMG and Kinetic Hammer arms are locked to their weapon again.
+6. **Flamer, HMG, Kinetic Hammer, Armblade, Propulsion and Steam Cannon arms:** Take the battery out of the arm's flashlight, and the fuel tank out of the Steam Cannon Arm's cannon. After removal the flashlight is lost, and the Flamer, HMG and Kinetic Hammer arms are locked to their weapon again.
 
 All new items added by the mod (Medic Arms, Diver's Arm, Security Arm, Steam Cannon Arm Prosthetic, the three eye prosthetics, the seven chest and throat implants, the scooter leg, and the Mag-Lock leg) disappear from the save when the mod is removed.
 

@@ -1116,6 +1116,7 @@ def check_event(
                 f"of the event sets ({tags})"
             )
 
+
 def lua_code(text: str) -> str:
     """Return Lua source with its comments blanked, keeping the line numbers.
 

@@ -483,7 +483,9 @@ function AL.toggle(arm)
     local ok, err = pcall(function()
         local worn = own_arm(arm)
         if worn == nil then return end
-        local on = AL.state(arm) == true
+        -- state_of, not AL.state: an error must stop the toggle here. AL.state would answer "off", and the
+        -- switch-on that follows could not be undone (the slice does nothing once the feature is off).
+        local on = state_of(arm) == true
         if not AL.mp_client then
             AL.set_wanted(arm, worn.character, not on)
             return

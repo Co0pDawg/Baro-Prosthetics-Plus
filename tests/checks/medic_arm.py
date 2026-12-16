@@ -39,8 +39,8 @@ Carried over from the Medic Arm checker, on the shared engine:
   scanner (exactly one StatusHUD drawn while worn, with no power setting; the Medic
   Arm has none): everything else is compared element by element, so the two arms
   cannot drift apart;
-* neither medic arm carries a light of its own; their last tool, the shared flashlight, and
-  the beams on their tools are the arm light's (``checks/arm_light.py``).
+* the arm light's parts (each medic arm's glow in its forearm sprites, the shared flashlight
+  as the last tool, the lights on the tools) are checked by ``checks/arm_light.py``.
 """
 
 import copy
