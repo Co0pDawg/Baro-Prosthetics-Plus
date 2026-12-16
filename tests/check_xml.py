@@ -79,7 +79,8 @@ Checks, against the real game and Home & Harbor DLC files:
    names ``Prosthetic Arms Plus`` (this package's development name), ``Utility Arm
    Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
    trimmed, XMLExtensions.cs:316, ContentPackage.cs:444-445, matched exactly,
-   :546), and registers the ten item files, the recipe unlock file and the text file;
+   :546), and registers the ten item files, the recipe unlock file, the research
+   event file and the text file;
 8. installed XML files that cannot be read, and registered Item files that are
    missing, are named in the output; the run fails when one of them is a file these
    checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml).
@@ -150,6 +151,7 @@ REGISTERED_FILES = (
     ("Item", "%ModDir%/Items/chest.xml"),
     ("Item", "%ModDir%/Items/steamcannonarm.xml"),
     ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
+    ("RandomEvents", "%ModDir%/Events/regeneratorresearch.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 

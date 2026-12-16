@@ -49,7 +49,7 @@ The full feature list is in [docs/reference.md](docs/reference.md).
 
 - The Lua logic has offline tests (plain Lua against stub game globals), and Python checks compare the XML with your game install.
 - In game (single player, Barotrauma 1.15.38.1, version 1.0.3, 2026-12-10): the changed Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms, the three armor and harness chest implants, the flare launcher, the tool wheel, the automatic hand and the arm light were run with no fault found. On 2026-12-13 the four medical implants' effects were run in single player with no fault found.
-- Not yet run in game: the Ocular Omni-Peepers, the Mag-Lock Cybernetic Leg, the 1.0.4 health key shortcut, the 1.0.6 Steam Cannon Arm Prosthetic, the Regenerator's research gate and store sale, and several other parts listed in [docs/reference.md](docs/reference.md#tested-in-game).
+- Not yet run in game: the Ocular Omni-Peepers, the Mag-Lock Cybernetic Leg, the 1.0.4 health key shortcut, the 1.0.6 Steam Cannon Arm Prosthetic, the Regenerator's research gate, store sale and Lua research step, and several other parts listed in [docs/reference.md](docs/reference.md#tested-in-game).
 - Multiplayer has not been played.
 - The in-game check list is [TESTING.md](TESTING.md).
 
@@ -57,7 +57,7 @@ The full feature list is in [docs/reference.md](docs/reference.md).
 
 - The utility arm part and the DLC weapon arms override some DLC items, so another mod that overrides the same items conflicts with this one; only one version can be active, and the load order decides which. The list of overridden items is in [docs/reference.md](docs/reference.md#compatibility).
 - The medic arms, the Diver's Arm, the Security Arm, the Steam Cannon Arm Prosthetic, the three eye prosthetics, the seven chest and throat implants, the scooter leg and the Mag-Lock leg are new items. They override no game or DLC item, text or research file, so they work next to other mods. You can wear any of the arms on either side, together with another prosthetic arm.
-- Since 1.0.6 the mod adds one research unlock of its own (`prostheticsplus_regenerator`): the DLC's Sterile Facilities research now also unlocks the Subdermal Regenerator. It replaces none of the DLC's unlocks. With LuaCs, a campaign that finished Sterile Facilities before 1.0.6 learns the recipe at the next round start. Without LuaCs such a campaign cannot craft the Regenerator and must buy it. Outside a campaign nothing unlocks it.
+- Since 1.0.6 the mod adds one research unlock of its own (`prostheticsplus_regenerator`): the DLC's Sterile Facilities research now also unlocks the Subdermal Regenerator. It replaces none of the DLC's unlocks. With LuaCs, a campaign that finished Sterile Facilities before 1.0.6 learns the recipe at the next round start, through a hidden event of the mod's own (read from the source, not run in game). Without LuaCs such a campaign cannot craft the Regenerator and must buy it. Outside a campaign nothing unlocks it.
 - **Don't enable Utility Arm Plus or Medic Arm next to this mod**: it already contains both.
 - Every player needs the mod in multiplayer. Removing the mod and multiplayer details are in [docs/reference.md](docs/reference.md).
 

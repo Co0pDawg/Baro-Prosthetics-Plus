@@ -49,7 +49,7 @@ Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthe
 | Harness cap | Caps Integrated Safety Harness plus a worn vanilla Safety Harness at 95% water-flow resistance | Wearing both reaches 100% water-flow resistance | [Chest Implants](Chest-Implants.md) |
 | Shift + health key: straight to Augments and prostheses | Shift + the health key (your binding; either Shift) opens the health window as the key alone does, already on **Augments and prostheses** (when you may reach those slots); with your own health window open it flips between that view and the health view without closing it; another character's window closes as with the key alone; not while typing, paused or stunned. Not run in game. Unrelated to Shift + an arm's mode key (bare hand) | Tick **Augments and prostheses** in the health window yourself | - |
 | Mag-Lock leg hold | A Mag-Lock Cybernetic Leg wearer standing on a deck is not thrown by a submarine impact, at 5% to 15% of a full battery cell per impact (not on a ladder or at a station, where the game already holds you) | A plain Cybernetic Leg with an unused battery slot | [Leg](Leg.md) |
-| Regenerator research step (1.0.6) | A campaign that finished Sterile Facilities before 1.0.6 learns the Subdermal Regenerator recipe at the next round start; `pp_research` shows what it sees. Not run in game | That campaign cannot craft the Regenerator and must buy it from the Descendant medical merchant; a new campaign unlocks it with the research either way | [Chest Implants](Chest-Implants.md#the-regenerators-research-gate-106) |
+| Regenerator research step (1.0.6) | A campaign that finished Sterile Facilities before 1.0.6 learns the Subdermal Regenerator recipe at the next round start, through a hidden event of the mod's own; `pp_research` shows what it sees. Read from the source, not run in game | That campaign cannot craft the Regenerator and must buy it from the Descendant medical merchant; a new campaign unlocks it with the research either way | [Chest Implants](Chest-Implants.md#the-regenerators-research-gate-106) |
 
 ## Console commands and settings
 
@@ -71,7 +71,7 @@ pp_armquality <0-3|normal|good|excellent|masterwork> [character name]
 
 ### Console command: `pp_research`
 
-Requires LuaCs. Not run in game. Type `pp_research` with no arguments. It prints whether the Home & Harbor research manager was found, whether Sterile Facilities is finished, and whether you have the Subdermal Regenerator recipe. It changes nothing. In multiplayer it runs on the server, like `pp_armquality`.
+Requires LuaCs. Read from the source, not run in game. Type `pp_research` with no arguments. It prints whether the mod's research event is loaded, whether it started this round, and whether you have the Subdermal Regenerator recipe. Lua cannot see the Sterile Facilities research itself, so it does not show it. It changes nothing. In multiplayer it runs on the server, like `pp_armquality`.
 
 ### Short tool names after updating
 
@@ -99,13 +99,13 @@ Multiplayer has not been played in game yet. The table below reflects how the mo
 | Harness cap | Yes | Yes | Every machine applies the 95% cap locally from worn items |
 | Mag-Lock leg hold | Yes | Yes | The impact patch runs on every machine, so a joined player's game does not show a throw the server skipped; only the server charges the battery cell, and the game syncs the charge |
 | `pp_armquality` command | Yes | No (needs permission) | Runs on the server; clients see the change from the next round or load |
-| Regenerator research step and `pp_research` | Yes | No | Server unlocks the recipe and the game sends it to the clients; the command needs permission like `pp_armquality` |
+| Regenerator research step and `pp_research` | Yes | No | Server starts the event, which unlocks the recipe, and the game sends it to the clients; the command needs permission like `pp_armquality` |
 
 ## Compatibility
 
 - **Overrides:** Prosthetics Plus overrides these Home & Harbor DLC items: the **Utility Arm Prosthetic** (`utilityarmprosthetic`, plus its description text) and its built-in **welding tool**, **screwdriver** and **wrench** (`utilityarm_weldingtool`, `utilityarm_screwdriver`, `utilityarm_wrench`), and the five [Descendant Arms](Descendant-Arms.md) with their weapons: `flamerarmprosthetic` and `flamerarm_flamer`, `prosthetichmgarm` and `prosthetichmgarm_hmg`, `kinetichammerprosthetic` and `kinetichammer`, `armbladeprosthetic` and `armblade_blade`, `prosthetic_propulsionarm` and `prosthetic_propulsionarm_propulsionitem` (plus the description texts of the Flamer, HMG and Kinetic Hammer arms and of the kinetic hammer). Another mod that also overrides any of those will conflict, and the mod higher in the load order wins. If another mod's arm wins and has fewer tool slots than this mod's version (6 on the Utility Arm, 2 on the Descendant Arms), Prosthetics Plus's Lua leaves that arm alone and logs a notice in the console. The crude DLC arms are not overridden.
 - **New items (no overrides):** The Medic Arm, Advanced Medic Arm, Diver's Arm, Security Arm, Steam Cannon Arm Prosthetic, the three eye prosthetics, the scooter leg, the Mag-Lock leg, and the seven chest and throat implants are new items. They do not override vanilla or DLC items, texts, or research files, and work alongside other prosthetic mods. You can wear any prosthetic arm on either side.
-- **Research:** Since 1.0.6 the mod adds one research unlock of its own (`prostheticsplus_regenerator`, for the DLC's Sterile Facilities). It replaces none of the DLC's research unlocks.
+- **Research:** Since 1.0.6 the mod adds one research unlock of its own (`prostheticsplus_regenerator`, for the DLC's Sterile Facilities). It replaces none of the DLC's research unlocks. It also adds one hidden event of its own (`prostheticsplus_regeneratorresearch`), in no event set, so the game never picks it by itself; it overrides no event.
 - **Do not enable Utility Arm Plus or Medic Arm** alongside Prosthetics Plus.
 - **Mining Sonar Plus:** The Diver's Arm wrist sonar inherits from the active Handheld Sonar, so it picks up Mining Sonar Plus changes automatically. See [Diver's Arm](Divers-Arm.md).
 - **EK Utility:** If EK Utility is installed, the Diver's Arm flare launcher also accepts EK chemlights and electro flares.

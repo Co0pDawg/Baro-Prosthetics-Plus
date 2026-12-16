@@ -1116,6 +1116,130 @@ class GateTest(unittest.TestCase):
         assert any("gone.xml" in str(path) for path, _ in index.unreadable)
 
 
+TAG_PLAYER = (
+    '<TagAction criteria="player" team="Team1" tag="ppplayer" '
+    'IgnoreIncapacitatedCharacters="false" />'
+)
+EVENT = (
+    '<ScriptedEvent identifier="prostheticsplus_regeneratorresearch" commonness="0">'
+    f"{TAG_PLAYER}"
+    '<CheckTechnologyAction TechnologyIdentifier="sterilefacilities"><Success>'
+    '<StatusEffectAction targettag="ppplayer">'
+    '<StatusEffect target="Character" unlockrecipe="chestimplant_regenerator" />'
+    "</StatusEffectAction></Success></CheckTechnologyAction></ScriptedEvent>"
+)
+EVENT_ENTRY = '<RandomEvents file="%ModDir%/Events/regeneratorresearch.xml" />'
+
+
+def event_problems(events: str = EVENT, entries: str = EVENT_ENTRY) -> list[str]:
+    """Return check_event's problems for a mod folder with these event prefabs.
+
+    Args:
+        events: The children of ``<EventPrefabs>`` in Events/regeneratorresearch.xml.
+        entries: The filelist's content entries.
+    """
+    defined = {REGEN: ("Items/chest.xml", copy.deepcopy(IMPLANTS[REGEN]), False)}
+    index = engine.GameIndex(items=stand_ins(), technologies={"sterilefacilities"})
+    with tempfile.TemporaryDirectory() as tmp:
+        mod = Path(tmp)
+        (mod / "Events").mkdir()
+        (mod / "Events" / "regeneratorresearch.xml").write_text(
+            f"<Randomevents><EventPrefabs>{events}</EventPrefabs></Randomevents>",
+            encoding="utf-8",
+        )
+        (mod / "filelist.xml").write_text(
+            f'<contentpackage name="P">{entries}</contentpackage>', encoding="utf-8"
+        )
+        return list(chest.check_event(defined, mod, mod, index))
+
+
+def lua_problems(source: str) -> list[str]:
+    """Return check_lua's problems for a mod folder with one Lua file."""
+    with tempfile.TemporaryDirectory() as tmp:
+        mod = Path(tmp)
+        (mod / "Lua" / "Autorun").mkdir(parents=True)
+        (mod / "Lua" / "Autorun" / "step.lua").write_text(source, encoding="utf-8")
+        return list(chest.check_lua(mod))
+
+
+class ResearchEventTest(unittest.TestCase):
+    """The event Lua/research.lua starts, and no DLC type in the mod's Lua."""
+
+    def test_the_event_id(self) -> None:
+        """The event is registered once under its id, with commonness 0."""
+        assert event_problems() == []
+        renamed = EVENT.replace("prostheticsplus_regeneratorresearch", "other")
+        assert has(event_problems(renamed), "no registered RandomEvents file defines"), renamed
+        assert has(event_problems(entries=""), "no registered RandomEvents file defines")
+        assert has(event_problems(EVENT + EVENT), "is defined 2 times")
+        common = event_problems(EVENT.replace('commonness="0"', 'commonness="1"'))
+        assert has(common, "commonness is 1, want 0"), common
+        assert has(event_problems(EVENT.replace(' commonness="0"', "")), "commonness is None")
+        broken = event_problems(entries='<RandomEvents file="%ModDir%/Events/none.xml" />')
+        assert has(broken, "cannot read the events"), broken
+
+    def test_the_technology(self) -> None:
+        """It asks for the gate's technology, which the installed game has."""
+        other = event_problems(EVENT.replace('"sterilefacilities"', '"medicalfacilities"'))
+        want = "technologies are ['medicalfacilities'], want ['sterilefacilities']"
+        assert has(other, want), other
+        assert has(other, "technology 'medicalfacilities' is not one the installed game"), other
+
+    def test_the_recipe(self) -> None:
+        """It unlocks the gated recipe the package defines, in the Success only."""
+        other = event_problems(EVENT.replace(REGEN, IMMUNO))
+        assert has(other, "want the gated ['chestimplant_regenerator']"), other
+        assert has(other, "which the package does not define"), other
+        outside = EVENT.replace(
+            "<CheckTechnologyAction",
+            '<StatusEffectAction targettag="ppplayer"><StatusEffect target="Character" '
+            'unlockrecipe="chestimplant_regenerator" /></StatusEffectAction>'
+            "<CheckTechnologyAction",
+        )
+        problems = event_problems(outside)
+        assert has(problems, "outside its CheckTechnologyAction's Success"), problems
+
+    def test_the_tags_match(self) -> None:
+        """The effect targets the tag the event's TagAction sets."""
+        moved = event_problems(EVENT.replace('targettag="ppplayer"', 'targettag="others"'))
+        assert has(moved, "targets 'others', which no TagAction of the event sets"), moved
+        twice = event_problems(EVENT.replace("<Check", TAG_PLAYER + "<Check"))
+        assert has(twice, "has 2 TagActions, want one"), twice
+
+    def test_the_tag_waits_for_a_team1_player(self) -> None:
+        """Criteria player (a predicate that waits), team Team1, downed counted, no give-up."""
+        crew = event_problems(EVENT.replace('criteria="player"', 'criteria="crew"'))
+        assert has(crew, "TagAction criteria is 'crew', want 'player'"), crew
+        team = event_problems(EVENT.replace('team="Team1"', 'team="Any"'))
+        assert has(team, "TagAction team is 'any', want 'Team1'"), team
+        assert has(event_problems(EVENT.replace(' team="Team1"', "")), "team is '', want 'Team1'")
+        downed = event_problems(EVENT.replace('Characters="false"', 'Characters="true"'))
+        assert has(downed, "IgnoreIncapacitatedCharacters is 'true', want 'false'"), downed
+        gives_up = event_problems(
+            EVENT.replace('criteria="player"', 'criteria="player" ContinueIfNoTargetsFound="true"')
+        )
+        assert has(gives_up, 'sets ContinueIfNoTargetsFound="true"'), gives_up
+        waits = EVENT.replace('criteria="player"', 'criteria="player" ContinueIfNoTargetsFound="false"')
+        assert event_problems(waits) == []
+
+    def test_no_dlc_type_in_lua(self) -> None:
+        """Code naming HomeAndHarbor is named with its line; comments are not."""
+        code = 'local a = 1\nLuaUserData.RegisterType("HomeAndHarbor.ResearchManager")\n'
+        assert lua_problems(code) == [
+            "Lua/Autorun/step.lua:2: names HomeAndHarbor in code; the LuaCs sandbox "
+            "refuses every HomeAndHarbor type"
+        ]
+        comments = (
+            "-- HomeAndHarbor in a line comment\n--[[ HomeAndHarbor\nin a long comment ]]\n"
+            "--[==[ HomeAndHarbor ]==] local b = HomeAndHarbor\n"
+        )
+        assert lua_problems(comments) == [
+            "Lua/Autorun/step.lua:4: names HomeAndHarbor in code; the LuaCs sandbox "
+            "refuses every HomeAndHarbor type"
+        ]
+        assert list(chest.check_lua(PACKAGE)) == []
+
+
 class PackageTest(unittest.TestCase):
     """The texts and the filelist of the real package."""
 
@@ -1157,8 +1281,8 @@ class PackageTest(unittest.TestCase):
                     assert phrase in text, (identifier, phrase)
 
     def test_filelist(self) -> None:
-        """chest.xml and the unlock are registered, the Workshop id is unchanged, the version
-        is 1.0.6."""
+        """chest.xml, the unlock and the event are registered, the Workshop id is unchanged,
+        the version is 1.0.6."""
         filelist = engine.parse_xml(PACKAGE / "filelist.xml")
         assert filelist.get("steamworkshopid") == WORKSHOP_ID
         assert filelist.get("modversion") == "1.0.6"
@@ -1166,6 +1290,7 @@ class PackageTest(unittest.TestCase):
         for entry in (
             ("Item", "%ModDir%/Items/chest.xml"),
             ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
+            ("RandomEvents", "%ModDir%/Events/regeneratorresearch.xml"),
         ):
             assert entry in files, entry
             assert entry in check_xml.REGISTERED_FILES, entry
@@ -1232,13 +1357,15 @@ class InstalledGameTest(unittest.TestCase):
             (mod / "Items").mkdir(parents=True)
             (mod / "Texts").mkdir()
             (mod / "Research").mkdir()
+            (mod / "Events").mkdir()
             shutil.copy(PACKAGE / "Items" / "chest.xml", mod / "Items")
             shutil.copy(PACKAGE / "Texts" / "English.xml", mod / "Texts")
             shutil.copy(PACKAGE / "Research" / "recipeunlocks.xml", mod / "Research")
+            shutil.copy(PACKAGE / "Events" / "regeneratorresearch.xml", mod / "Events")
             (mod / "filelist.xml").write_text(
                 '<contentpackage name="Chest">'
                 '<Item file="%ModDir%/Items/chest.xml"/>'
-                f"{UNLOCK_ENTRY}"
+                f"{UNLOCK_ENTRY}{EVENT_ENTRY}"
                 '<Text file="%ModDir%/Texts/English.xml"/></contentpackage>',
                 encoding="utf-8",
             )

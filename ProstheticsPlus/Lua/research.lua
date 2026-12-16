@@ -1,53 +1,61 @@
 -- Prosthetics Plus research step (1.0.6): a campaign that finished the Sterile Facilities research before this
 -- version learns the Subdermal Regenerator's recipe. Loaded by Lua/Autorun/init.lua; its state is
--- ProstheticsPlus.Research. Where the game is authoritative only (single player, a server process). Not run in game.
+-- ProstheticsPlus.Research. Where the game is authoritative only (single player, a server process).
+-- Read from the source, not run in game.
 --
 -- Why: 1.0.6 gates the Regenerator's recipe (Items/chest.xml, requiresrecipe) behind Sterile Facilities with a
 -- recipe unlock of its own (Research/recipeunlocks.xml). The DLC unlocks a technology's recipes once, when the
--- research finishes (it loops over every unlock prefab for that technology), so a campaign that finished it
--- earlier never gets this one. Without LuaCs such a campaign cannot craft the Regenerator and must buy it (the
--- Descendant medical store sells it); outside a campaign nothing unlocks it.
+-- research finishes, so a campaign that finished it earlier never gets this one. Without LuaCs such a campaign
+-- cannot craft the Regenerator and must buy it (the Descendant medical store sells it); outside a campaign nothing
+-- unlocks it.
 --
--- Engine facts it relies on (Barotrauma 1.15.40.0 and the Home & Harbor plugin source):
---   * GameSession.UnlockRecipe(CharacterTeamType team, Identifier id, bool showNotifications) adds to a set and
---     notifies and sends to the clients only when the add is new (GameSession.cs:1757-1775), so calling it for a
---     recipe already known changes nothing. GameSession.HasUnlockedRecipe(Character, Identifier) reads the set.
---   * HomeAndHarbor.ResearchManager.TryGetResearchManagerForCampaign(campaign, out manager) is the DLC's own way
---     to reach the campaign's research (ResearchManager.cs:332-342); MoonSharp returns (bool, manager). The
---     campaign's extra fields hold it, but they throw for a caller outside the DLC plugin, so they are not read.
---     It returns false only for a nil campaign; on a campaign without a manager it adds a fresh one, as the
---     DLC's own callers do.
---   * ResearchManager.IsFinished has an Identifier overload and a TechnologyPrefab one; an Identifier is passed.
---   * The DLC type is registered here (LuaUserData.RegisterType), lazily, at the first attempt in a campaign, so
---     a game without the DLC logs one line and nothing else changes.
+-- How: Lua cannot reach the DLC's research. With C# scripting off (the LuaCs default) LuaUserData is the sandboxed
+-- service, which registers only Barotrauma.* types (SafeLuaUserDataService.cs:74-106), so no HomeAndHarbor type is
+-- named here. Instead the step starts the mod's scripted event prostheticsplus_regeneratorresearch
+-- (Events/regeneratorresearch.xml): it waits for a Team1 player, asks the DLC's CheckTechnologyAction whether
+-- Sterile Facilities is finished and, if so, a StatusEffect unlocks the recipe for that player's team.
 --
--- What it does: at round start, and at load when a round is already running (a Lua reload mid-round), it tries
--- to reach the campaign's research manager. If Sterile Facilities is finished it calls
--- GameSession.UnlockRecipe(Team1, chestimplant_regenerator, true). It never calls the research's own unlock or
--- finish methods. When the manager is not there yet, or the research is not finished, it tries again once a
--- second, at most R.RETRIES times, then stops for the round (a research finished later unlocks the recipe
--- through the DLC's own loop). Outside a campaign it does nothing.
+-- Engine facts it relies on (Barotrauma 1.15.40.0, LuaCs and the Home & Harbor plugin source):
+--   * EventManager.TryTriggerEvent(Identifier id, Identifier tag, ContentPackage callingPackage = null) finds the
+--     prefab by id (the tag only when the id is empty) and queues an instance; it returns false when there is no
+--     such event or no instance (EventManager.cs:360-372, EventPrefab.cs:199-227). EventManager.Update starts one
+--     queued event a frame (EventManager.cs:1029-1032) and EndRound clears them (EventManager.cs:503-508). The
+--     package argument is only for error messages; nil is passed.
+--   * The event's TagAction on "player" tags through a predicate (TagAction.cs:129-135, 409-424), so it keeps
+--     looking each update until a player is there (TagAction.cs:533-541; IsPlayer, Character.cs:175, holds in
+--     single player and on a server). So the step can start the event as soon as the round runs; the event itself
+--     waits for the player.
+--   * StatusEffect unlockrecipe calls GameSession.UnlockRecipe(team, id, true) where the game is not a client
+--     (StatusEffect.cs:2590-2596); UnlockRecipe adds to a set and notifies only when the add is new
+--     (GameSession.cs:1757-1775), so starting the event again is harmless.
+--   * Identifier is built with its constructor (Identifier.cs:24-30; "" gives an empty one) through the static
+--     LuaCs itself makes for it (LibShared.lua:66); Barotrauma.* types are registered at Lua start
+--     (DefaultLuaRegistrar.cs:74-84), so nothing is registered here. EventSet.GetEventPrefab(id) reads the loaded
+--     events (EventSet.cs:101-104) for pp_research.
 --
--- The console command pp_research prints what the step sees: whether the manager was found, whether Sterile
--- Facilities is finished, and whether the recipe is unlocked for the asking character. It unlocks nothing.
+-- What it does: round start (and load when a round is already running: a Lua reload mid-round) arms the step;
+-- the next think starts the event once for that round, in a campaign only. Outside a campaign it does nothing. A
+-- research finished later in the round unlocks the recipe through the DLC's own loop; the step does not poll it.
 --
--- Every engine call, the hooks and the command are wrapped: a failure logs "research step off: <error>" once and
--- turns the step off for the session. The other features do not depend on it.
+-- The console command pp_research prints what the step sees: whether the event is loaded, whether it started this
+-- round, and whether the recipe is unlocked for the asking character. Lua cannot see the research itself, so it
+-- does not show it. It starts and unlocks nothing.
+--
+-- Every engine call, the hooks and the command are wrapped: a failure (or the event missing) logs
+-- "research step off: <error>" once and turns the step off for the session. The other features do not depend on it.
 
 local PAP = ProstheticsPlus
 local R = PAP.Research or {}
 PAP.Research = R
 
-R.TECHNOLOGY = "sterilefacilities"
+R.EVENT = "prostheticsplus_regeneratorresearch"
 R.RECIPE = "chestimplant_regenerator"
-R.MANAGER_TYPE = "HomeAndHarbor.ResearchManager"
 R.IDENTIFIER_TYPE = "Barotrauma.Identifier"
-R.TEAM_TYPE = "Barotrauma.CharacterTeamType"
+R.EVENT_SET_TYPE = "Barotrauma.EventSet"
 R.COMMAND = "pp_research"
-R.COMMAND_HELP = "pp_research: shows whether the Home & Harbor research manager was found, whether Sterile"
-    .. " Facilities is finished and whether the Subdermal Regenerator's recipe is unlocked for you. Changes nothing."
-R.RETRIES = 5
-R.RETRY_INTERVAL = 1.0
+R.COMMAND_HELP = "pp_research: shows whether the Regenerator research event is loaded, whether it started this"
+    .. " round and whether the Subdermal Regenerator's recipe is unlocked for you. Lua cannot see the Sterile"
+    .. " Facilities research itself. Changes nothing."
 R.HOOK_THINK = "ProstheticsPlus.researchThink"
 R.HOOK_ROUND_START = "ProstheticsPlus.researchRoundStart"
 R.HOOK_ROUND_END = "ProstheticsPlus.researchRoundEnd"
@@ -56,90 +64,66 @@ R.HOOK_ROUND_END = "ProstheticsPlus.researchRoundEnd"
 function R.fail(err)
     if R.enabled == false then return end
     R.enabled = false
-    R.pending = 0
+    R.armed = false
     PAP.Log("research step off: " .. tostring(err))
 end
 
--- The DLC manager type, the Identifier constructor and the team enum, registered at the first call. Raises when
--- one is missing (no DLC).
+-- The Identifier constructor and the event set static, reached at the first use. Raises when one is missing.
 function R.reach()
     if R.types ~= nil then return R.types end
-    LuaUserData.RegisterType(R.MANAGER_TYPE)
-    local manager = LuaUserData.CreateStatic(R.MANAGER_TYPE)
-    LuaUserData.RegisterType(R.IDENTIFIER_TYPE)
     local identifier = LuaUserData.CreateStatic(R.IDENTIFIER_TYPE, true)
-    local teams = LuaUserData.CreateEnumTable(R.TEAM_TYPE)
-    if manager == nil or identifier == nil or teams == nil then
-        error("cannot reach " .. R.MANAGER_TYPE .. ", " .. R.IDENTIFIER_TYPE .. " or " .. R.TEAM_TYPE)
+    local event_set = LuaUserData.CreateStatic(R.EVENT_SET_TYPE, true)
+    if identifier == nil or event_set == nil then
+        error("cannot reach " .. R.IDENTIFIER_TYPE .. " or " .. R.EVENT_SET_TYPE, 0)
     end
-    R.types = { manager = manager, identifier = identifier, teams = teams }
+    R.types = { identifier = identifier, event_set = event_set }
     return R.types
 end
 
--- The game session and its campaign, or nil outside a campaign.
-local function campaign_of()
+-- The game session in a campaign, or nil outside one.
+local function campaign_session()
     local session = Game.GameSession
-    if session == nil then return nil end
-    local campaign = session.Campaign
-    if campaign == nil then return nil end
-    return session, campaign
+    if session == nil or session.Campaign == nil then return nil end
+    return session
 end
 
--- The campaign's research manager, or nil. Raises on an engine failure.
-local function manager_for(types, campaign)
-    local found, manager = types.manager.TryGetResearchManagerForCampaign(campaign)
-    if found ~= true then return nil end
-    return manager
+-- Arms the step for this round; the next think starts the event.
+function R.begin_round()
+    R.armed = true
+    R.started = false
 end
 
--- One attempt. Returns "done" (unlocked, or nothing to do: no campaign), "retry" (no manager yet, or the research
--- is not finished) or "failed" (the step is off). Never raises.
-function R.attempt()
-    if R.enabled ~= true then return "failed" end
-    local ok, result = pcall(function()
-        local session, campaign = campaign_of()
-        if session == nil then return "done" end
+-- Starts the event, in a campaign only. A failure, or the event missing, turns the step off. Never raises.
+function R.start_event()
+    local ok, err = pcall(function()
+        local session = campaign_session()
+        if session == nil then return end
         local types = R.reach()
-        local manager = manager_for(types, campaign)
-        if manager == nil then return "retry" end
-        if manager.IsFinished(types.identifier(R.TECHNOLOGY)) ~= true then return "retry" end
-        session.UnlockRecipe(types.teams.Team1, types.identifier(R.RECIPE), true)
+        local queued = session.EventManager.TryTriggerEvent(types.identifier(R.EVENT), types.identifier(""), nil)
+        if queued ~= true then error("the event " .. R.EVENT .. " is not loaded", 0) end
+        R.started = true
         if not R.logged then
             R.logged = true
-            PAP.Log("research step: Sterile Facilities is finished; the Subdermal Regenerator recipe is known")
+            PAP.Log("research step: started the Regenerator check (" .. R.EVENT .. ")")
         end
-        return "done"
     end)
-    if not ok then
-        R.fail(result)
-        return "failed"
-    end
-    return result
+    if not ok then R.fail(err) end
 end
 
--- Starts the bounded attempts: one now, the rest from the think hook.
-function R.start()
-    R.pending = R.RETRIES
-    R.wait = 0
-    R.step(0)
-end
-
--- think: counts down to the next attempt while attempts are pending; returns at once when none are.
-function R.step(delta)
-    if R.enabled ~= true or (R.pending or 0) <= 0 then return end
-    R.wait = (R.wait or 0) - (tonumber(delta) or 0)
-    if R.wait > 0 then return end
-    R.pending = R.pending - 1
-    R.wait = R.RETRY_INTERVAL
-    if R.attempt() ~= "retry" then R.pending = 0 end
+-- think: once armed, starts the event once; returns at once otherwise.
+function R.step()
+    if R.enabled ~= true or R.armed ~= true then return end
+    R.armed = false
+    R.start_event()
 end
 
 function R.on_round_start()
-    R.start()
+    R.begin_round()
 end
 
 function R.on_round_end()
-    R.pending = 0
+    R.armed = false
+    R.started = false
 end
 
 -- pp_research ------------------------------------------------------------------------------------------
@@ -153,18 +137,18 @@ end
 function R.report(character)
     if R.enabled ~= true then return R.COMMAND .. ": the research step is off" end
     local ok, reply = pcall(function()
-        local session, campaign = campaign_of()
+        local session = campaign_session()
         if session == nil then return R.COMMAND .. ": not in a campaign; nothing unlocks the Regenerator here" end
         local types = R.reach()
-        local manager = manager_for(types, campaign)
-        local finished, unlocked
-        if manager ~= nil then finished = manager.IsFinished(types.identifier(R.TECHNOLOGY)) == true end
+        local found = types.event_set.GetEventPrefab(types.identifier(R.EVENT)) ~= nil
+        local unlocked
         if character ~= nil then
             unlocked = session.HasUnlockedRecipe(character, types.identifier(R.RECIPE)) == true
         end
-        return R.COMMAND .. ": research manager found: " .. yes_no(manager ~= nil)
-            .. "; Sterile Facilities finished: " .. yes_no(finished)
+        return R.COMMAND .. ": event loaded: " .. yes_no(found)
+            .. "; this round: " .. (R.started and "started" or "not started")
             .. "; Subdermal Regenerator recipe unlocked: " .. yes_no(unlocked)
+            .. " (Lua cannot see the research itself)"
     end)
     if not ok then return R.COMMAND .. ": failed: " .. tostring(reply) end
     return reply
@@ -207,14 +191,14 @@ end
 -- so a Lua reload does not add a second one. Never raises.
 function R.install(authoritative)
     R.enabled = nil
-    R.pending = 0
-    R.wait = 0
+    R.armed = false
+    R.started = false
     R.types = nil
     R.logged = nil
     if not authoritative then return end
     local ok, err = pcall(function()
-        Hook.Add("think", R.HOOK_THINK, function(delta)
-            local stepped, problem = pcall(R.step, delta)
+        Hook.Add("think", R.HOOK_THINK, function()
+            local stepped, problem = pcall(R.step)
             if not stepped then R.fail(problem) end
         end)
         Hook.Add("roundStart", R.HOOK_ROUND_START, function()
@@ -230,10 +214,7 @@ function R.install(authoritative)
     R.enabled = true
     add_command()
     PAP.Log("research step on (v" .. PAP.VERSION .. "): an old campaign with Sterile Facilities learns the"
-        .. " Subdermal Regenerator recipe")
+        .. " Subdermal Regenerator recipe through the event " .. R.EVENT)
     local read, running = pcall(function() return Game.RoundStarted == true end)
-    if read and running then
-        local started, problem = pcall(R.start)
-        if not started then R.fail(problem) end
-    end
+    if read and running then R.begin_round() end
 end

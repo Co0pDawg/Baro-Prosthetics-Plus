@@ -116,12 +116,12 @@ Since 1.0.6 the Subdermal Regenerator's recipe is locked until your campaign fin
 The **Descendant medical merchant** also sells it, at reputation 20 with the Descendants, at least one in stock, base price 560.
 
 - **A new campaign:** finish Sterile Facilities and the recipe unlocks with the rest of that research.
-- **A campaign that finished Sterile Facilities before 1.0.6, with LuaCs:** at the next round start the recipe unlocks (`Lua/research.lua`). The console line is `[ProstheticsPlus] research step: Sterile Facilities is finished; the Subdermal Regenerator recipe is known`. In multiplayer the server does it and sends the recipe to the clients.
+- **A campaign that finished Sterile Facilities before 1.0.6, with LuaCs:** at the next round start the recipe unlocks. `Lua/research.lua` starts a hidden event of the mod's own. The event waits for a player, asks the DLC whether Sterile Facilities is finished and, if so, unlocks the recipe; the game shows its "recipe unlocked" message. The console line is `[ProstheticsPlus] research step: started the Regenerator check (prostheticsplus_regeneratorresearch)`. In multiplayer the server does it and sends the recipe to the clients.
 - **The same campaign without LuaCs:** you cannot craft it. Buy it from the Descendant medical merchant.
 - **Outside a campaign** (a mission, a sandbox round): nothing unlocks the recipe.
-- The console command `pp_research` shows whether the research manager was found, whether Sterile Facilities is finished and whether you have the recipe. It changes nothing.
+- The console command `pp_research` shows whether the event is loaded, whether it started this round and whether you have the recipe. Lua cannot see the research itself. It changes nothing.
 
-Not run in game.
+Read from the source, not run in game.
 
 ### Subdermal Immuno-Enhancer
 

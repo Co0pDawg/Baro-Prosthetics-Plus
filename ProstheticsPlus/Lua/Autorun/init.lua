@@ -36,9 +36,10 @@
 --     thrown by a submarine impact, at a cost to the leg's battery per absorbed impact;
 --   * the health key shortcut (Lua/healthkey.lua): Shift + the health key opens the health window on its
 --     "Augments and prostheses" view, and flips the player's own open health window between its two views;
---   * the research step (Lua/research.lua): at round start in a campaign that has finished the DLC's Sterile
---     Facilities research, the Subdermal Regenerator's recipe is unlocked (1.0.6 gates it behind that research);
---     its console command pp_research shows what it sees and changes nothing.
+--   * the research step (Lua/research.lua): once a round in a campaign it starts the mod's event
+--     (Events/regeneratorresearch.xml), which waits for a player and unlocks the Subdermal Regenerator's recipe
+--     if the DLC's Sterile Facilities research is finished (1.0.6 gates it behind that research); its console
+--     command pp_research shows what it sees and changes nothing.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
