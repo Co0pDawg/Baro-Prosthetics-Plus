@@ -15,8 +15,9 @@ Carried over from the Medic Arm checker, on the shared engine:
   parent's PreferredContainer, Deconstruct, Fabricate, Price or Upgrade (a tool's
   Quality is ``checks/quality.py``'s);
 * the merged bone saw keeps what amputation needs (``UseInHealthInterface`` and
-  ``RequireAmputableLimb`` true, and a MeleeWeapon whose OnTreatment effects apply the
-  ``amputation`` affliction with a positive strength), has a Body that covers its
+  ``RequireAmputableLimb`` true, and an OnTreatment effect, in any component, that applies
+  the ``amputation`` affliction with a positive strength), keeps every status effect of the
+  installed saw's components unchanged, has one MeleeWeapon and a Body that covers its
   sprite (a melee weapon hits only with its body), and is held like the installed arm
   blade's extended blade; the merged syringe gun keeps its RangedWeapon and a
   Containable that accepts ``syringe`` after its exclusions; the merged advanced
@@ -373,28 +374,51 @@ def check_saw(merged: ET.Element, label: str) -> Iterator[str]:
     weapons = children(merged, "MeleeWeapon")
     if len(weapons) != 1:
         yield (
-            f"{label}: want one MeleeWeapon (it carries the amputation), "
-            f"found {len(weapons)}"
+            f"{label}: want one MeleeWeapon, found {len(weapons)}"
         )
         return
     strengths = [
         parse_float(attr(affliction, "strength") or attr(affliction, "amount"))
-        for effect in children(weapons[0], "StatusEffect")
+        for component in merged
+        for effect in children(component, "StatusEffect")
         if (attr(effect, "type") or "").lower() == "ontreatment"
         for affliction in children(effect, "Affliction")
         if (attr(affliction, "identifier") or "").lower() == AMPUTATION
     ]
     if not strengths:
         yield (
-            f"{label}: the MeleeWeapon has no OnTreatment StatusEffect applying "
+            f"{label}: no component has an OnTreatment StatusEffect applying "
             f"the {AMPUTATION} affliction"
         )
     elif not any(s is not None and s > 0 for s in strengths):
         yield (
-            f"{label}: the MeleeWeapon's OnTreatment {AMPUTATION} has strength "
+            f"{label}: the OnTreatment {AMPUTATION} has strength "
             f"{strengths}, want a positive strength"
         )
     yield from check_saw_body(merged, label)
+
+
+def check_saw_effects(
+    merged: ET.Element, base: ET.Element, label: str
+) -> Iterator[str]:
+    """Yield a problem for each status effect of the vanilla saw the merge changed.
+
+    A variant's child merges into its parent's child of the same name and index, so an
+    effect added to a component the parent also has can overwrite one of the parent's.
+
+    Args:
+        merged: ``medicarm_bonesaw`` merged onto ``bonesaw``.
+        base: The installed ``bonesaw``.
+        label: How to name the saw in messages.
+    """
+    kept = [e for component in merged for e in children(component, "StatusEffect")]
+    for component in base:
+        for number, effect in enumerate(children(component, "StatusEffect")):
+            if not any(diff_elements(mine, effect) is None for mine in kept):
+                yield (
+                    f"{label}: the parent's <{component.tag}> StatusEffect[{number}] "
+                    f"({attr(effect, 'type')}) does not survive the merge unchanged"
+                )
 
 
 def overlap(low: float, high: float, length: float) -> float:
@@ -852,7 +876,7 @@ def check_part(
                 yield f"{label}: cannot reproduce the merge: {err}"
                 continue
         else:
-            label, merged = f"{source}: {tool}", item
+            label, merged, base = f"{source}: {tool}", item, None
         yield from check_tool(merged, label)
         if tool == ADV_GUN_ID:
             if advanced_gun is None:
@@ -864,5 +888,7 @@ def check_part(
         if tool in GUN_PISTOL_GRIPS:
             yield from check_gun_grip(merged, tool, label)
         if tool == SAW_ID:
+            if base is not None:
+                yield from check_saw_effects(merged, base, label)
             yield from check_against_blade(merged, index, label)
         yield from check_paths(merged, source, game_dir, mod_dir, index)

@@ -577,14 +577,19 @@ def grip_point(item: ET.Element, component: ET.Element) -> tuple[float, float] |
 
 
 def has_remove_on_not_contained(item: ET.Element) -> bool:
-    """Tell whether an item removes itself when it is not in a container."""
-    for component in children(item, "ItemComponent"):
+    """Tell whether an item removes itself when it is not in a container.
+
+    Any component may hold the effect: Item.ApplyStatusEffects runs the effects of every
+    one (Item.cs:2900). An effect that also does something else does not count: a variant's
+    effect that merged into one of its parent's by index, which breaks the parent's.
+    """
+    for component in item:
         for effect in children(component, "StatusEffect"):
             if (attr(effect, "type") or "").lower() != "onnotcontained":
                 continue
             if (attr(effect, "targettype") or "").lower() != "this":
                 continue
-            if children(effect, "Remove"):
+            if [child.tag.lower() for child in effect] == ["remove"]:
                 return True
     return False
 

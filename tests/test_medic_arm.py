@@ -117,13 +117,15 @@ SAW_HANDLES = 'handle1="-6.88,-0.83" handle2="-6.88,-0.83"'
 SAW_MELEE = (
     '<MeleeWeapon slots="RightHand,LeftHand" controlpose="false" aimpos="40,20" '
     f'{SAW_HANDLES} holdangle="0" aimangle="20" '
-    'EquipRotationDegrees="-90" EquipRotationDuration="0.05"/>'
+    'EquipRotationDegrees="-90" EquipRotationDuration="0.05">'
+    '<StatusEffect type="OnNotContained" targettype="This" delay="1"><Remove/>'
+    "</StatusEffect></MeleeWeapon>"
 )
 SAW_BODY = '<Body width="112" height="26" radius="0"/>'
 SAW = (
     '<Item identifier="medicarm_bonesaw" variantof="bonesaw" scale="0.43">'
     "<ClearAll><PreferredContainer/><Price/></ClearAll>"
-    '<Sprite origin="0.5,0.44"/>' + SAW_BODY + SAW_MELEE + REMOVE + "</Item>"
+    '<Sprite origin="0.5,0.44"/>' + SAW_BODY + SAW_MELEE + "</Item>"
 )
 GUN = (
     '<Item identifier="medicarm_syringegun" variantof="syringegun" scale="0.3">'
@@ -165,12 +167,13 @@ VANILLA_ITEMS = """<Items>
     <Sprite texture="Content/v.png" sourcerect="0,0,112,32" origin="0.4,0.5"/>
     <Body radius="10" width="60"/>
     <MeleeWeapon slots="RightHand,LeftHand,Any" controlpose="true" aimpos="45,10"
-                 handle1="-17,5" handle2="-17,5" holdangle="50">
+                 handle1="-17,5" handle2="-17,5" holdangle="50"/>
+    <ItemComponent>
       <StatusEffect type="OnTreatment" target="Limb">
         <Affliction identifier="amputation" strength="8"/></StatusEffect>
       <StatusEffect type="OnSuccess" target="Limb">
         <Affliction identifier="bleeding" strength="1"/></StatusEffect>
-    </MeleeWeapon>
+    </ItemComponent>
   </Item>
   <Item identifier="syringegun" scale="0.5"><Upgrade scale="0.5"/>
     <Price baseprice="190"/>
@@ -667,13 +670,13 @@ class ToolPurposeTest(unittest.TestCase):
     """Check 7: what each tool is for survives the merge."""
 
     def test_saw_keeps_what_amputation_needs(self) -> None:
-        """The item flags and the MeleeWeapon's OnTreatment amputation stay."""
+        """The item flags and the OnTreatment amputation stay."""
         bad = swap(SAW, 'scale="0.43"', 'UseInHealthInterface="false"')
         assert has(problems_for(bad), "useinhealthinterface", "want true")
         vanilla = VANILLA_ITEMS.replace(' RequireAmputableLimb="True"', "")
         assert has(problems_for(vanilla=vanilla), "requireamputablelimb", "want true")
         vanilla = VANILLA_ITEMS.replace('"amputation"', '"lacerations"')
-        want = "no OnTreatment StatusEffect applying"
+        want = "no component has an OnTreatment StatusEffect applying"
         assert has(problems_for(vanilla=vanilla), want)
         swapped = MOD_ITEMS.replace(
             SAW,
@@ -687,6 +690,26 @@ class ToolPurposeTest(unittest.TestCase):
         )
         want = "OnTreatment amputation has strength [0.0], want a positive strength"
         assert has(problems_for(vanilla=zero), want)
+
+    def test_saw_leaves_the_vanilla_effects_alone(self) -> None:
+        """A Remove effect merged into the vanilla saw's first effect fails.
+
+        Game 1.15.40.0 moved the saw's treatment effects from its MeleeWeapon to an
+        ItemComponent, so the mod's own ItemComponent turned the amputation into an
+        OnNotContained effect. The old layout breaks the same way in the MeleeWeapon.
+        """
+        own = '<MeleeWeapon slots="RightHand,LeftHand"/>' + REMOVE
+        problems = problems_for(MOD_ITEMS.replace(SAW_MELEE, own))
+        assert has(problems, "no component has an OnTreatment StatusEffect applying")
+        assert has(problems, "<ItemComponent> StatusEffect[0] (OnTreatment) does not")
+        assert has(problems, "medicarm_bonesaw", "no OnNotContained StatusEffect")
+        old_layout = VANILLA_ITEMS.replace(
+            'holdangle="50"/>\n    <ItemComponent>', 'holdangle="50">'
+        ).replace("</ItemComponent>\n  </Item>\n  <Item identifier=\"syringegun\"",
+                  "</MeleeWeapon>\n  </Item>\n  <Item identifier=\"syringegun\"")
+        assert old_layout != VANILLA_ITEMS
+        want = "<MeleeWeapon> StatusEffect[0] (OnTreatment) does not survive"
+        assert has(problems_for(vanilla=old_layout), want)
 
     def test_gun_keeps_weapon_and_syringe_slot(self) -> None:
         """Clearing the RangedWeapon or the syringe container fails."""

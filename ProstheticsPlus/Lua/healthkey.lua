@@ -4,7 +4,7 @@
 -- Lua/Autorun/init.lua; its state is ProstheticsPlus.HealthKey. Client-side only; not tested in game.
 --
 -- Engine facts it relies on (Barotrauma 1.15.34.1 client source; the four CharacterHealth members named below are
--- in the 1.15.38.1 client the mod targets too):
+-- in the 1.15.38.1 client too):
 --   * The health key is the player's binding for InputType.Health: PlayerInput.KeyHit(InputType.Health)
 --     (PlayerInput.cs:426-428). Shift is the game's own shift state, PlayerInput.IsShiftDown() (:462-465: either
 --     Shift key, read from the keyboard). The game's binding ignores Shift, so Shift + the health key is also a
