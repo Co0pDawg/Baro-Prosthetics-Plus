@@ -1035,6 +1035,7 @@ def check_event(
     ``ContinueIfNoTargetsFound``); it asks one CheckTechnologyAction for
     ``UNLOCK_TECHNOLOGY`` (installed) and, in its Success only, unlocks exactly the
     ``GATED`` recipes (defined by the package) on the tag a TagAction of the event sets.
+    The TagAction comes first: the actions run in order.
     """
     events, problems = mod_events(game_dir, mod_dir, index)
     yield from problems
@@ -1105,6 +1106,12 @@ def check_event(
                 f'{label}: its TagAction sets ContinueIfNoTargetsFound="true"; it must wait '
                 "for the player"
             )
+    order = [child.tag.lower() for child in event if isinstance(child.tag, str)]
+    if order != ["tagaction", "checktechnologyaction"]:
+        yield (
+            f"{label}: its actions are {order}, want the TagAction and then the "
+            "CheckTechnologyAction (they run in order, and the unlock needs the tagged player)"
+        )
     tags = sorted((attr(t, "tag") or "").lower() for t in tag_actions)
     targets = [(attr(a, "targettag") or "").lower() for a in tagged(event, "statuseffectaction")]
     if not targets:

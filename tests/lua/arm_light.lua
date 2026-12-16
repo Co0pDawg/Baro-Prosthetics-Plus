@@ -224,7 +224,10 @@ local function new_character(opts)
     local inventory = { Owner = character, limbs = limbs }
     inventory.IsInLimbSlot = function(item, slot) return item ~= nil and limbs[SLOT_NAME[slot]] == item end
     inventory.GetItemInLimbSlot = function(slot)
-        if world.limb_throws then error("limb slot broke") end
+        if world.limb_throws then
+            if world.limb_throws == "once" then world.limb_throws = false end
+            error("limb slot broke")
+        end
         world.limb_reads = world.limb_reads + 1
         return limbs[SLOT_NAME[slot]]
     end
@@ -1077,6 +1080,23 @@ test("a provider state that raises answers off with the hint and turns the light
     eq("no battery used", arm.flashlight.battery.Condition, 100)
 end)
 
+test("a worn-slot read that fails is a failure, not an arm nobody wears: never nil for the wheel's fallback", function()
+    for _, failed_before in ipairs({ false, true }) do
+        local AL, arm, player = sp_world(nil)
+        if failed_before then AL.fail("test") end
+        local provider = world.providers.ProstheticsPlus
+        local read = player.Inventory.IsInLimbSlot
+        player.Inventory.IsInLimbSlot = function() error("slot broke") end
+        local on, hint = provider.state(arm)
+        eq("off, dimmed", tostring(on) .. "|" .. tostring(hint), "false|not available")
+        player.Inventory.IsInLimbSlot = read
+        provider.toggle(arm)
+        think(1)
+        eq("dark", lit_glows(arm), "")
+        eq("one off line", logs_matching("arm light off: "), 1)
+    end
+end)
+
 test("a state read that raises inside the toggle switches nothing on, though the next read would work", function()
     local AL, arm = sp_world(nil)
     world.inventory_throws = "once"
@@ -1234,6 +1254,23 @@ test("multiplayer: a state read that raises inside the toggle asks the server fo
     eq("dark", lit_tools(arm) .. lit_glows(arm), "")
 end)
 
+test("multiplayer: a switch-off that fails on the client still puts the arm's glow out", function()
+    local server, client, arm, player = mp_world()
+    stow(player, arm, 4, "Left")
+    local provider = world.providers.ProstheticsPlus
+    provider.toggle(arm)
+    think(0.3, "server")
+    eq("glowing", lit_glows(arm), "Left")
+    world.inventory_throws = "once"
+    provider.toggle(arm)
+    eq("the client's light off", client.enabled, false)
+    eq("the glow out", lit_glows(arm), "")
+    eq("the server forgot the switch", server.wanted[arm.ID], nil)
+    local charge = arm.flashlight.battery.Condition
+    think(1, "server")
+    eq("no more drain", arm.flashlight.battery.Condition, charge)
+end)
+
 test("multiplayer: a remembered state of another character is not shown", function()
     local _, client, arm, player = mp_world()
     local provider = world.providers.ProstheticsPlus
@@ -1323,7 +1360,7 @@ test("multiplayer: a refused request is answered off, and the client's guess is 
     eq("the client's light still on", client.enabled, true)
 end)
 
-test("multiplayer: a failure on the client forgets its answers and writes no beam", function()
+test("multiplayer: a failure on the client asks for its light off, forgets its answers and writes no beam", function()
     local server, client, arm = mp_world()
     local provider = world.providers.ProstheticsPlus
     provider.toggle(arm)
@@ -1332,14 +1369,14 @@ test("multiplayer: a failure on the client forgets its answers and writes no bea
     local stray = new_tool("diverarm_knife")
     stray.beam.IsOn = true -- another player's beam, lit by the server
     local writes = world.light_writes
-    world.limb_throws = true
+    world.limb_throws = "once"
     think(0.6, "client")
-    world.limb_throws = false
     eq("the client's light off", client.enabled, false)
     eq("one line", logs_matching("arm light off"), 1)
     eq("its answers forgotten", next(client.mirror), nil)
-    eq("no beam written by the client", world.light_writes, writes)
-    eq("the server's beam still lit", lit_tools(arm), "4:utilityarm_plasmacutter")
+    eq("the arm's beam out, written once, by the server it asked", world.light_writes, writes + 1)
+    eq("out", lit_tools(arm), "")
+    eq("the server forgot the switch", server.wanted[arm.ID], nil)
     eq("another beam left to the server", stray.beam.IsOn, true)
     eq("the server's light still on", server.enabled, true)
     eq("the slice stays, off and dimmed", select(2, provider.state(arm)), "not available")

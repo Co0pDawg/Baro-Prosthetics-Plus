@@ -1205,6 +1205,10 @@ class ResearchEventTest(unittest.TestCase):
         assert has(moved, "targets 'others', which no TagAction of the event sets"), moved
         twice = event_problems(EVENT.replace("<Check", TAG_PLAYER + "<Check"))
         assert has(twice, "has 2 TagActions, want one"), twice
+        late = event_problems(
+            EVENT.replace(TAG_PLAYER, "").replace("</ScriptedEvent>", TAG_PLAYER + "</ScriptedEvent>")
+        )
+        assert has(late, "want the TagAction and then the CheckTechnologyAction"), late
 
     def test_the_tag_waits_for_a_team1_player(self) -> None:
         """Criteria player (a predicate that waits), team Team1, downed counted, no give-up."""

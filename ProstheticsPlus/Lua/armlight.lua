@@ -98,12 +98,21 @@ function AL.reset()
     AL.elapsed = 0
 end
 
+-- Multiplayer client: asks the server for an arm's light on or off.
+local function send_set(arm_id, on)
+    local message = Networking.Start(AL.NET_SET)
+    message.WriteUInt16(arm_id)
+    message.WriteBoolean(on)
+    Networking.Send(message, DeliveryMethod.Reliable)
+end
+
 -- Turns the arm light off for the session, logging the reason once.
 -- Where the game is authoritative, every beam it may have lit is put out first, best effort: the
 -- wanted arms' tools one call at a time, then the whole-world scan (AL.all_off, each item on its own),
 -- so the same engine error cannot leave a beam lit, undrained and saved lit. A multiplayer client lit
--- no beam (the server's beams reach it from the server), so it only forgets its answers. Either way the
--- slice then stays, off and dimmed, and does nothing (AL.state).
+-- no beam (the server's beams reach it from the server): it asks the server, best effort, to switch off
+-- each arm it remembers as on, since its own slice no longer can, and forgets its answers. Either way
+-- the slice then stays, off and dimmed, and does nothing (AL.state).
 function AL.fail(err)
     if AL.enabled == false then return end
     AL.enabled = false
@@ -111,6 +120,10 @@ function AL.fail(err)
     if not AL.mp_client then
         for _, rec in pairs(AL.wanted or {}) do AL.put_out(rec.arm) end
         AL.all_off()
+    else
+        for arm_id, seen in pairs(AL.mirror or {}) do
+            if seen.on == true then pcall(send_set, arm_id, false) end
+        end
     end
     AL.wanted = {}
     AL.mirror = {}
@@ -440,13 +453,19 @@ end
 local function no_battery_text() return text(AL.NO_BATTERY_KEY, AL.NO_BATTERY) end
 local function unavailable_text() return text(AL.UNAVAILABLE_KEY, AL.UNAVAILABLE) end
 
--- The arm and its wearer when the local controlled character wears it, else nil.
+-- The arm and its wearer when the local controlled character wears it, else nil. Asked of that character's
+-- own inventory, whose slots always read; a read that fails raises, unlike AL.worn's, which takes it for
+-- an arm nobody wears: a wrong nil here would hand the slice to the wheel's own fallback (AL.state).
 local function own_arm(arm)
     local controlled = Character.Controlled
-    if controlled == nil or arm == nil or not AL.is_arm(arm) then return nil end
-    local worn = AL.worn(arm)
-    if worn == nil or worn.character.ID ~= controlled.ID then return nil end
-    return worn
+    if controlled == nil or arm == nil or not AL.is_arm(arm) or arm.ParentInventory == nil then return nil end
+    local inventory = controlled.Inventory
+    for _, side in ipairs(UAP.SIDES) do
+        if inventory.IsInLimbSlot(arm, InvSlotType[side.prosthetic]) == true then
+            return { character = controlled, inventory = inventory, side = side }
+        end
+    end
+    return nil
 end
 
 local function state_of(arm)
@@ -491,10 +510,7 @@ function AL.toggle(arm)
             return
         end
         AL.mirror[arm.ID] = { on = not on, character_id = worn.character.ID }
-        local message = Networking.Start(AL.NET_SET)
-        message.WriteUInt16(arm.ID)
-        message.WriteBoolean(not on)
-        Networking.Send(message, DeliveryMethod.Reliable)
+        send_set(arm.ID, not on)
     end)
     if not ok then AL.fail(err) end
 end
