@@ -2,8 +2,9 @@
 
 ``Items/descendantarms.xml`` overrides five DLC arms and their five tools. Each override
 is built again here from the installed DLC item and the intended changes, and the mod's
-copy (DLC path spelling undone) must equal it exactly, so a DLC update or an unintended
-edit fails:
+copy (DLC path spelling undone, and on each arm the arm light's glow in each forearm
+sprite taken out, ``checks/arm_light.py`` ``undo_arm_glows``, which removes those two
+lights only) must equal it exactly, so a DLC update or an unintended edit fails:
 
 * every arm (``ARM_IDS``): ``multimodeprosthetic`` in its tags (added on the HMG arm, after
   ``prosthetic``), a first RequiredSkill weapons 50 in Fabricate (``ARM_SKILL``), a
@@ -48,7 +49,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
-from checks.arm_light import BEAM, BEAM_TOOLS, GLOW
+from checks.arm_light import BEAM, BEAM_TOOLS, GLOW, undo_arm_glows
 from checks.quality import check_quality
 from checks.engine import (
     DLC_MOD_DIR,
@@ -497,6 +498,7 @@ def check_arm(
     yield from problems
     mine = copy.deepcopy(override)
     undo_paths(mine)
+    undo_arm_glows(mine)
     difference = diff_elements(mine, want)
     if difference is not None:
         yield (

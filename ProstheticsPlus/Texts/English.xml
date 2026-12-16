@@ -77,6 +77,7 @@
   <armwheel.steamcannonarmprosthetic.mode1>Steam Cannon</armwheel.steamcannonarmprosthetic.mode1>
   <armwheel.steamcannonarmprosthetic.mode2>Flashlight</armwheel.steamcannonarmprosthetic.mode2>
   <prostheticsplus.light.nobattery>no battery</prostheticsplus.light.nobattery>
+  <prostheticsplus.light.unavailable>not available</prostheticsplus.light.unavailable>
   <entityname.thermallighteyes>Ocular Thermal Illuminators</entityname.thermallighteyes>
   <entitydescription.thermallighteyes>Eye prosthetics with thermal vision and a built in flashlight: hold the aim key to light the beam. Made from flashlight eyes and thermal eyes.</entitydescription.thermallighteyes>
   <entityname.medicscannereyes>Ocular Medical Scanners</entityname.medicscannereyes>

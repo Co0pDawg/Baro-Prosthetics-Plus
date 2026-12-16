@@ -245,6 +245,7 @@ See [Arm Light and Battery](Arm-Light-and-Battery.md) and [Quality](Quality.md).
 | **Arm Flashlight** (flashlight mode on every arm) | Vanilla Flashlight: range 800, directional cone, slots Any/Head/Hands | Range 800, directional cone, slots LeftHand/RightHand only | -0.2 condition/s while held (not scaled by quality) | Full flashlight performance in flashlight mode; holds the arm's battery |
 | **Tool beam** (welding tool, plasma cutter, both syringe guns, harpoon gun, flare launcher, flamer, HMG; LuaCs) | Vanilla Flashlight: range 800 | Range 480 (60% of flashlight), directional cone | -0.2 condition/s while lit (not scaled by quality) | Keeps flashlight mode stronger while giving aimed tools a practical beam |
 | **Tool glow** (screwdriver, wrench, crowbar, bone saw, medicine pouch, diving knife, wrist sonar, stun baton, kinetic hammer, armblade, propulsor; LuaCs) | Vanilla Diving Suit helmet light: range 200 | Range 200, round point light | -0.2 condition/s while lit (not scaled by quality) | Lights close work without a beam flailing as tools swing or hang |
+| **Arm glow** (every arm in the bare hand, new in 1.0.6; LuaCs) | Vanilla Diving Suit helmet light: range 200 | Range 200, round point light, from the worn forearm | -0.2 condition/s while lit (not scaled by quality) | A light with no tool out, from the same battery; dark while a tool or the flashlight is out |
 
 ### One-battery use cost by arm quality (LuaCs)
 

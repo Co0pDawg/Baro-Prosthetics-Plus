@@ -83,7 +83,12 @@ Checks, against the real game and Home & Harbor DLC files:
    event file and the text file;
 8. installed XML files that cannot be read, and registered Item files that are
    missing, are named in the output; the run fails when one of them is a file these
-   checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml).
+   checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml);
+9. a filelist entry whose content type an installed DLC's plugin defines (a DLC filelist
+   element that is not one of the game's own types, ``checks/engine.py``
+   ``ENGINE_CONTENT_TYPES``, such as ``TechnologyRecipeUnlock``) needs a ``<Dependency>``
+   with that DLC's ``steamappid``, not optional, ``order="Above"``; without it the game
+   refuses the whole package.
 
 Prints one line per problem and exits with status 1 when there is any, or 2 when
 the install is missing.
@@ -266,6 +271,7 @@ def check_package(
         return problems
     if bundle:
         problems.extend(check_bundle(filelist))
+    problems.extend(check_dependencies(filelist, index))
 
     item_files: list[Path] = []
     text_roots: list[ET.Element] = []
@@ -374,6 +380,57 @@ def check_bundle(filelist: ET.Element) -> Iterator[str]:
     for tag, file in REGISTERED_FILES:
         if (tag.lower(), file) not in registered:
             yield f'filelist.xml: does not register <{tag} file="{file}">'
+
+
+def check_dependencies(filelist: ET.Element, index: GameIndex) -> Iterator[str]:
+    """Yield a problem for each DLC plugin whose content type the filelist uses undeclared (check 9).
+
+    A file of a plugin's type in a package that does not list the plugin's package as a
+    dependency logs an error while it loads (DynamicallyLoadedFile.cs:56-80), and an error
+    while a package loads makes the game refuse the whole package (ContentPackage.cs
+    LoadContentEnumerable, ContentPackageManager.cs SetRegularEnumerable). The dependency
+    must name the DLC's ``steamappid`` (read from its installed filelist), not be optional
+    (``isoptional``, false when absent, ContentPackage.cs:75) and have ``order="Above"``,
+    which puts this package above the DLC in the mod list (ContentPackageManager.cs:236-262);
+    the list loads bottom to top (:189-199), so the plugin loads first.
+    """
+    used: dict[str, list[str]] = {}
+    for element in filelist:
+        if not isinstance(element.tag, str):
+            continue
+        package = index.plugin_types.get(element.tag.lower())
+        if package is not None and element.tag not in used.get(package, []):
+            used.setdefault(package, []).append(element.tag)
+    dependencies = children(filelist, "Dependency")
+    for package, tags in used.items():
+        types = ", ".join(f"<{tag}>" for tag in tags)
+        app_id = index.steam_app_ids.get(package)
+        if app_id is None:
+            yield (
+                f"filelist.xml: {types} comes from the {package} plugin, whose installed "
+                "filelist has no steamappid to check the dependency against"
+            )
+            continue
+        matching = [d for d in dependencies if app_id in split_list(attr(d, "steamappids"))]
+        if not matching:
+            yield (
+                f"filelist.xml: {types} is a content type of the {package} plugin, but no "
+                f'<Dependency steamappids="{app_id}" isoptional="false" order="Above"/> '
+                "names that package, so the game refuses the whole package"
+            )
+            continue
+        dependency = matching[0]
+        if (attr(dependency, "isoptional") or "false").strip().lower() != "false":
+            yield (
+                f'filelist.xml: the <Dependency steamappids="{app_id}"> is optional; '
+                f"{types} needs the {package} plugin, so it must not be"
+            )
+        order = attr(dependency, "order")
+        if (order or "").strip().lower() != "above":
+            yield (
+                f'filelist.xml: the <Dependency steamappids="{app_id}"> has order '
+                f'"{order}", want "Above" (the plugin must load before {types})'
+            )
 
 
 def check_variant_effects(

@@ -2,15 +2,17 @@
 
 Carried over from the Utility Arm Plus checker, on the shared engine:
 
-* drift: the override equals the installed DLC arm once the five intended changes
-  are undone (its Quality component, ``checks/quality.py``; the recipe's added first
+* drift: the override equals the installed DLC arm once the six intended changes
+  are undone (the arm light's glow in each Wearable's forearm sprite,
+  ``checks/arm_light.py`` ``undo_arm_glows``, which removes those two lights only;
+  its Quality component, ``checks/quality.py``; the recipe's added first
   RequiredSkill ``ARM_SKILL``, mechanical 50, for the quality level; DLC path spelling;
   capacity 6 with the three added ids
   ``utilityarm_plasmacutter``, ``utilityarm_crowbar`` and ``armflashlight`` at the end
   of ``spawnwithid``; the three added mode sprites 4, 5 and 6, each the intended copy
   of another mode's sprite), and the plasma cutter copies the DLC welding tool's parts
   (its beam aside: the arm light's rules, ``checks/arm_light.py``, check the beams,
-  the flashlight and that the arm has no light of its own);
+  the flashlight and the arm's two glows);
 * the arm's capacity equals its ``spawnwithid`` count, and each Wearable has exactly
   one sprite per mode 0..N (also for the DLC's damaged variant, which must exist as a
   variant of the arm, merged onto the override);
@@ -28,7 +30,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from checks.arm_light import DLC_GLOW_IDS, strip_beams
+from checks.arm_light import DLC_GLOW_IDS, strip_beams, undo_arm_glows
 from checks.quality import check_quality, undo_quality
 from checks.engine import (
     DLC_MOD_DIR,
@@ -127,6 +129,7 @@ def check_drift(
     undone = copy.deepcopy(override)
     undo_paths(undone)
     undo_quality(undone, dlc_arm)
+    undo_arm_glows(undone)
     for recipe in children(undone, "Fabricate"):
         first = recipe[0] if len(recipe) else None
         if first is None or first.tag != "RequiredSkill" or dict(first.attrib) != ARM_SKILL:

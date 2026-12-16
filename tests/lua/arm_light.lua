@@ -7,7 +7,8 @@
 --     LuaUserDataService.cs:42-44; with world.registered_lists, Components and Item.ItemList are instead a
 --     userdata answering Count and 0-based entries, as when a mod has registered that List type, :38-46). A
 --     component has Name; a LightComponent also Identifier (its tostring is the identifier, ItemComponent.cs:306)
---     and IsOn, whose writes are counted.
+--     and IsOn, whose writes are counted. An arm also has its two glows (LightComponents "armlightbeam",
+--     one per Wearable) whose ParentBody is set on the worn side only, as Wearable.Equip does.
 --   * An arm's OwnInventory has Capacity and GetItemAt(index) with 0-based indexes; so has the
 --     flashlight's (its one battery slot).
 --   * A character has ID, IsDead, Removed and an Inventory (Owner = the character) with
@@ -161,9 +162,23 @@ end
 local UTILITY = { "utilityarm_screwdriver", "utilityarm_wrench", "utilityarm_weldingtool",
     "utilityarm_plasmacutter", "utilityarm_crowbar" }
 
+-- The arm's own two glows, one per Wearable, Left then Right (the order of Items/utilityarm.xml; the HMG
+-- and Kinetic Hammer arms list Right first, so `order` can say so). Each has a ParentBody, nil until
+-- `wear` equips its side (Wearable.cs:311-313, 342-344).
+local function add_glows(arm, components, order)
+    arm.glows = {}
+    for _, side in ipairs(order or { "Left", "Right" }) do
+        local glow, raw = new_light("armlightbeam")
+        components[#components + 1] = glow
+        arm.glows[side] = raw
+    end
+end
+
 -- A utility arm with its six tools inside (the flashlight's battery at `charge`, none when nil).
-local function new_arm(charge, id)
-    local arm = new_item(id or "utilityarmprosthetic", { { Name = "Wearable" }, { Name = "ItemContainer" } })
+local function new_arm(charge, id, order)
+    local components = { { Name = "Wearable" }, { Name = "Wearable" }, { Name = "ItemContainer" } }
+    local arm = new_item(id or "utilityarmprosthetic", components)
+    add_glows(arm, components, order)
     arm.OwnInventory = new_inventory(6, arm)
     arm.tools = {}
     for i, tool_id in ipairs(UTILITY) do
@@ -182,7 +197,9 @@ end
 
 -- A medic arm: saw, gun, pouch, flashlight.
 local function new_medic_arm(charge)
-    local arm = new_item("medicarmprosthetic", { { Name = "Wearable" } })
+    local components = { { Name = "Wearable" }, { Name = "Wearable" } }
+    local arm = new_item("medicarmprosthetic", components)
+    add_glows(arm, components)
     arm.OwnInventory = new_inventory(4, arm)
     arm.tools = {}
     for i, tool_id in ipairs({ "medicarm_bonesaw", "medicarm_syringegun", "medicarm_pouch" }) do
@@ -212,9 +229,13 @@ local function new_character(opts)
     return character
 end
 
+-- The game equips the worn side's Wearable only: its glow gets the forearm's body, the other none.
 local function wear(character, arm, side)
     character.Inventory.limbs[side .. "HandProsthetic"] = arm
     arm.ParentInventory = character.Inventory
+    for glow_side, glow in pairs(arm.glows or {}) do
+        glow.ParentBody = glow_side == side and { Enabled = true } or nil
+    end
 end
 
 local function take_off(character, arm, side)
@@ -231,6 +252,7 @@ local function take_off(character, arm, side)
     end
     character.Inventory.limbs[side .. "HandProsthetic"] = nil
     arm.ParentInventory = nil
+    for _, glow in pairs(arm.glows or {}) do glow.ParentBody = nil end
 end
 
 -- The wearer switches the arm to the tool in `slot` (1-based): it moves to the arm's hand.
@@ -252,6 +274,15 @@ end
 
 local function lit(tool)
     return tool.beam ~= nil and tool.beam.IsOn == true
+end
+
+-- The arm's own glows that are on, as their sides ("Left", "Right", "Left,Right" or "").
+local function lit_glows(arm)
+    local out = {}
+    for _, side in ipairs({ "Left", "Right" }) do
+        if arm.glows and arm.glows[side] and arm.glows[side].IsOn == true then out[#out + 1] = side end
+    end
+    return table.concat(out, ",")
 end
 
 -- The tools of an arm whose beam is on, as "slot:identifier" (wherever the tool is).
@@ -513,12 +544,90 @@ test("a fresh battery brings the beam back without a new switch; a battery taken
     eq("still wanted", provider.state(arm), true)
 end)
 
-test("bare hand: nothing lit and nothing drained", function()
+test("bare hand: the worn side's glow lights and drains; no tool beam, the other side dark", function()
     local _, arm = sp_world(nil)
+    local provider = world.providers.ProstheticsPlus
+    eq("the slice is offered off in the bare hand", provider.state(arm), false)
+    eq("and not dimmed: the stowed flashlight's battery counts", select(2, provider.state(arm)), nil)
+    provider.toggle(arm)
+    think(0.05)
+    eq("the left glow only", lit_glows(arm), "Left")
+    eq("no tool beam", lit_tools(arm), "")
+    think(10)
+    local drained = 100 - arm.flashlight.battery.Condition
+    check("drained at the flashlight's rate", drained <= 0.2 * 10 + 1e-6 and drained >= 0.2 * (10 - 0.35),
+        "drained " .. drained)
+    eq("no hint while lit", select(2, provider.state(arm)), nil)
+    provider.toggle(arm)
+    eq("off at once", lit_glows(arm), "")
+    local before = arm.flashlight.battery.Condition
+    think(2)
+    eq("no drain while off", arm.flashlight.battery.Condition, before)
+end)
+
+test("bare hand on the right arm: only the right glow, also on an arm that lists its right Wearable first", function()
+    for _, order in ipairs({ { "Left", "Right" }, { "Right", "Left" } }) do
+        install_stubs()
+        load_light("sp")
+        local player = new_character()
+        world.controlled = player
+        local arm = new_arm(100, nil, order)
+        wear(player, arm, "Right")
+        world.providers.ProstheticsPlus.toggle(arm)
+        think(0.3)
+        eq("the right glow only (" .. order[1] .. " first)", lit_glows(arm), "Right")
+        think(1)
+        check("and drained", arm.flashlight.battery.Condition < 100)
+    end
+end)
+
+test("no side equipped by the game (no ParentBody): nothing lit, nothing drained", function()
+    local _, arm = sp_world(nil)
+    arm.glows.Left.ParentBody = nil
     world.providers.ProstheticsPlus.toggle(arm)
-    think(5)
-    eq("nothing lit", lit_tools(arm), "")
+    think(2)
+    eq("dark", lit_glows(arm), "")
     eq("no drain", arm.flashlight.battery.Condition, 100)
+end)
+
+test("bare hand with no battery, or an empty one: the glow stays dark; a fresh one lights it", function()
+    local _, arm = sp_world(nil, 0)
+    local provider = world.providers.ProstheticsPlus
+    provider.toggle(arm)
+    think(1)
+    eq("empty: dark", lit_glows(arm), "")
+    eq("the slice says no battery", select(2, provider.state(arm)), "no battery")
+    eq("empty battery untouched", arm.flashlight.battery.Condition, 0)
+    arm.flashlight.OwnInventory.slots[1] = nil
+    think(0.3)
+    eq("none: dark", lit_glows(arm), "")
+    local fresh = new_item("batterycell", {})
+    fresh.Condition = 0.1
+    arm.flashlight.OwnInventory.slots[1] = fresh
+    think(0.3)
+    eq("a fresh battery: lit with no new switch", lit_glows(arm), "Left")
+    think(1)
+    eq("ran out: dark", lit_glows(arm), "")
+    eq("not below empty", fresh.Condition, 0)
+end)
+
+test("a tool out puts the glow out and lights the tool; back to the bare hand, the glow again", function()
+    local _, arm, player = sp_world(nil)
+    world.providers.ProstheticsPlus.toggle(arm)
+    think(0.3)
+    eq("bare hand: glow", lit_glows(arm) .. "|" .. lit_tools(arm), "Left|")
+    hold(player, arm, 4, "Left")
+    think(0.3)
+    eq("cutter out: its beam, no glow", lit_glows(arm) .. "|" .. lit_tools(arm), "|4:utilityarm_plasmacutter")
+    stow(player, arm, 4, "Left")
+    think(0.3)
+    eq("back: the glow, no beam", lit_glows(arm) .. "|" .. lit_tools(arm), "Left|")
+    hold(player, arm, 6, "Left")
+    think(0.3)
+    eq("flashlight mode: neither", lit_glows(arm) .. "|" .. lit_tools(arm), "|")
+    local before = arm.flashlight.battery.Condition
+    think(2)
+    eq("and nothing drained here", arm.flashlight.battery.Condition, before)
 end)
 
 test("flashlight mode: no beam and no drain here (the vanilla flashlight drains itself)", function()
@@ -528,6 +637,7 @@ test("flashlight mode: no beam and no drain here (the vanilla flashlight drains 
     provider.toggle(arm)
     think(5)
     eq("nothing lit", lit_tools(arm), "")
+    eq("and the arm's glow dark", lit_glows(arm), "")
     eq("no drain by the script", arm.flashlight.battery.Condition, 100)
     eq("no hint: the held flashlight has charge", select(2, provider.state(arm)), nil)
 end)
@@ -539,7 +649,7 @@ test("a tool switch moves the beam; stowed tools are dark; the screwdriver and w
     eq("cutter lit", lit_tools(arm), "4:utilityarm_plasmacutter")
     stow(player, arm, 4, "Left")
     think(0.3)
-    eq("bare hand: out", lit_tools(arm), "")
+    eq("bare hand: no beam, the glow", lit_tools(arm) .. "|" .. lit_glows(arm), "|Left")
     hold(player, arm, 3, "Left")
     think(0.3)
     eq("the welder lit", lit_tools(arm), "3:utilityarm_weldingtool")
@@ -565,6 +675,7 @@ test("another arm's tools stay dark", function()
     think(1)
     eq("the left arm's cutter lit", lit_tools(left), "4:utilityarm_plasmacutter")
     eq("the right arm's gun dark", lit_tools(right), "")
+    eq("and its glows dark", lit_glows(right), "")
     eq("the right arm's battery untouched", right.flashlight.battery.Condition, 100)
     world.providers.ProstheticsPlus.toggle(right)
     think(1)
@@ -572,7 +683,7 @@ test("another arm's tools stay dark", function()
     check("each arm drains its own battery", left.flashlight.battery.Condition < 100 and right.flashlight.battery.Condition < 100)
 end)
 
-test("a tool of another arm in this arm's hand stays dark", function()
+test("a tool of another arm in this arm's hand stays dark; the arm glows as with any item in the hand", function()
     local _, arm, player = sp_world(nil)
     local medic = new_medic_arm(100)
     local gun = medic.OwnInventory.slots[2]
@@ -581,7 +692,22 @@ test("a tool of another arm in this arm's hand stays dark", function()
     world.providers.ProstheticsPlus.toggle(arm)
     think(1)
     eq("the medic arm's gun dark", gun.beam.IsOn, false)
-    eq("nothing drained", arm.flashlight.battery.Condition, 100)
+    eq("the arm glows", lit_glows(arm), "Left")
+    check("its own battery drained", arm.flashlight.battery.Condition < 100)
+    eq("not the other arm's", medic.flashlight.battery.Condition, 100)
+end)
+
+test("a picked-up item in the arm's hand (auto hand stowed the tool): the arm glows", function()
+    local _, arm, player = sp_world(nil)
+    local crate = new_item("metalcrate", {})
+    player.Inventory.limbs.LeftHand = crate
+    world.providers.ProstheticsPlus.toggle(arm)
+    think(0.3)
+    eq("the glow", lit_glows(arm), "Left")
+    player.Inventory.limbs.LeftHand = nil
+    hold(player, arm, 4, "Left")
+    think(0.3)
+    eq("the tool back: its beam, no glow", lit_glows(arm) .. "|" .. lit_tools(arm), "|4:utilityarm_plasmacutter")
 end)
 
 test("the arm taken off, or its wearer dead: every beam out and the switch forgotten", function()
@@ -606,6 +732,44 @@ test("the arm taken off, or its wearer dead: every beam out and the switch forgo
     think(0.3)
     eq("dead: out", lit_tools(arm), "")
     eq("dead: forgotten", AL.wanted[arm.ID], nil)
+end)
+
+test("bare hand: the arm taken off, worn by another or its wearer dead puts the glow out and forgets the switch", function()
+    local AL, arm, player = sp_world(nil)
+    local provider = world.providers.ProstheticsPlus
+    provider.toggle(arm)
+    think(0.3)
+    eq("lit", lit_glows(arm), "Left")
+    -- Taken off, the glow's ParentBody left as it was: the script puts it out, not the stub.
+    player.Inventory.limbs.LeftHandProsthetic = nil
+    arm.ParentInventory = nil
+    think(0.3)
+    eq("taken off: out", lit_glows(arm), "")
+    eq("forgotten", AL.wanted[arm.ID], nil)
+    wear(player, arm, "Left")
+    think(0.3)
+    eq("worn again: still off", lit_glows(arm), "")
+    provider.toggle(arm)
+    think(0.3)
+    eq("lit again", lit_glows(arm), "Left")
+    take_off(player, arm, "Left")
+    local other = new_character()
+    wear(other, arm, "Right")
+    think(0.3)
+    eq("worn by another: both out", lit_glows(arm), "")
+    eq("forgotten for the new wearer", AL.wanted[arm.ID], nil)
+    take_off(other, arm, "Right")
+    wear(player, arm, "Left")
+    provider.toggle(arm)
+    think(0.3)
+    eq("lit once more", lit_glows(arm), "Left")
+    player.IsDead = true
+    think(0.3)
+    eq("dead: out", lit_glows(arm), "")
+    eq("dead: forgotten", AL.wanted[arm.ID], nil)
+    local before = arm.flashlight.battery.Condition
+    think(2)
+    eq("no drain after", arm.flashlight.battery.Condition, before)
 end)
 
 test("an arm worn by someone else since the switch is put out and forgotten", function()
@@ -731,6 +895,50 @@ test("round end and round start put every beam out and forget every switch", fun
     for i, id in ipairs(ids) do eq("out at round end: " .. id, strays[i].beam.IsOn, false) end
 end)
 
+test("round end and round start put out every arm's glows, worn or not; another mod's item is left alone", function()
+    local AL, arm = sp_world(nil)
+    world.providers.ProstheticsPlus.toggle(arm)
+    think(0.3)
+    eq("lit", lit_glows(arm), "Left")
+    local loose = new_medic_arm(100) -- on a shelf, a glow saved lit (the old build's forearm light too)
+    loose.glows.Right.IsOn = true
+    local foreign_components = {}
+    local foreign = new_item("othermod_arm", foreign_components)
+    local foreign_light = new_light("armlightbeam")
+    foreign_components[1] = foreign_light
+    foreign_light.IsOn = true
+    fire("roundEnd")
+    eq("the worn arm's glow out", lit_glows(arm), "")
+    eq("the loose arm's glow out", lit_glows(loose), "")
+    eq("another mod's item left alone", foreign.Components[1].IsOn, true)
+    eq("forgotten", next(AL.wanted), nil)
+    loose.glows.Left.IsOn = true
+    arm.glows.Right.IsOn = true
+    fire("roundStart")
+    eq("round start: out", lit_glows(loose) .. "|" .. lit_glows(arm), "|")
+end)
+
+test("a script load mid-round puts out an arm's glow saved lit", function()
+    install_stubs()
+    local arm = new_arm(100, "diverarmprosthetic")
+    arm.glows.Left.IsOn = true
+    arm.glows.Right.IsOn = true
+    load_light("sp")
+    eq("out", lit_glows(arm), "")
+end)
+
+test("an engine failure in the bare hand puts the glow out and turns the light off", function()
+    local AL, arm = sp_world(nil)
+    world.providers.ProstheticsPlus.toggle(arm)
+    think(0.3)
+    eq("lit before the failure", lit_glows(arm), "Left")
+    world.inventory_throws = true
+    think(0.3)
+    eq("one line", logs_matching("[ProstheticsPlus] arm light off: "), 1)
+    eq("off", AL.enabled, false)
+    eq("the glow put out", lit_glows(arm), "")
+end)
+
 test("components and the item list as registered lists: the beam is found, lit and put out", function()
     local _, arm = sp_world(4)
     world.registered_lists = true
@@ -795,7 +1003,44 @@ test("an engine failure logs one line, puts the beams out and turns the light of
     world.inventory_throws = false
     think(5)
     eq("still one line", logs_matching("arm light off"), 1)
-    eq("the slice is gone", provider.state(arm), nil)
+    -- Never nil here: the wheel would then switch the arm's own glows itself (Lua/armwheel.lua light_entry).
+    local on, hint = provider.state(arm)
+    eq("the slice stays, off and dimmed", tostring(on) .. "|" .. tostring(hint), "false|not available")
+end)
+
+test("after a failure the slice does nothing: no glow lit, no battery used", function()
+    local AL, arm = sp_world(nil)
+    local provider = world.providers.ProstheticsPlus
+    AL.fail("test failure")
+    world.texts = { ["prostheticsplus.light.unavailable"] = "nicht verfuegbar" }
+    local on, hint = provider.state(arm)
+    eq("off, with the hint from the texts", tostring(on) .. "|" .. tostring(hint), "false|nicht verfuegbar")
+    local writes = world.light_writes
+    provider.toggle(arm)
+    think(2)
+    eq("still off", provider.state(arm), false)
+    eq("no glow lit", lit_glows(arm), "")
+    eq("no light written", world.light_writes, writes)
+    eq("no battery used", arm.flashlight.battery.Condition, 100)
+    world.controlled = new_character()
+    eq("nil for an arm the controlled character does not wear", provider.state(arm), nil)
+end)
+
+test("a provider state that raises answers off with the hint and turns the light off, once", function()
+    local AL, arm = sp_world(nil)
+    local provider = world.providers.ProstheticsPlus
+    world.inventory_throws = true -- the battery read inside state raises
+    local ok, on, hint = pcall(provider.state, arm)
+    check("state does not raise", ok, tostring(on))
+    eq("off, dimmed", tostring(on) .. "|" .. tostring(hint), "false|not available")
+    eq("one line", logs_matching("[ProstheticsPlus] arm light off: "), 1)
+    check("with the error", logs_matching("inventory broke") == 1)
+    eq("off", AL.enabled, false)
+    world.inventory_throws = false
+    provider.toggle(arm)
+    think(1)
+    eq("the switch does nothing", lit_glows(arm), "")
+    eq("no battery used", arm.flashlight.battery.Condition, 100)
 end)
 
 test("a pass every quarter second, not every frame", function()
@@ -847,6 +1092,23 @@ test("multiplayer: the slice sends the wanted state, the server lights it and an
     eq("off on the server", server.wanted[arm.ID], nil)
     eq("out at once", lit_tools(arm), "")
     eq("the client shows it off", provider.state(arm), false)
+end)
+
+test("multiplayer: a client's switch in the bare hand lights the worn side's glow on the server", function()
+    local server, client, arm, player = mp_world()
+    stow(player, arm, 4, "Left")
+    local provider = world.providers.ProstheticsPlus
+    provider.toggle(arm)
+    check("the server switched it", server.wanted[arm.ID] ~= nil)
+    eq("the client shows it on", provider.state(arm), true)
+    think(0.3, "server")
+    eq("the left glow lit by the server", lit_glows(arm), "Left")
+    eq("no beam", lit_tools(arm), "")
+    think(1, "server")
+    check("drained on the server", arm.flashlight.battery.Condition < 100)
+    eq("the client changes no light", client.wanted[arm.ID], nil)
+    provider.toggle(arm)
+    eq("out at once", lit_glows(arm), "")
 end)
 
 test("multiplayer: a client cannot switch a bot's or another player's arm", function()
@@ -1022,7 +1284,8 @@ test("multiplayer: a failure on the client forgets its answers and writes no bea
     eq("the server's beam still lit", lit_tools(arm), "4:utilityarm_plasmacutter")
     eq("another beam left to the server", stray.beam.IsOn, true)
     eq("the server's light still on", server.enabled, true)
-    eq("the slice is gone", provider.state(arm), nil)
+    eq("the slice stays, off and dimmed", select(2, provider.state(arm)), "not available")
+    eq("and off", provider.state(arm), false)
 end)
 
 -- Install ---------------------------------------------------------------------------------------------
@@ -1036,15 +1299,42 @@ test("a wheel that takes no light provider: one line, no slice, nothing else tou
     eq("no provider", next(world.providers), nil)
 end)
 
-test("a multiplayer client whose networking fails: one line and the slice is not offered", function()
+test("a multiplayer client whose networking fails: one line, and the slice stays dimmed", function()
     install_stubs()
     Game.IsMultiplayer = true
     world.receive_throws = true
     local AL = load_light("client")
     eq("one line", logs_matching("[ProstheticsPlus] arm light off: "), 1)
     check("with the error", logs_matching("no networking here") == 1)
-    eq("no provider: the slice is hidden", next(world.providers), nil)
+    check("the provider still registered", world.providers.ProstheticsPlus ~= nil)
     eq("off", AL.enabled, false)
+end)
+
+test("an install that fails before the provider (no battery read) still registers it: dimmed, no glow", function()
+    install_stubs()
+    ProstheticsPlus = { Path = mod_dir, VERSION = "test" }
+    function ProstheticsPlus.Log(message) print("[ProstheticsPlus] " .. message) end
+    for _, file in ipairs({ "core.lua", "autohand.lua", "quality.lua", "armlight.lua" }) do -- no battery.lua
+        assert(loadfile(mod_dir .. "/Lua/" .. file))()
+    end
+    ProstheticsPlus.reset_state()
+    local AL = ProstheticsPlus.ArmLight
+    AL.install(true, true)
+    eq("one line", logs_matching("[ProstheticsPlus] arm light off: the arm's battery read (Lua/battery.lua) is missing"), 1)
+    eq("off", AL.enabled, false)
+    local provider = world.providers.ProstheticsPlus
+    check("the provider registered", provider ~= nil)
+    local player = new_character()
+    world.controlled = player
+    local arm = new_arm(100)
+    wear(player, arm, "Left")
+    local on, hint = provider.state(arm)
+    eq("off and dimmed", tostring(on) .. "|" .. tostring(hint), "false|not available")
+    provider.toggle(arm)
+    think(1)
+    eq("no glow lit", lit_glows(arm), "")
+    eq("no battery used", arm.flashlight.battery.Condition, 100)
+    eq("still one line", logs_matching("arm light off"), 1)
 end)
 
 test("what each process registers", function()

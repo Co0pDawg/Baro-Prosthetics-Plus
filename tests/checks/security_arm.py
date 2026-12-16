@@ -1,8 +1,8 @@
 """The Security Arm checks: the arm, its weapon mount and its stun baton.
 
 On the shared engine, with the medic arms' tool rules (``checks/medic_arm.py``); the
-arm light (no light of its own, the shared flashlight as its last built-in tool, the
-baton's glow) is checked by ``checks/arm_light.py``:
+arm light (the arm's glow in each forearm sprite, the shared flashlight as its last
+built-in tool, the baton's glow) is checked by ``checks/arm_light.py``:
 
 * the arm (``securityarmprosthetic``) has two Wearables (left forearm, then right),
   each going on its side's prosthetic slot, with the forearm sprite and exactly one
@@ -11,7 +11,8 @@ baton's glow) is checked by ``checks/arm_light.py``:
   and a copy of the mode 0 hand (the hand shows and holds the tool); one plain
   SwappableProsthetic (no ``ForceMode``);
 * it looks like the installed DLC arm blade (``armbladeprosthetic``) as the Medic Arm
-  does: its item Sprite, InventoryIcon and Body, each forearm sprite and the mode 0
+  does: its item Sprite, InventoryIcon and Body, each forearm sprite (the arm light's
+  glow in it aside, ``checks/arm_light.py`` ``undo_arm_glows``) and the mode 0
   hand sprite (names and the mode aside) equal the DLC arm's, and equal the Medic
   Arm's; its tint is ``TINT`` on both colours;
 * its one ItemContainer: ``spawnwithid`` is the two built-in tools in mode order
@@ -53,7 +54,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
-from checks.arm_light import strip_beams
+from checks.arm_light import strip_beams, undo_arm_glows
 from checks.quality import check_quality
 from checks.diver_arm import LOOT_ATTRIBUTES, check_icon, without_paths
 from checks.engine import (
@@ -230,6 +231,7 @@ def check_look(
         label: How to name the arm in messages.
     """
     mine, theirs = without_paths(arm), without_paths(dlc_arm)
+    undo_arm_glows(mine)
     for part in LOOK_PARTS:
         ours, dlc = children(mine, part), children(theirs, part)
         if len(ours) != 1 or len(dlc) != 1:

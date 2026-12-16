@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <contentpackage name="Prosthetics Plus" corepackage="false" modversion="1.0.6" steamworkshopid="3853019943" gameversion="1.15.40.0" altnames="Prosthetic Arms Plus,Utility Arm Plus,Medic Arm">
+  <Dependency identifier="homeandharbor" steamappids="3714450" isoptional="false" order="Above" />
   <Item file="%ModDir%/Items/utilityarm.xml" />
   <Item file="%ModDir%/Items/medicarm.xml" />
   <Item file="%ModDir%/Items/diverarm.xml" />

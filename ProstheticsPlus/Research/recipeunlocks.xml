@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Prosthetics Plus research unlocks (1.0.6). The Home & Harbor DLC registers this file type; until its plugin has
-  loaded, the game keeps the entry as a dynamically loaded file (ContentFile.cs CreateFromXElement).
+  loaded, the game keeps the entry as a dynamically loaded file (ContentFile.cs CreateFromXElement). Such a file
+  in a package that does not list the plugin's package as a dependency logs an error, and the game then refuses
+  the whole package (DynamicallyLoadedFile.cs:56-80). So filelist.xml declares the DLC (steamappids="3714450",
+  isoptional="false", order="Above": the mod sits above the DLC in the mod list, and the list loads bottom up,
+  ContentPackageManager.cs:189-205, 236-262). tests/check_xml.py (check 9) pins it.
   The DLC's Sterile Facilities outpost research (sterilefacilities, DLC Content/Research/Technologies.xml) unlocks
   the Subdermal Regenerator's recipe (Items/chest.xml). When a research finishes, the game unlocks the items of
   every unlock prefab for that technology (ResearchRecipeUnlockPrefab.cs:15-32), and overrideidentifier is the

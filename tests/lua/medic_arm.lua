@@ -1712,6 +1712,35 @@ test("a provider that answers nil leaves an arm-owned light its version-2 slice"
     eq("the provider not toggled", provider.toggles, 0)
 end)
 
+-- The arm light's own provider (Lua/armlight.lua) with this wheel, on an arm whose own LightComponents
+-- stand for its two glows: once the arm light has failed, or its state raises, the wheel keeps the
+-- provider's dimmed slice and never falls back to switching the arm's lights (light_entry, flip_lights).
+for _, case in ipairs({ "failed", "state raises" }) do
+    test("the arm light " .. case .. ": the slice stays dimmed and the wheel never flips the arm's glows", function()
+        local arm = wheel_world({ lights = true })
+        -- Worn as the arm light reads it (AL.worn: the wearer's inventory, its owner).
+        arm.ParentInventory = world.player.Inventory
+        world.player.Inventory.Owner = world.player
+        local AL = ProstheticsPlus.ArmLight
+        if case == "failed" then
+            AL.fail("test failure")
+        else
+            ProstheticsPlus.Battery.of = function() error("battery read broke", 0) end
+        end
+        open_wheel("left")
+        eq("the provider's slice, off", labels(), MEDIC_LABELS .. "|Light: off")
+        aim(4, 5)
+        world.drawn = {}
+        frame()
+        eq("dimmed: not available", drawn_texts(), "Light: off|not available")
+        release("left")
+        eq("the arm's lights untouched", tostring(arm.lights[1].IsOn) .. tostring(arm.lights[2].IsOn), "falsefalse")
+        eq("the arm light off", AL.enabled, false)
+        eq("one off line", logs_matching("[ProstheticsPlus] arm light off: "), 1)
+        eq("no provider failure noted by the wheel", logs_matching("light provider"), 0)
+    end)
+end
+
 test("providers are asked in name order and the first that answers wins", function()
     local arm = wheel_world()
     local late = test_provider(arm, { on = true })

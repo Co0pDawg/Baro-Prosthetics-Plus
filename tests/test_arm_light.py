@@ -118,10 +118,10 @@ class ArmTest(unittest.TestCase):
     """No light of the arm's own; the flashlight is its last tool (the Diver's Arm: then its flare launcher)."""
 
     def test_every_arm_is_clean(self) -> None:
-        """Each real arm has no light or panel and ends with the flashlight (or the tools allowed after it)."""
+        """Each real arm has its two glows and no panel, and ends with the flashlight (or the tools allowed after it)."""
         for arm_id in arm_light.ARM_IDS:
             arm = element(arm_id)
-            assert list(arm_light.check_no_arm_light(arm, arm_id)) == [], arm_id
+            assert list(arm_light.check_arm_glow(arm, arm_id)) == [], arm_id
             after = arm_light.AFTER_FLASHLIGHT.get(arm_id, ())
             mode0 = arm_light.MODE0_SPRITES.get(arm_id, ())
             assert list(arm_light.check_last_tool(arm, arm_id, after, mode0)) == [], arm_id
@@ -139,16 +139,74 @@ class ArmTest(unittest.TestCase):
         problems = list(arm_light.check_last_tool(arm, "a", ("diverarm_flarelauncher",)))
         assert has(problems, "armflashlight, once, then diverarm_flarelauncher"), problems
 
-    def test_an_arm_light_or_panel_is_named(self) -> None:
-        """A LightComponent anywhere in the arm, or a CustomInterface, fails."""
+    def test_an_arm_glow_out_of_place_or_a_panel_is_named(self) -> None:
+        """A glow missing on one side, two in one sprite, a light elsewhere or a CustomInterface fails."""
         arm = element("medicarmprosthetic")
-        sprite = arm.find("Wearable/Sprite")
-        ET.SubElement(sprite, "LightComponent", {"range": "480"})
-        assert has(list(arm_light.check_no_arm_light(arm, "a")), "1 LightComponent(s)")
+        right = arm.findall("Wearable")[1]
+        sprite = arm_light.glow_sprite(right)
+        sprite.remove(sprite.find("LightComponent"))
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert problems == [
+            "a: Wearable[1] forearm sprite has 0 LightComponent(s), want 1: the arm's glow "
+            "in the bare hand (one per sprite, Wearable.cs:487-493)"
+        ], problems
+        arm = element("prosthetichmgarm")
+        sprite = arm_light.glow_sprite(arm.find("Wearable"))
+        sprite.append(copy.deepcopy(arm_light.GLOW))
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert has(problems, "Wearable[0] forearm sprite has 2 LightComponent(s)"), problems
+        arm = element("diverarmprosthetic")
+        hand = [s for s in arm.find("Wearable").findall("Sprite") if engine.sprite_mode(s) == 0][0]
+        hand.append(copy.deepcopy(arm_light.GLOW))
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert problems == [
+            "a: 1 LightComponent(s) outside the Wearables' forearm sprites; the arm's own "
+            "lights are its glows, one per Wearable"
+        ], problems
         arm = element("diverarmprosthetic")
         ET.SubElement(arm, "CustomInterface", {"canbeselected": "false"})
-        problems = list(arm_light.check_no_arm_light(arm, "a"))
+        problems = list(arm_light.check_arm_glow(arm, "a"))
         assert has(problems, "1 CustomInterface(s)")
+
+    def test_the_arm_glow_is_the_pinned_glow(self) -> None:
+        """A beam, a light saved on, one that follows the Wearable's IsActive, or one with an
+        in-game editing panel (the tools' plain glow), fails."""
+        beam = copy.deepcopy(arm_light.BEAM)
+        beam.set("allowingameediting", "false")
+        lit = copy.deepcopy(arm_light.ARM_GLOW)
+        lit.set("IsOn", "true")
+        inherits = copy.deepcopy(arm_light.ARM_GLOW)
+        del inherits.attrib["InheritParentIsActive"]
+        editable = copy.deepcopy(arm_light.GLOW)
+        for light, want in (
+            (beam, '@directional: "true" vs "false"'),
+            (lit, '@IsOn: "true" vs "false"'),
+            (inherits, '@InheritParentIsActive: "None" vs "false"'),
+            (editable, '@allowingameediting: "None" vs "false"'),
+        ):
+            with self.subTest(want=want):
+                arm = element("securityarmprosthetic")
+                sprite = arm_light.glow_sprite(arm.findall("Wearable")[1])
+                sprite.remove(sprite.find("LightComponent"))
+                sprite.append(light)
+                problems = list(arm_light.check_arm_glow(arm, "a"))
+                assert len(problems) == 1, problems
+                assert "a: Wearable[1] forearm light is not the pinned glow" in problems[0], problems
+                assert want in problems[0], problems
+
+    def test_undo_takes_out_only_the_two_pinned_glows(self) -> None:
+        """The comparisons with the DLC arms undo the two glows, and nothing else."""
+        arm = element("flamerarmprosthetic")
+        arm_light.undo_arm_glows(arm)
+        assert [e for e in arm.iter() if e.tag.lower() == "lightcomponent"] == []
+        arm = element("flamerarmprosthetic")
+        extra = copy.deepcopy(arm_light.GLOW)
+        arm.find("Wearable").append(extra)  # a light outside the sprite stays
+        sprite = arm_light.glow_sprite(arm.findall("Wearable")[1])
+        sprite.find("LightComponent").set("range", "480")  # not the pinned glow: stays
+        arm_light.undo_arm_glows(arm)
+        left = [e for e in arm.iter() if e.tag.lower() == "lightcomponent"]
+        assert len(left) == 2 and left[0] is extra, left
 
     def test_the_flashlight_must_be_last_and_once(self) -> None:
         """Reordered, doubled or missing, the flashlight is named."""
@@ -562,16 +620,18 @@ class GlowToolOverrideTest(unittest.TestCase):
 
 
 class NoBatteryTextTest(unittest.TestCase):
-    """The text key armlight.lua shows on the wheel without a battery exists."""
+    """The text keys armlight.lua shows on the wheel's dimmed slice exist."""
 
     def test_the_lua_key_is_in_the_english_texts(self) -> None:
-        """AL.NO_BATTERY_KEY names a non-empty key of Texts/English.xml."""
+        """AL.NO_BATTERY_KEY and AL.UNAVAILABLE_KEY name keys of Texts/English.xml."""
         lua = (PACKAGE / "Lua" / "armlight.lua").read_text(encoding="utf-8")
-        found = re.findall(r'^AL\.NO_BATTERY_KEY\s*=\s*"([^"]+)"', lua, re.MULTILINE)
-        assert len(found) == 1, found
         texts = engine.parse_xml(PACKAGE / "Texts" / "English.xml")
         keys, _ = check_xml.text_keys([texts])
-        assert found[0].lower() in keys, found[0]
+        for name in ("NO_BATTERY_KEY", "UNAVAILABLE_KEY"):
+            with self.subTest(name=name):
+                found = re.findall(rf'^AL\.{name}\s*=\s*"([^"]+)"', lua, re.MULTILINE)
+                assert len(found) == 1, found
+                assert found[0].lower() in keys, found[0]
 
 
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
@@ -663,12 +723,13 @@ class InstalledGameTest(unittest.TestCase):
         assert has(problems, "utilityarm_weldingtool must be an <Override>"), problems
 
     def test_the_damaged_arm_is_checked_merged(self) -> None:
-        """A light on the override reaches the DLC's damaged variant too."""
+        """A second light on the override's forearm sprite reaches the DLC's damaged variant too."""
         defined = package_items()
         arm = defined["utilityarmprosthetic"][1]
         ET.SubElement(arm.find("Wearable/Sprite"), "LightComponent", {"range": "480"})
         problems = self.run_part(defined)
-        assert has(problems, "utilityarmprosthetic_damaged (merged): has 1"), problems
+        want = "utilityarmprosthetic_damaged (merged): Wearable[0] forearm sprite has 2"
+        assert has(problems, want), problems
 
 
 if __name__ == "__main__":

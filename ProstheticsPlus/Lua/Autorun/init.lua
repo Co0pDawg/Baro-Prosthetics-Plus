@@ -1,6 +1,6 @@
--- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
+-- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams, the arms' glows and the texts are
 -- XML. This one start-up file loads fourteen Lua features; without LuaCs the rest of the mod works (the
--- flashlight mode too; the beams stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
+-- flashlight mode too; the beams and glows stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
 -- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
 -- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it; the
 -- harness implant and a worn Safety Harness reach the game's 100% flow resistance; the Mag-Lock leg is a plain
@@ -22,7 +22,7 @@
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold
 --     an arm's mode key to pick a mode;
 --   * the arm light (Lua/armlight.lua): the wheel's light slice switches the beam on the arm's tool in
---     hand, fed by the arm's battery;
+--     hand, or the arm's own glow in the bare hand, fed by the arm's battery;
 --   * the arm battery (Lua/battery.lua): the battery in the arm's flashlight moves into the arm's stun
 --     baton or sonar while it is out and back after, and a baton hit, a sonar ping or a coil shot costs
 --     less battery on a better arm (100% normal to 50% masterwork);

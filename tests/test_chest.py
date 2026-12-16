@@ -1364,6 +1364,7 @@ class InstalledGameTest(unittest.TestCase):
             shutil.copy(PACKAGE / "Events" / "regeneratorresearch.xml", mod / "Events")
             (mod / "filelist.xml").write_text(
                 '<contentpackage name="Chest">'
+                '<Dependency steamappids="3714450" isoptional="false" order="Above"/>'
                 '<Item file="%ModDir%/Items/chest.xml"/>'
                 f"{UNLOCK_ENTRY}{EVENT_ENTRY}"
                 '<Text file="%ModDir%/Texts/English.xml"/></contentpackage>',

@@ -143,7 +143,8 @@ def xml_lists(roots: Sequence[ET.Element]) -> tuple[dict[str, list[str]], set[st
 
     Returns:
         The tools by arm identifier (items tagged ``multimodeprosthetic``) and the
-        identifiers of the items that carry an ``armlightbeam`` LightComponent.
+        identifiers of the other items that carry an ``armlightbeam`` LightComponent
+        (an arm's own glows are not tools; ``checks/arm_light.py`` checks them).
     """
     arms: dict[str, list[str]] = {}
     beams: set[str] = set()
@@ -156,7 +157,7 @@ def xml_lists(roots: Sequence[ET.Element]) -> tuple[dict[str, list[str]], set[st
                     for container in children(item, "ItemContainer")
                     for tool in split_list(container.get("spawnwithid"))
                 ]
-            if any(is_beam(element) for element in item.iter()):
+            elif any(is_beam(element) for element in item.iter()):
                 beams.add(identifier)
     return arms, beams
 

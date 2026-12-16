@@ -8,6 +8,9 @@
     gets it from the upgrade step (Lua/core.lua) in its own slot. The hand shows in every mode and holds the
     tool. No PreferredContainer has a spawnprobability, so it never spawns as loot; sold="false" and no store entry,
     so no store sells it. Base price: the Medic Arm's 700 plus the stun baton's 200.
+    The arm light (Lua/armlight.lua): the stun baton carries a glow, and each Wearable's forearm sprite holds the
+    arm's own glow, lit in the bare hand, fed by the flashlight's battery. A mounted weapon gets no light: with it
+    out in the hand, the arm stays dark too.
 
     The weapon mount: the container's SubContainer slot (index 2, after the two built-in slots), which takes one
     of the listed one-handed weapons by identifier (allowvariants="false": a variant such as the arm blade's blade
@@ -45,7 +48,10 @@
     </Deconstruct>
     <Quality/>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Security Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+      <Sprite name="Security Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
       <!-- the arm blade's bare hand ("Armblade Hand Extended"), shown in every mode: modes 1 to 3 are copies of mode 0 -->
       <Sprite name="Security Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
@@ -62,7 +68,10 @@
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Security Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+      <Sprite name="Security Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
       <Sprite name="Security Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>

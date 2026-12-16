@@ -38,6 +38,30 @@ NEEDED_FILES = ("vanilla.xml", "filelist.xml", "prosthetics.xml", "tools.xml")
 VANILLA_FILELIST = "Content/ContentPackages/Vanilla.xml"  # ContentPackageManager.cs:23
 # Filelist children that are not content files (ContentPackage.cs:634-647).
 NOT_CONTENT_FILES = ("Dependency", "FileGroup")
+# The content types the game itself defines, lower case, in game source 1.15.40.0: the
+# non-abstract ContentFile classes under SharedSource/ContentManagement/ContentFile, each
+# named after its class without "File", plus their AlternativeContentTypeNames and
+# TypePreviouslyKnownAs names (ContentFile.cs:45-55; BallastFloraFile "MapCreature",
+# OtherFile "None", NonPlayerSubmarineFile "EnemySubmarine"). Any other filelist element
+# is a plugin's type: ContentFile.CreateFromXElement makes it a DynamicallyLoadedFile
+# (ContentFile.cs:114-118), loaded only once the plugin that defines it is loaded.
+ENGINE_CONTENT_TYPES = frozenset(
+    name.lower()
+    for name in (
+        "Afflictions", "BackgroundCreaturePrefabs", "BallastFlora", "MapCreature",
+        "BeaconStation", "CaveGenerationParameters", "Character", "ContainerTag",
+        "Corpses", "Decals", "DisembarkPerk", "DynamicallyLoaded",
+        "EventManagerSettings", "Factions", "ItemAssembly", "ItemExtensions", "Item",
+        "Jobs", "LevelGenerationParameters", "LevelObjectPrefabs", "LocationTypes",
+        "MapGenerationParameters", "Missions", "NPCConversations",
+        "NPCPersonalityTraits", "NPCSets", "NonPlayerSubmarine", "EnemySubmarine",
+        "Orders", "Other", "None", "OutpostConfig", "Outpost", "OutpostModule",
+        "Particles", "PluginInfo", "RandomEvents", "RuinConfig", "ServerExecutable",
+        "SkillSettings", "Slideshows", "Sounds", "StartItems", "Structure", "Submarine",
+        "TalentTrees", "Talents", "Text", "Tutorials", "UIStyle", "UpgradeModules",
+        "WreckAIConfig", "Wreck",
+    )
+)
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PARSE_ERRORS = (ET.ParseError, OSError, UnicodeDecodeError)
 
@@ -53,7 +77,11 @@ class GameIndex:
     ``technologies`` holds the identifier of every ``<Technology>`` and ``recipe_unlocks``
     the technology of every ``<TechnologyRecipeUnlock>`` by its ``overrideidentifier``
     (lower case), from the files the installed filelists register as ``Technology`` and
-    ``TechnologyRecipeUnlock``.
+    ``TechnologyRecipeUnlock``. ``plugin_types`` maps each content type a DLC's plugin
+    defines (lower case) to that DLC's package name (lower case): the elements of a DLC
+    filelist that has a ``<PluginInfo>``, other than ``ENGINE_CONTENT_TYPES`` and
+    ``NOT_CONTENT_FILES``. ``steam_app_ids`` holds each DLC's ``steamappid`` by package
+    name (lower case).
     """
 
     items: dict[str, ET.Element] = field(default_factory=dict)
@@ -63,6 +91,8 @@ class GameIndex:
     unreadable: list[tuple[Path, str]] = field(default_factory=list)
     technologies: set[str] = field(default_factory=set)
     recipe_unlocks: dict[str, str] = field(default_factory=dict)
+    plugin_types: dict[str, str] = field(default_factory=dict)
+    steam_app_ids: dict[str, str] = field(default_factory=dict)
 
 
 def parse_xml(path: Path) -> ET.Element:
@@ -174,6 +204,7 @@ def build_game_index(game_dir: Path) -> GameIndex:
         if filelist != vanilla and name:
             index.packages[name.lower()] = folder
             text_files.extend(dlc_text_files(root, folder))
+            add_plugin_types(index, root, name.lower())
         packages.append((root, folder))
     for root, folder in packages:
         for entry in children(root, "Item"):
@@ -223,6 +254,28 @@ def build_game_index(game_dir: Path) -> GameIndex:
         if (attr(root, "language") or "").lower() == "english":
             index.text_keys.update(child.tag.lower() for child in root)
     return index
+
+
+def add_plugin_types(index: GameIndex, root: ET.Element, package: str) -> None:
+    """Add a DLC filelist's app id and the content types its plugin defines (first wins).
+
+    Args:
+        index: The index to fill.
+        root: The DLC's filelist root.
+        package: The DLC's package name, lower case.
+    """
+    app_id = attr(root, "steamappid")
+    if app_id:
+        index.steam_app_ids[package] = app_id.strip()
+    if not children(root, "PluginInfo"):
+        return
+    skipped = ENGINE_CONTENT_TYPES | {name.lower() for name in NOT_CONTENT_FILES}
+    for entry in root:
+        if not isinstance(entry.tag, str):
+            continue
+        tag = entry.tag.lower()
+        if tag not in skipped:
+            index.plugin_types.setdefault(tag, package)
 
 
 def research_prefabs(root: ET.Element) -> Iterator[ET.Element]:

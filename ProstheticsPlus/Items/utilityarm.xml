@@ -2,7 +2,7 @@
 <Items>
   <!--
     Utility Arm Plus. The override is a copy of the Home & Harbor DLC's utilityarmprosthetic
-    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.29.3.1) with five changes only:
+    (DLC Content/Items/Prosthetics/Prosthetics.xml, lines 311-368 in DLC 1.29.3.1) with six changes only:
       1. DLC file paths use %ModDir:Home &amp; Harbor Expansion% (inside this mod %ModDir% would mean this mod).
       2. The ItemContainer holds 6 tools; the three new ones come last, so modes 1-3 keep their order:
          4 plasma cutter, 5 crowbar, 6 the arm flashlight (armflashlight, Items/armlight.xml).
@@ -18,12 +18,14 @@
          100), above 80 a further chance of +2, also certain at 100 (so a maker at 100 makes it excellent) (:618-619, :632-645, :681-717). It also sets the time (20 s at 50,
          faster above, slower below, :861-880), gives the maker mechanical skill (:575-585) and colours the recipe
          by skill in the fabricator (client Fabricator.cs:1186-1206, 1351-1355); anyone can still make it.
-    The arm carries no light of its own: the flashlight mode is the arm's light, and every other tool carries a
-    beam (the screwdriver, the wrench and the crowbar a glow) fed by that flashlight's battery (Items/armlight.xml,
-    Lua/armlight.lua).
-    Arms saved by the version that had a forearm light and a "Light" tick box load as before: a saved item's
-    components are matched by name (Item.cs:4600-4632), so the saved Wearables, ItemContainer (the tools) and
-    SwappableProsthetic (the mode) still find their own data and the saved light and tick box are ignored.
+      6. Each Wearable's forearm sprite holds one LightComponent, the arm's glow in the bare hand (Items/armlight.xml).
+    The arm light: the flashlight mode is the arm's light there, every other tool carries a beam (the screwdriver,
+    the wrench and the crowbar a glow), and in the bare hand the arm itself glows, all fed by that flashlight's
+    battery and switched from the tool wheel (Items/armlight.xml, Lua/armlight.lua).
+    A saved arm's components are matched by name (Item.cs:4759, 4801-4804), and a component the save lacks keeps
+    the prefab's, so an arm saved before the glow has it on load with no upgrade step. Arms saved by the version
+    that had a forearm light and a "Light" tick box load too: the tick box is ignored, and the saved light is read
+    into the first glow (its saved IsOn is put out at round start, Lua/armlight.lua).
     Utility arms saved with five (or three) tools get the missing ones from the upgrade step (Lua/core.lua), which
     covers every arm of the package.
     tests/check_xml.py fails when the installed DLC arm no longer matches this copy with those changes undone.
@@ -54,7 +56,10 @@
       </Deconstruct>
       <Quality/>
       <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44"/>
+        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </Sprite>
         <Sprite name="Utility Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="LeftForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -82,7 +87,10 @@
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44"/>
+        <Sprite name="Utility Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="144,1,19,47" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.5,0.44">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </Sprite>
         <Sprite name="Utility Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="146,48,19,25" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.42,0.3" depthlimb="RightForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>

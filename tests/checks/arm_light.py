@@ -2,11 +2,18 @@
 
 The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
 
-* no arm (the utility arm override and the DLC's damaged variant merged onto it, both
+* every arm (the utility arm override and the DLC's damaged variant merged onto it, both
   medic arms, the Diver's Arm, the Security Arm, the five DLC weapon arm overrides of
-  ``checks/descendant_arms.py``) has a LightComponent or a
-  CustomInterface of its own: the old forearm light and its always-visible tick box
-  are gone;
+  ``checks/descendant_arms.py``, the Steam Cannon Arm) has no CustomInterface (the old
+  always-visible tick box is gone) and exactly one LightComponent per Wearable, the
+  glow it shows in the bare hand: a direct child of the Wearable's forearm sprite (its
+  first sprite on its own limb shown in every mode, ``medic_arm.forearm_sprites``),
+  equal to ``ARM_GLOW`` (``GLOW`` with ``allowingameediting="false"``: off,
+  ``InheritParentIsActive="false"``, no beam, no in-game editing panel), and no other
+  LightComponent anywhere in the arm. The game puts a light nested in a Wearable sprite on
+  the limb the Wearable is worn on (Wearable.cs:484-495, 311-313, 342-344), so only the
+  worn side's light has a body to shine from; one per sprite, because the loader adds the
+  sprite's earlier lights to the item again for each further one (Wearable.cs:487-493);
 * each arm's flashlight is ``armflashlight``, its last tool but for the tools added
   after it (``AFTER_FLASHLIGHT``: the Diver's Arm's flare launcher, last so an arm
   saved before it keeps its mode numbers): its one ItemContainer's ``spawnwithid``
@@ -74,6 +81,7 @@ from checks.engine import (
     sprite_mode,
     split_list,
 )
+from checks.medic_arm import forearm_sprites
 from checks.quality import check_quality, undo_quality
 
 FLASHLIGHT_ID = "armflashlight"
@@ -97,6 +105,13 @@ GLOW = ET.fromstring(
     'InheritParentIsActive="false"/>'
 )
 PINNED_LIGHTS = {"beam": BEAM, "glow": GLOW}
+# The glow each arm carries in each Wearable's forearm sprite: GLOW, with no in-game editing
+# panel. LightColor is InGameEditable (LightComponent.cs), and a worn item with one shows a
+# panel (client Item.cs:1591, 1657, 1965, HasInGameEditableProperties, Item.cs:256-282)
+# unless each such component has allowingameediting="false" (ItemComponent.cs:264), as the
+# vanilla suits' lights and the chest implants' glows have. The tools' lights stay GLOW.
+ARM_GLOW = copy.deepcopy(GLOW)
+ARM_GLOW.set("allowingameediting", "false")
 BEAM_RANGE_SHARE = 0.6
 DEFAULT_LIGHT_RANGE = "100"  # LightComponent.cs:43
 # Every arm and the item files' arm definitions it is checked on.
@@ -213,13 +228,59 @@ def light_ranges(item: ET.Element | None) -> list[float]:
     return out
 
 
-def check_no_arm_light(arm: ET.Element, label: str) -> Iterator[str]:
-    """Yield a problem for a light or a CustomInterface the arm itself carries."""
-    lights = sum(1 for e in arm.iter() if e.tag.lower() == "lightcomponent")
-    if lights:
+def glow_sprite(wearable: ET.Element) -> ET.Element | None:
+    """Return the Wearable sprite that holds the arm's glow: its first forearm sprite, or None."""
+    sprites = forearm_sprites(wearable)
+    return sprites[0] if sprites else None
+
+
+def undo_arm_glows(arm: ET.Element) -> None:
+    """Remove, in place, each pinned glow directly inside a Wearable's glow sprite.
+
+    For the comparisons of an arm with the DLC's or another arm's: only the two intended
+    lights go, so a light anywhere else, or one that is not the pinned glow, still shows
+    as a difference.
+    """
+    for wearable in children(arm, "Wearable"):
+        sprite = glow_sprite(wearable)
+        if sprite is None:
+            continue
+        for light in children(sprite, "LightComponent"):
+            if diff_elements(light, ARM_GLOW) is None:
+                sprite.remove(light)
+
+
+def check_arm_glow(arm: ET.Element, label: str) -> Iterator[str]:
+    """Yield the problems of the arm's own lights and a CustomInterface it carries."""
+    placed = 0
+    for position, wearable in enumerate(children(arm, "Wearable")):
+        sprite = glow_sprite(wearable)
+        if sprite is None:
+            yield (
+                f"{label}: Wearable[{position}] has no forearm sprite (on its limbtype, "
+                "shown in every mode) to hold the arm's glow"
+            )
+            continue
+        lights = children(sprite, "LightComponent")
+        placed += len(lights)
+        if len(lights) != 1:
+            yield (
+                f"{label}: Wearable[{position}] forearm sprite has {len(lights)} "
+                "LightComponent(s), want 1: the arm's glow in the bare hand (one per "
+                "sprite, Wearable.cs:487-493)"
+            )
+            continue
+        difference = diff_elements(lights[0], ARM_GLOW)
+        if difference is not None:
+            yield (
+                f"{label}: Wearable[{position}] forearm light is not the pinned glow: "
+                f"{difference}"
+            )
+    total = sum(1 for e in arm.iter() if e.tag.lower() == "lightcomponent")
+    if total != placed:
         yield (
-            f"{label}: has {lights} LightComponent(s) of its own; the arm light is the "
-            "flashlight mode and the tools' beams"
+            f"{label}: {total - placed} LightComponent(s) outside the Wearables' forearm "
+            "sprites; the arm's own lights are its glows, one per Wearable"
         )
     interfaces = children(arm, "CustomInterface")
     if interfaces:
@@ -566,7 +627,7 @@ def check_part(
             continue
         source, arm, _ = defined[arm_id]
         label = f"{source}: {arm_id}"
-        yield from check_no_arm_light(arm, label)
+        yield from check_arm_glow(arm, label)
         yield from check_last_tool(
             arm, label, AFTER_FLASHLIGHT.get(arm_id, ()), MODE0_SPRITES.get(arm_id, ())
         )
@@ -576,7 +637,7 @@ def check_part(
             except MergeError as err:
                 yield f"{label}: cannot merge {DAMAGED_ARM_ID} onto it: {err}"
             else:
-                yield from check_no_arm_light(damaged, f"{source}: {DAMAGED_ARM_ID} (merged)")
+                yield from check_arm_glow(damaged, f"{source}: {DAMAGED_ARM_ID} (merged)")
 
     if FLASHLIGHT_ID in defined:
         source, item, _ = defined[FLASHLIGHT_ID]

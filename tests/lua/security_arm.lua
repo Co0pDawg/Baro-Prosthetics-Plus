@@ -1586,6 +1586,37 @@ test("the arm light ignores a mounted weapon, stowed or held", function()
     eq("the battery is the flashlight's, not the weapon's", ProstheticsPlus.Battery.of(arm), nil)
 end)
 
+test("the arm light: a mounted weapon out keeps the arm's glow dark; the bare hand lights it", function()
+    local _, UAP, arm, player, weapon = mounted_world()
+    local AL = UAP.ArmLight
+    -- The arm's two glows (Items/securityarm.xml), plain tables: an unequipped side's ParentBody reads nil.
+    local left = { Name = "LightComponent", Identifier = identifier("armlightbeam"), IsOn = false, ParentBody = {} }
+    local right = { Name = "LightComponent", Identifier = identifier("armlightbeam"), IsOn = false }
+    raw(arm).components[#raw(arm).components + 1] = left
+    raw(arm).components[#raw(arm).components + 1] = right
+    local battery = new_item("batterycell", "cell")
+    battery.Condition = 100
+    raw(raw(arm).flashlight).OwnInventory.slots[1] = battery
+    AL.reset()
+    local rec = { arm = arm, id = arm.ID, character_id = player.ID }
+    AL.wanted[arm.ID] = rec
+    set_mode(arm, player, 3)
+    raw(weapon).trap = true
+    local ok, err = pcall(AL.apply, rec, 0.25)
+    check("held: the weapon's components never read", ok, tostring(err))
+    raw(weapon).trap = false
+    eq("the mounted weapon out: both glows dark", tostring(left.IsOn) .. "," .. tostring(right.IsOn), "false,false")
+    eq("nothing to drain", rec.lit_battery, nil)
+    set_mode(arm, player, 0)
+    AL.apply(rec, 0.25)
+    eq("bare hand: the worn side's glow only", tostring(left.IsOn) .. "," .. tostring(right.IsOn), "true,false")
+    eq("fed by the flashlight's cell", rec.lit_battery, battery)
+    set_mode(arm, player, 3)
+    AL.apply(rec, 0.25)
+    eq("the weapon out again: dark", tostring(left.IsOn) .. "," .. tostring(right.IsOn), "false,false")
+    check("the lit pass drained", battery.Condition < 100)
+end)
+
 test("the upgrade step takes a Security Arm and never counts its mounted weapon as a tool", function()
     local _, UAP, arm = mounted_world()
     eq("an arm of the step", UAP.is_arm(arm), true)
