@@ -2,7 +2,7 @@
 
 This page collects every item in Prosthetics Plus and compares its stats, crafting cost, value, and trade-offs against the vanilla Barotrauma or Home & Harbor DLC item it extends or matches.
 
-Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants, and on 2026-12-13 the four medical implants' effects (spawned, single player; their crafting and deconstruction were not run); the other items new in 1.0.4 (Ocular Omni-Peepers and the Mag-Lock Cybernetic Leg), the 1.0.4 glow on the Utility Arm's screwdriver and wrench, the 1.0.6 Steam Cannon Arm Prosthetic and the Subdermal Regenerator's 1.0.6 research gate and store sale, and most items and Lua features listed here have not been run in game yet.
+Only the Utility Arm core tools, an early Medic Arm build, the first tool wheel, an earlier arm-light build, and the first direction of arm-in-front have been run in game, and on 2026-12-10 the DLC weapon arms and the three armor and harness chest implants, and on 2026-12-13 the four medical implants' effects (spawned, single player; their crafting and deconstruction were not run), the Ocular Omni-Peepers and the glow on the Utility Arm's screwdriver and wrench, and on 2026-12-16 the 1.0.6 Security Arm with a mounted gun and the recipes of finished research unlocking at a round start; the Mag-Lock Cybernetic Leg, the 1.0.6 Steam Cannon Arm Prosthetic, the 1.0.6 store sales, and most items and Lua features listed here have not been run in game yet.
 
 ## Overview of all craftable and wearable items
 

@@ -39,7 +39,7 @@ While shining, a tool light drains the arm's battery at 0.2 condition per second
 | Aimed tool beam | Directional cone, range 480 (60% of flashlight) | Utility Arm (Welding Tool), Utility Arm (Plasma Cutter), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Diver's Arm (Harpoon Gun), Diver's Arm (Flare Launcher), Flamer Arm (Flamer), HMG Arm (HMG), Steam Cannon Arm (Steam Cannon) |
 | Swinging or hanging glow | Round glow, range 200 (matches Diving Suit helmet light) | Utility Arm (Screwdriver), Utility Arm (Wrench), Utility Arm (Crowbar), Medic Arm (Bone Saw), Medic Arm (Medicine Pouch), Diver's Arm (Diving Knife), Diver's Arm (Sonar), Security Arm (Stun Baton), Kinetic Hammer, Armblade, Propulsion Arm (Propulsor) |
 | Arm glow (new in 1.0.6) | Round glow, range 200, from the worn forearm | Every arm of the mod in the bare hand, also while that hand holds a picked-up item |
-| Gun beam (new in 1.0.6) | Directional cone, range 480, along the gun's aim | Security Arm mounted gun out: Revolver, Stun Gun, Machine Pistol, Alien Pistol, Gloop Lobber (a mounted Diving Knife, Europan Handshake or Ceremonial Sword gets the arm glow instead). Not run in game |
+| Gun beam (new in 1.0.6) | Directional cone, range 480, along the gun's aim | Security Arm mounted gun out: Revolver, Stun Gun, Machine Pistol, Alien Pistol, Gloop Lobber (a mounted Diving Knife, Europan Handshake or Ceremonial Sword gets the arm glow instead). The beam was run in game on 2026-12-16; the glow was not reported |
 
 ### The arm's glow in the bare hand (new in 1.0.6)
 

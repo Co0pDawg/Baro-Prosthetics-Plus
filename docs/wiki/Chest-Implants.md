@@ -128,7 +128,7 @@ The mod adds three research unlocks of its own (`prostheticsplus_medicalimplants
 - **Outside a campaign** (a mission, a sandbox round): nothing unlocks these recipes.
 - The console command `pp_research` shows whether the event is loaded, whether it started this round and, for each of the four recipes by name, whether you have it (yes, no or unknown). Lua cannot see the researches themselves. It changes nothing.
 
-Read from the source, not run in game.
+The unlock at a round start was run in game by the owner on 2026-12-16; the rest is read from the source.
 
 ### Subdermal Immuno-Enhancer
 

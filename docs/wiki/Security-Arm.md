@@ -13,7 +13,7 @@ It includes a built-in stun baton, a flashlight, and (with LuaCs) a weapon mount
 | 2 | Mounted weapon (LuaCs, when mounted) | Holds and fires or swings your mounted one-handed weapon. | Weapon's own ammo or battery |
 | 3 | Arm Flashlight (mode 2 with nothing mounted) | One-handed flashlight (range 800). Holds the arm's battery. | Battery Cell or Fulgurium Battery Cell |
 
-Since 1.0.6 a mounted weapon comes before the flashlight, on the wheel and by the mode key. Before, it came after it. The arm's slots did not change: Lua reorders the arm's tool list, and only while the hand is bare or holds the baton, so a tool in the hand keeps its mode. An arm saved by 1.0.4 loads in its saved mode and takes the new order from the next bare hand or baton on. Not run in game.
+Since 1.0.6 a mounted weapon comes before the flashlight, on the wheel and by the mode key. Before, it came after it. The arm's slots did not change: Lua reorders the arm's tool list, and only while the hand is bare or holds the baton, so a tool in the hand keeps its mode. An arm saved by 1.0.4 loads in its saved mode and takes the new order from the next bare hand or baton on. Run in game by the owner on 2026-12-16 with no fault found (not reported for each side or weapon).
 
 ## How to get it
 
@@ -61,7 +61,7 @@ If you wear two Security Arms, each arm mounts its own weapon.
 
 - **One weapon at a time:** While your mounted weapon is out in mode 2, the mount slot refuses any second weapon so the held weapon always has space to stow.
 - **Unequip and death:** Taking the arm off puts a held mounted weapon back into its mount slot. On death, a held weapon stays in that hand on the body and returns to the mount if the arm is removed from the body.
-- **Quality and light:** A mounted weapon keeps its own quality level (it does not take the arm's quality). Since 1.0.6, with the arm light on, a mounted gun out shines a beam (range 480) along its aim, and a mounted knife or sword out gets the arm's round glow. Same switch and battery as the arm's other lights. Not run in game.
+- **Quality and light:** A mounted weapon keeps its own quality level (it does not take the arm's quality). Since 1.0.6, with the arm light on, a mounted gun out shines a beam (range 480) along its aim, and a mounted knife or sword out gets the arm's round glow. Same switch and battery as the arm's other lights. The gun beam was run in game by the owner on 2026-12-16 with no fault found (not reported for each gun or side); the glow on a mounted knife or sword was not reported.
 - **Automatic hand:** Stows and restores a mounted weapon just like the arm's built-in tools.
 - **Deconstruction and selling:** With LuaCs, an arm holding a mounted weapon (in the mount or in hand) cannot be placed in a deconstructor or sold. Nothing inside a Security Arm (batteries, mounted weapon, or its ammo) can be sold separately. A weapon cannot be mounted while the arm is inside a deconstructor. These protections stay active even if the mount script encounters an error and closes the mount slot.
 - **Without LuaCs:** You cannot open the arm's slots to mount or unmount a weapon. A weapon mounted in an earlier save stays a mode until LuaCs is enabled again (an arm saved at the bare hand or the baton loads with it after the flashlight), and deconstructing or selling the arm is no longer blocked (unmount the weapon before disabling LuaCs or removing the mod).
