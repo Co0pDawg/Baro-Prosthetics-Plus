@@ -49,6 +49,9 @@ FILES = (
     ("Item", "%ModDir%/Items/eyes.xml"),
     ("Item", "%ModDir%/Items/legs.xml"),
     ("Item", "%ModDir%/Items/chest.xml"),
+    ("Item", "%ModDir%/Items/steamcannonarm.xml"),
+    ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
+    ("RandomEvents", "%ModDir%/Events/research.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 LINES = [f'  <{tag} file="{file}" />' for tag, file in FILES]
@@ -107,7 +110,7 @@ class BundleTest(unittest.TestCase):
     """Check 7: the name, the old names and the registered files."""
 
     def test_clean_filelist(self) -> None:
-        """The name, the three old names (trimmed) and the ten files pass."""
+        """The name, the three old names (trimmed) and the thirteen files pass."""
         assert bundle_problems(FILELIST) == []
 
     def test_old_names_must_be_listed_exactly(self) -> None:
@@ -123,7 +126,7 @@ class BundleTest(unittest.TestCase):
         assert len(bundle_problems(FILELIST.replace(ALT, ""))) == 3
 
     def test_name_and_files(self) -> None:
-        """The package name and each of the ten files are required."""
+        """The package name and each of the thirteen files are required."""
         renamed = FILELIST.replace("Prosthetics Plus", "Medic Arm")
         assert bundle_problems(renamed) == [
             'filelist.xml: name is "Medic Arm", want "Prosthetics Plus"'
@@ -132,6 +135,70 @@ class BundleTest(unittest.TestCase):
             problems = bundle_problems(FILELIST.replace(line + "\n", ""))
             want = f'filelist.xml: does not register <{tag} file="{file}">'
             assert problems == [want], problems
+
+
+DLC = "home & harbor expansion"
+DEPENDENCY = '<Dependency identifier="homeandharbor" steamappids="3714450" isoptional="false" order="Above" />'
+
+
+def dependency_problems(dependency: str) -> list[str]:
+    """Run check 9 on the bundle's filelist with ``dependency`` as its first child."""
+    index = check_xml.GameIndex()
+    index.plugin_types = {"technologyrecipeunlock": DLC, "technology": DLC}
+    index.steam_app_ids = {DLC: "3714450"}
+    filelist = FILELIST.replace(">\n", ">\n" + dependency + "\n", 1)
+    return list(check_xml.check_dependencies(ET.fromstring(filelist), index))
+
+
+class DependencyTest(unittest.TestCase):
+    """Check 9: a DLC plugin's content type needs the DLC as a dependency, above it."""
+
+    def test_the_dependency_passes(self) -> None:
+        """The form the game's own message gives, in any attribute case, passes."""
+        assert dependency_problems(DEPENDENCY) == []
+        assert dependency_problems(DEPENDENCY.replace("Above", "above")) == []
+        assert dependency_problems(DEPENDENCY.replace(' isoptional="false"', "")) == []
+        assert dependency_problems(
+            DEPENDENCY.replace('steamappids="3714450"', 'SteamAppIds="1, 3714450"')
+        ) == []
+
+    def test_no_dependency(self) -> None:
+        """Without one, the unlock file's type has no plugin loaded first."""
+        problems = dependency_problems("")
+        assert len(problems) == 1, problems
+        assert "<TechnologyRecipeUnlock> is a content type of the home & harbor" in problems[0]
+        assert 'no <Dependency steamappids="3714450"' in problems[0]
+
+    def test_wrong_app_id(self) -> None:
+        """A dependency on another app id does not name the DLC."""
+        problems = dependency_problems(DEPENDENCY.replace("3714450", "602960"))
+        assert len(problems) == 1 and "no <Dependency" in problems[0], problems
+
+    def test_optional(self) -> None:
+        """An optional dependency is refused."""
+        problems = dependency_problems(DEPENDENCY.replace('"false"', '"true"'))
+        assert problems == [
+            'filelist.xml: the <Dependency steamappids="3714450"> is optional; '
+            "<TechnologyRecipeUnlock> needs the home & harbor expansion plugin, so it must not be"
+        ], problems
+
+    def test_order_below_or_missing(self) -> None:
+        """Below, or no order, does not put the DLC's plugin first."""
+        for old, new, shown in (
+            ('order="Above"', 'order="Below"', "Below"),
+            (' order="Above"', "", "None"),
+        ):
+            problems = dependency_problems(DEPENDENCY.replace(old, new))
+            assert problems == [
+                f'filelist.xml: the <Dependency steamappids="3714450"> has order "{shown}", '
+                'want "Above" (the plugin must load before <TechnologyRecipeUnlock>)'
+            ], problems
+
+    def test_no_plugin_type_needs_nothing(self) -> None:
+        """A filelist of the game's own types needs no dependency."""
+        index = check_xml.GameIndex()
+        index.steam_app_ids = {DLC: "3714450"}
+        assert list(check_xml.check_dependencies(ET.fromstring(FILELIST), index)) == []
 
 
 class DuplicateTest(unittest.TestCase):
@@ -186,6 +253,23 @@ class RealPackageTest(unittest.TestCase):
             problems = check_xml.check_package(GAME_DIR, copy, index)
         want = "drifted from the installed DLC arm"
         assert any(want in p for p in problems), problems
+
+    def test_real_dlc_dependency(self) -> None:
+        """The installed DLC's plugin defines the unlock file's type; without the dependency the package fails."""
+        index = check_xml.build_game_index(GAME_DIR)
+        assert index.plugin_types.get("technologyrecipeunlock") == DLC, index.plugin_types
+        assert index.steam_app_ids.get(DLC) == "3714450", index.steam_app_ids
+        for engine_type in ("item", "text", "randomevents", "itemextensions", "plugininfo"):
+            assert engine_type not in index.plugin_types, engine_type
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / "ProstheticsPlus"
+            shutil.copytree(PACKAGE, copy)
+            filelist = copy / "filelist.xml"
+            text = filelist.read_text(encoding="utf-8")
+            assert DEPENDENCY in text
+            filelist.write_text(text.replace(DEPENDENCY, ""), encoding="utf-8")
+            problems = check_xml.check_package(GAME_DIR, copy, index)
+        assert len(problems) == 1 and "<TechnologyRecipeUnlock>" in problems[0], problems
 
     def test_real_welder_override_drift_bites(self) -> None:
         """A changed DLC welder override, beam aside, is drift against the install."""

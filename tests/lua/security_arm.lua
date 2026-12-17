@@ -147,6 +147,7 @@ local function new_weapon(id, label)
     local weapon = new_item(id, label)
     add_holdable(weapon, id:find("knife") and "MeleeWeapon" or "RangedWeapon")
     add_plain(weapon, "ItemContainer")
+    raw(weapon).body = { label = "body." .. raw(weapon).label } -- Item.body, the weapon's PhysicsBody
     return weapon
 end
 
@@ -218,6 +219,10 @@ local function new_swappable(arm, label)
         __index = function(_, key)
             if key == "Name" then return "SwappableProsthetic" end
             if key == "Item" then return arm end
+            if key == "Mode" then
+                if world.mode_throws then error("the Mode read broke") end
+                return state.mode
+            end
             if key == "linkedItems" then
                 private(key)
                 return state.linked and game_list(state.linked) or nil
@@ -241,7 +246,15 @@ local function new_swappable(arm, label)
         __newindex = function(_, key, value)
             if key ~= "linkedItems" then error("cannot set " .. tostring(key)) end
             private(key)
-            log("linked " .. label .. "=" .. tostring(value))
+            if type(value) == "table" then
+                -- MoonSharp converts a table of items to a new List<Item> (msprobe: see the header).
+                local names = {}
+                for i, item in ipairs(value) do names[i] = raw(item).label end
+                log("linked " .. label .. "=" .. table.concat(names, ","))
+                value = copy(value)
+            else
+                log("linked " .. label .. "=" .. tostring(value))
+            end
             state.linked = value
         end,
     })
@@ -249,6 +262,13 @@ local function new_swappable(arm, label)
 end
 
 local function state_of(arm) return raw(arm).state end
+
+-- The labels of the list a SwappableProsthetic holds now, as an event would write them at send time.
+local function labels_of(component)
+    local out = {}
+    for i, item in ipairs(state_of(component.Item).linked or {}) do out[i] = raw(item).label end
+    return table.concat(out, ",")
+end
 
 -- A Security Arm with its stun baton and flashlight in its two built-in slots and a free mount slot.
 local function new_arm(label)
@@ -262,6 +282,9 @@ local function new_arm(label)
     r.components[#r.components + 1] = container
     r.state = new_swappable(arm, label)
     r.components[#r.components + 1] = r.state.proxy
+    -- The gun beam (Items/securityarm.xml, directly under the item): a plain table, so writes read back.
+    r.gun_beam = { Name = "LightComponent", Identifier = identifier("armlightgunbeam"), IsOn = false }
+    r.components[#r.components + 1] = r.gun_beam
     local baton = new_item("securityarm_stunbaton", label .. ".baton")
     add_holdable(baton, "MeleeWeapon")
     add_plain(baton, "ItemContainer")
@@ -498,19 +521,36 @@ local function contents(arm)
     return out
 end
 
--- SwappableProsthetic.SetMode inside its Before- and After-patches.
+-- SwappableProsthetic.ValidateMode (:333-349): a mode out of the list's range is 0, with one warning per arm.
+local function validate(state, mode)
+    if state.linked ~= nil and mode >= 0 and mode <= #state.linked then return mode end
+    if mode ~= 0 and not state.warned then
+        state.warned = true
+        world.invalid_modes = world.invalid_modes + 1
+    end
+    return 0
+end
+
+-- SwappableProsthetic.SetMode inside its Before- and After-patches (:355-407): with no list yet only the
+-- pending mode is set; else the mode is validated, the current tool goes back and the next one out.
 local function set_mode(arm, character, new_mode)
     local state = state_of(arm)
     local before = patch("Barotrauma.SwappableProsthetic.SetMode", "Before")
     if before then before(state.proxy, { wearer = character, newMode = new_mode, playSound = true }) end
-    if state.linked ~= nil and new_mode ~= state.mode then
-        local current_item = state.mode > 0 and state.linked[state.mode] or nil
-        local next_item = new_mode > 0 and state.linked[new_mode] or nil
-        if current_item ~= nil then put(arm, current_item) end
-        if next_item ~= nil and not raw(next_item).Removed then
-            to_hand(character, wearer(arm).hand, next_item)
+    if state.linked == nil then
+        state.pending = new_mode
+    else
+        new_mode = validate(state, new_mode)
+        if new_mode ~= state.mode then
+            local from = validate(state, state.mode)
+            local current_item = from > 0 and state.linked[from] or nil
+            local next_item = new_mode > 0 and state.linked[new_mode] or nil
+            if current_item ~= nil then put(arm, current_item) end
+            if next_item ~= nil and not raw(next_item).Removed then
+                to_hand(character, wearer(arm).hand, next_item)
+            end
+            state.mode = new_mode
         end
-        state.mode = new_mode
     end
     local after = patch("Barotrauma.SwappableProsthetic.SetMode", "After")
     if after then after(state.proxy, { wearer = character, newMode = new_mode, playSound = true }) end
@@ -526,30 +566,52 @@ reset_mode = function(arm)
     state.mode = 0
 end
 
-local function find_linked(arm)
-    local state = state_of(arm)
-    local list = contents(arm)
-    local w = wearer(arm)
-    if w ~= nil then
-        local held = w.character.Inventory.limbs[w.hand]
-        if held ~= nil and raw(held).ProstheticSwappableIndex >= 0 then
-            local at = raw(held).ProstheticSwappableIndex
-            assert(at <= #list, "List.Insert out of range") -- ArgumentOutOfRangeException in the game
-            table.insert(list, at + 1, held)
-            set_last(state, w.slot)
-        end
-    end
+-- SwappableProsthetic.InitializeLinkedItems (:246-269): each tool's index is its position.
+local function initialize(list)
     for i, item in ipairs(list) do
         raw(item).ProstheticSwappableIndex = i - 1
         for _, h in ipairs(raw(item).holdables) do h.CanBeUnheld = false end
         raw(item).DisallowSelling = true
     end
+end
+
+-- SwappableProsthetic.FindLinkedItems (:203-244) inside its Before- and After-patches. The list is the
+-- container's items in slot order (:205), set before anything can throw; on a worn arm the item in the
+-- arm's hand with an index is inserted at that index with no range check (:211-214): past the list's end
+-- List.Insert throws ArgumentOutOfRangeException, raised here, and the After-patch does not run (a
+-- Harmony postfix is skipped when the method throws). Then the tools are marked, and a pending (saved)
+-- mode is restored once there is a list (:222-228): ResetMode, SetMode, Mode = ValidateMode(pending).
+local function find_linked(arm)
+    local state = state_of(arm)
+    local guard = patch("Barotrauma.SwappableProsthetic.FindLinkedItems", "Before")
+    if guard then guard(state.proxy, {}) end
+    local list = contents(arm)
     state.linked = list
-    if w ~= nil and state.pending ~= nil and #list > 0 then
-        reset_mode(arm)
-        set_mode(arm, w.character, state.pending)
-        state.pending = nil
+    local w = wearer(arm)
+    if w ~= nil then
+        local held = w.character.Inventory.limbs[w.hand]
+        if held ~= nil and raw(held).ProstheticSwappableIndex >= 0 then
+            local at = raw(held).ProstheticSwappableIndex
+            if at > #list then
+                world.insert_errors = world.insert_errors + 1
+                error("ArgumentOutOfRangeException: List.Insert(" .. at .. ") on " .. #list .. " items", 0)
+            end
+            table.insert(list, at + 1, held)
+            set_last(state, w.slot)
+        end
+        initialize(list)
+        if state.pending ~= nil and #list > 0 then
+            local pending = state.pending
+            reset_mode(arm)
+            set_mode(arm, w.character, pending)
+            state.mode = validate(state, pending)
+            state.pending = nil
+        end
+    else
+        initialize(list)
     end
+    local after = patch("Barotrauma.SwappableProsthetic.FindLinkedItems", "After")
+    if after then after(state.proxy, {}) end
 end
 
 -- SwappableProsthetic.Update (server or single player).
@@ -621,7 +683,8 @@ local function install_stubs()
     raws = {}
     world = {
         hooks = {}, patches = {}, patch_ids = {}, items = {}, logs = {}, ops = {}, accessible = {},
-        warnings = 0, can_put_calls = 0, side = "server", round_started = true,
+        warnings = 0, can_put_calls = 0, side = "server", round_started = true, invalid_modes = 0,
+        insert_errors = 0, events = {},
     }
     Game = setmetatable({ Paused = false, IsMultiplayer = false }, {
         __index = function(_, key) if key == "RoundStarted" then return world.round_started end end,
@@ -634,7 +697,7 @@ local function install_stubs()
             world.hooks[world.side][event][name] = fn
         end,
         Patch = function(id, class, method, params, fn, kind)
-            if world.patch_throws then error("patch refused") end
+            if world.patch_throws == true or world.patch_throws == id then error("patch refused") end
             if type(params) == "function" and kind == nil then
                 params, fn, kind = nil, params, fn -- Hook.Patch(id, class, method, fn, kind): by name only
             end
@@ -664,6 +727,20 @@ local function install_stubs()
                 error("tried to make method '" .. name .. "' accessible, but the method doesn't exist.", 0)
             end
             world.accessible[name] = true
+        end,
+        -- The constructor of a registered type (Item.ComponentStateEventData(component, data)).
+        CreateStatic = function(name)
+            if world.event_type_throws then error("no such type " .. name) end
+            return function(component, data)
+                if world.event_make_throws then error("no event of " .. name) end
+                return { type = name, component = component, data = data }
+            end
+        end,
+    }
+    -- Networking.CreateEntityEvent(entity, data) (LuaCs NetworkingService.cs:378-381): logged in world.events.
+    Networking = {
+        CreateEntityEvent = function(entity, data)
+            world.events[#world.events + 1] = { entity = entity, data = data, list = labels_of(data.component) }
         end,
     }
     Item = setmetatable({}, { __index = function(_, key) if key == "ItemList" then return copy(world.items) end end })
@@ -751,9 +828,13 @@ test("install: one line, the patches for each process, every arm opened", functi
     eq("drag and drop on", raw(arm).container.AllowDragAndDrop, true)
     local sp = table.concat(world.patch_ids, ",")
     eq("single player patches", sp, "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountSellable,"
+        .. "ProstheticsPlus.mountFindGuard,"
         .. "ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSetModeBefore,"
-        .. "ProstheticsPlus.mountSetModeAfter,"
-        .. "ProstheticsPlus.mountSlots")
+        .. "ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountFindOrder,"
+        .. "ProstheticsPlus.mountSlots,ProstheticsPlus.mountSlotPlace")
+    local find = world.patches.server["Barotrauma.SwappableProsthetic.FindLinkedItems"]
+    eq("FindLinkedItems by its empty parameter list (Before)", #find.Before.params, 0)
+    eq("FindLinkedItems by its empty parameter list (After)", #find.After.params, 0)
     local can_put_patch = world.patches.server["Barotrauma.ItemInventory.CanBePutInSlot"].After
     eq("CanBePutInSlot by its four parameters", table.concat(can_put_patch.params, ","),
         "Barotrauma.Item,System.Int32,System.Boolean,System.Boolean")
@@ -766,15 +847,16 @@ test("install: one line, the patches for each process, every arm opened", functi
     install_stubs()
     load_mount("server")
     eq("server patches", table.concat(world.patch_ids, ","), "ProstheticsPlus.mountCanPut,"
-        .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSetModeBefore,"
-        .. "ProstheticsPlus.mountSetModeAfter")
+        .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountFindGuard,ProstheticsPlus.mountContained,"
+        .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSetModeBefore,"
+        .. "ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountFindOrder")
     check("server think", hooks("think")["ProstheticsPlus.mountThink"] ~= nil)
 
     install_stubs()
     load_mount("client")
     eq("client patches", table.concat(world.patch_ids, ","), "ProstheticsPlus.mountCanPut,"
         .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountListBefore,ProstheticsPlus.mountListAfter,"
-        .. "ProstheticsPlus.mountSlots")
+        .. "ProstheticsPlus.mountSlots,ProstheticsPlus.mountSlotPlace")
     local read = world.patches.client["Barotrauma.SwappableProsthetic.ClientEventRead"]
     eq("ClientEventRead by name only (IReadMessage is an interface LuaCs cannot name)", read.Before.params, nil)
     eq("its After-patch too", read.After.params, nil)
@@ -800,7 +882,7 @@ end)
 
 -- Mount ------------------------------------------------------------------------------------------------
 
-test("mount, worn: listed after the two built-in tools, marked by the game, restricted in think", function()
+test("mount, worn: listed before the flashlight, marked by the game, restricted in think", function()
     local M, UAP, arm, player = worn_world()
     eq("built-in tools listed", listed(arm), "arm.baton,arm.flashlight")
     world.ops = {}
@@ -810,11 +892,16 @@ test("mount, worn: listed after the two built-in tools, marked by the game, rest
     eq("only the list cleared", ops(), "linked arm=nil")
     world.ops = {}
     tick({ arm })
-    eq("rebuilt in slot order", listed(arm), "arm.baton,arm.flashlight,W")
-    eq("index 2 (mode 3)", raw(weapon).ProstheticSwappableIndex, 2)
+    eq("rebuilt, then the flashlight moved last", listed(arm), "arm.baton,W,arm.flashlight")
+    eq("index 1 (mode 2)", raw(weapon).ProstheticSwappableIndex, 1)
+    eq("the flashlight's index 2 (mode 3)", raw(raw(arm).flashlight).ProstheticSwappableIndex, 2)
+    eq("the container's layout unchanged", raw(arm).OwnInventory.slots[3], weapon)
+    eq("the flashlight still in slot 2", raw(arm).OwnInventory.slots[2], raw(arm).flashlight)
     eq("stuck in the hand once out", unheld(weapon), false)
     eq("not for sale", raw(weapon).DisallowSelling, true)
-    eq("the think restricts the new list to the arm's hand", ops(), "restrict arm=LeftHand")
+    eq("the reorder at FindLinkedItems, then the think restricts the new list to the arm's hand", ops(),
+        "linked arm=arm.baton,W,arm.flashlight; index W=1; index arm.flashlight=2; restrict arm=LeftHand")
+    eq("no event of its own (FindLinkedItems raises one)", #world.events, 0)
     eq("the weapon kept to the left hand", raw(weapon).allowed, SLOT.LeftHand)
     eq("the baton too", raw(raw(arm).baton).allowed, SLOT.LeftHand)
     check("mounted", M.is_mounted(arm, weapon))
@@ -823,21 +910,109 @@ test("mount, worn: listed after the two built-in tools, marked by the game, rest
     world.ops = {}
     tick({ arm }, 10)
     eq("nothing more", ops(), "")
+    set_mode(arm, player, 1)
+    eq("mode 1 the baton", player.Inventory.limbs.LeftHand, raw(arm).baton)
+    set_mode(arm, player, 2)
+    eq("mode 2 puts the weapon in the arm's hand", player.Inventory.limbs.LeftHand, weapon)
+    eq("the baton back in slot 1", raw(arm).OwnInventory.slots[1], raw(arm).baton)
     set_mode(arm, player, 3)
-    eq("mode 3 puts the weapon in the arm's hand", player.Inventory.limbs.LeftHand, weapon)
+    eq("mode 3 the flashlight", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
+    eq("the weapon back in the mount slot", raw(arm).OwnInventory.slots[3], weapon)
+    set_mode(arm, player, 0)
+    eq("mode 0 the bare hand", player.Inventory.limbs.LeftHand, nil)
+    eq("the flashlight back in slot 2", raw(arm).OwnInventory.slots[2], raw(arm).flashlight)
+    eq("no write by the mode changes (already in order)", ops(), "")
+    eq("no invalid mode", world.invalid_modes, 0)
 end)
 
-test("mount with a built-in tool out: the tool keeps its mode, the weapon is last", function()
+test("mount with the flashlight out: it keeps its mode, the order waits for a lower mode", function()
     local _, _, arm, player = worn_world()
     set_mode(arm, player, 2)
     eq("flashlight out", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
     local weapon = new_weapon("divingknife", "K")
     check("the knife goes in", put(arm, weapon))
     eq("into the mount slot", raw(arm).OwnInventory.slots[3], weapon)
-    tick({ arm })
-    eq("flashlight back at its index", listed(arm), "arm.baton,arm.flashlight,K")
+    world.ops = {}
+    tick({ arm }, 3)
+    eq("flashlight back at its index, the knife last", listed(arm), "arm.baton,arm.flashlight,K")
     eq("still mode 2", state_of(arm).mode, 2)
     eq("the flashlight stays in the hand", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
+    eq("not reordered while the flashlight is the mode", ops(), "restrict arm=LeftHand")
+    set_mode(arm, player, 1)
+    eq("a lower mode: reordered", listed(arm), "arm.baton,K,arm.flashlight")
+    eq("the baton out", player.Inventory.limbs.LeftHand, raw(arm).baton)
+    eq("mode 1 kept", state_of(arm).mode, 1)
+    eq("the indexes follow", raw(weapon).ProstheticSwappableIndex .. "," .. raw(raw(arm).flashlight).ProstheticSwappableIndex,
+        "1,2")
+    eq("single player: no event of its own", #world.events, 0)
+    set_mode(arm, player, 2)
+    eq("mode 2 the knife", player.Inventory.limbs.LeftHand, weapon)
+    set_mode(arm, player, 3)
+    eq("mode 3 the flashlight", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
+end)
+
+test("mount with the baton out: reordered at once, the baton keeps mode 1", function()
+    local _, _, arm, player = worn_world()
+    set_mode(arm, player, 1)
+    local weapon = new_weapon("revolver", "W")
+    check("the revolver goes in", put(arm, weapon, 3))
+    tick({ arm })
+    eq("reordered", listed(arm), "arm.baton,W,arm.flashlight")
+    eq("mode 1", state_of(arm).mode, 1)
+    eq("the baton stays in the hand", player.Inventory.limbs.LeftHand, raw(arm).baton)
+    set_mode(arm, player, 2)
+    eq("mode 2 the weapon", player.Inventory.limbs.LeftHand, weapon)
+end)
+
+test("a server reorder on a mode change raises the arm's event with the new list; one at FindLinkedItems none",
+    function()
+    install_stubs()
+    load_mount("server")
+    local player = new_character()
+    local arm = new_arm()
+    wear(player, arm, "Left")
+    tick({ arm })
+    set_mode(arm, player, 2)
+    check("the revolver goes in", put(arm, new_weapon("revolver", "W"), 3))
+    tick({ arm })
+    eq("deferred", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("no event yet", #world.events, 0)
+    set_mode(arm, player, 0)
+    eq("reordered", listed(arm), "arm.baton,W,arm.flashlight")
+    eq("one event", #world.events, 1)
+    local event = world.events[1]
+    eq("for the arm", event.entity, arm)
+    eq("ComponentStateEventData", event.data.type, "Barotrauma.Item+ComponentStateEventData")
+    eq("of the SwappableProsthetic", event.data.component, state_of(arm).proxy)
+    eq("with no extra data", event.data.data, nil)
+    eq("its list as sent: the new order", event.list, "arm.baton,W,arm.flashlight")
+    set_mode(arm, player, 1)
+    eq("already in order: no more events", #world.events, 1)
+    local weapon = state_of(arm).linked[2]
+    to_crate(new_crate(), weapon)
+    tick({ arm })
+    check("mounted again", put(arm, weapon, 3))
+    tick({ arm })
+    eq("reordered at FindLinkedItems", listed(arm), "arm.baton,W,arm.flashlight")
+    eq("no event of its own there (the game's carries the list at send time)", #world.events, 1)
+
+    -- The type missing, then its constructor failing.
+    for _, broken in ipairs({ "event_type_throws", "event_make_throws" }) do
+        install_stubs()
+        load_mount("server")
+        player = new_character()
+        arm = new_arm()
+        wear(player, arm, "Left")
+        world[broken] = true
+        tick({ arm })
+        set_mode(arm, player, 2)
+        put(arm, new_weapon("revolver", "W"), 3)
+        tick({ arm })
+        set_mode(arm, player, 0)
+        eq(broken .. ": nothing written", listed(arm), "arm.baton,arm.flashlight,W")
+        eq(broken .. ": one order-off line", logs_matching("mount order off: "), 1)
+        eq(broken .. ": the mount stays on", ProstheticsPlus.Mount.enabled, true)
+    end
 end)
 
 test("mount, unworn (in a crate): listed, kept in the arm, no hand restriction", function()
@@ -851,8 +1026,9 @@ test("mount, unworn (in a crate): listed, kept in the arm, no hand restriction",
     check("the stun gun goes in", put(arm, weapon, 3))
     world.ops = {}
     tick({ arm }, 3)
-    eq("listed last", listed(arm), "arm.baton,arm.flashlight,S")
-    eq("restricted to no hand: its own slots", ops(), "restrict arm=None")
+    eq("listed before the flashlight", listed(arm), "arm.baton,S,arm.flashlight")
+    eq("reordered, then restricted to no hand: its own slots", ops(),
+        "linked arm=arm.baton,S,arm.flashlight; index S=1; index arm.flashlight=2; restrict arm=None")
     eq("own slots", raw(weapon).allowed, nil)
     eq("stays in the arm", raw(arm).OwnInventory.slots[3], weapon)
 end)
@@ -894,8 +1070,11 @@ test("unmount, worn: the weapon is a plain weapon again, in the order that keeps
     eq("sellable", raw(weapon).DisallowSelling, false)
     check("not mounted", not M.is_mounted(arm, weapon))
     check("auto hand: foreign", not UAP.AutoHand.is_arm_tool(arm, weapon))
+    eq("the flashlight's index back to 1 by the game", raw(raw(arm).flashlight).ProstheticSwappableIndex, 1)
     set_mode(arm, player, 3)
     eq("no mode 3 left", player.Inventory.limbs.LeftHand, nil)
+    set_mode(arm, player, 2)
+    eq("mode 2 the flashlight again", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
 end)
 
 test("a tool list another mod registered as userdata: mount, one weapon at a time and unmount as with a table",
@@ -906,9 +1085,10 @@ test("a tool list another mod registered as userdata: mount, one weapon at a tim
     local weapon = new_weapon("revolver", "W")
     check("the revolver goes into the mount", put(arm, weapon, 3))
     tick({ arm })
-    eq("rebuilt in slot order", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("rebuilt and reordered", listed(arm), "arm.baton,W,arm.flashlight")
     check("mounted", M.is_mounted(arm, weapon))
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
+    eq("mode 2 the weapon", player.Inventory.limbs.LeftHand, weapon)
     local second = new_weapon("stungun", "S")
     to_hand(player, "RightHand", second)
     check("a second is refused while the first is out", not put(arm, second, 3))
@@ -927,7 +1107,7 @@ end)
 
 test("a tool list that cannot be read: not mounted, the mount off once, a sale or put refused", function()
     local M, _, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     world.unreadable_lists = true
     local second = new_weapon("stungun", "S")
     to_hand(player, "RightHand", second)
@@ -959,7 +1139,7 @@ test("unmount, unworn: the arm does not pull the weapon back", function()
     local weapon = new_weapon("machinepistol", "P")
     put(arm, weapon, 3)
     tick({ arm }, 2)
-    eq("listed", listed(arm), "arm.baton,arm.flashlight,P")
+    eq("listed", listed(arm), "arm.baton,P,arm.flashlight")
     world.ops = {}
     local player = new_character()
     to_hand(player, "RightHand", weapon)
@@ -973,17 +1153,17 @@ end)
 
 test("a mode change is not an unmount; nor is auto hand's stow and switch-back", function()
     local M, UAP, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     eq("the weapon is in the hand", player.Inventory.limbs.LeftHand, weapon)
     eq("nothing written", ops(), "")
-    eq("still listed", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("still listed", listed(arm), "arm.baton,W,arm.flashlight")
     eq("still stuck in the hand", unheld(weapon), false)
     tick({ arm }, 3)
-    eq("mode 3 kept", state_of(arm).mode, 3)
+    eq("mode 2 kept", state_of(arm).mode, 2)
     set_mode(arm, player, 1)
     eq("back in the mount, baton out", raw(arm).OwnInventory.slots[3], weapon)
     eq("baton in the hand", player.Inventory.limbs.LeftHand, raw(arm).baton)
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     eq("nothing written by the mode changes", ops(), "")
     eq("no move left marked", next(M.moving), nil)
 
@@ -995,13 +1175,13 @@ test("a mode change is not an unmount; nor is auto hand's stow and switch-back",
     eq("switched back", AH.try_switch_back(stowed[1]), "done")
     eq("in the hand again", player.Inventory.limbs.LeftHand, weapon)
     eq("nothing written by auto hand", ops(), "")
-    eq("still listed after auto hand", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("still listed after auto hand", listed(arm), "arm.baton,W,arm.flashlight")
     eq("no move left marked after auto hand", next(M.moving), nil)
 end)
 
 test("auto hand forgets a weapon unmounted while it was stowed", function()
     local _, UAP, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     local AH = UAP.AutoHand
     local stowed = AH.stow(player, new_item("handcuffs"), function() return true end)
     eq("stowed", #stowed, 1)
@@ -1011,7 +1191,7 @@ end)
 
 test("one weapon at a time: a second is refused while the first is out, and the first can go back", function()
     local _, _, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     local second = new_weapon("stungun", "S")
     to_hand(player, "RightHand", second)
     check("refused into the free mount slot", not put(arm, second, 3))
@@ -1027,31 +1207,55 @@ end)
 
 test("the arm taken off with the weapon out: the weapon goes back into its arm, still a mode", function()
     local _, _, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     local crate = new_crate()
     to_crate(crate, arm)
     player.Inventory.limbs.LeftHandProsthetic = nil
     tick({ arm }, 3)
     eq("the weapon is back in the mount", raw(arm).OwnInventory.slots[3], weapon)
     eq("no failed put", world.warnings, 0)
-    eq("still listed", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("still listed in order", listed(arm), "arm.baton,W,arm.flashlight")
     eq("only the game's restore of the slots", ops(), "")
     wear(player, arm, "Right")
     tick({ arm }, 2)
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     eq("a mode on the other side too", player.Inventory.limbs.RightHand, weapon)
+    set_mode(arm, player, 3)
+    eq("the flashlight still last there", player.Inventory.limbs.RightHand, raw(arm).flashlight)
+    set_mode(arm, player, 1)
+    eq("the baton first", player.Inventory.limbs.RightHand, raw(arm).baton)
+    eq("still in order, nothing rewritten", ops(), "")
+    eq("no crash", world.insert_errors, 0)
+end)
+
+test("the arm taken off with the flashlight out and put on again, other hand: no crash, same order", function()
+    local _, _, arm, player, weapon = mounted_world()
+    set_mode(arm, player, 3)
+    eq("the flashlight out", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
+    to_crate(new_crate(), arm)
+    tick({ arm }, 2)
+    eq("the flashlight back in slot 2", raw(arm).OwnInventory.slots[2], raw(arm).flashlight)
+    wear(player, arm, "Right")
+    tick({ arm }, 2)
+    eq("still in order", listed(arm), "arm.baton,W,arm.flashlight")
+    for mode, tool in ipairs({ raw(arm).baton, weapon, raw(arm).flashlight }) do
+        set_mode(arm, player, mode)
+        eq("mode " .. mode .. " on the right", player.Inventory.limbs.RightHand, tool)
+    end
+    eq("no crash", world.insert_errors, 0)
+    eq("no invalid mode", world.invalid_modes, 0)
 end)
 
 test("auto hand switches a stowed mounted weapon back while the mount is off: still a mode", function()
     local M, UAP, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     local AH = UAP.AutoHand
     local stowed = AH.stow(player, new_item("handcuffs"), function() return true end)
     eq("stowed into the mount", raw(arm).OwnInventory.slots[3], weapon)
     M.fail("test")
     eq("kept and switched back", AH.try_switch_back(stowed[1]), "done")
     eq("in the arm's hand again", player.Inventory.limbs.LeftHand, weapon)
-    eq("still listed by the game", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("still listed by the game", listed(arm), "arm.baton,W,arm.flashlight")
     eq("nothing written", ops(), "")
     eq("one off line", logs_matching("mount off: "), 1)
 end)
@@ -1062,7 +1266,7 @@ test("auto hand forgets a stowed built-in tool once the mounted weapon is the ar
     local AH = UAP.AutoHand
     local stowed = AH.stow(player, new_item("handcuffs"), function() return true end)
     eq("the baton stowed", stowed[1].tool, raw(arm).baton)
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     eq("the weapon in the arm's hand", player.Inventory.limbs.LeftHand, weapon)
     eq("forgotten: the arm's tool is already in the hand", AH.try_switch_back(stowed[1]), "forget")
     eq("the weapon stays", player.Inventory.limbs.LeftHand, weapon)
@@ -1070,7 +1274,7 @@ end)
 
 test("a destroyed weapon no longer counts as out: another can be mounted", function()
     local _, _, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     raw(weapon).Removed = true
     player.Inventory.limbs.LeftHand = nil
     raw(weapon).ParentInventory = nil
@@ -1129,7 +1333,7 @@ end)
 
 test("selling: a worn arm with its weapon out is not sellable", function()
     local _, _, arm, player = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     eq("refused", sellable(arm), false)
 end)
 
@@ -1176,7 +1380,7 @@ end)
 
 test("deconstructing: a worn arm with its weapon out is refused", function()
     local _, _, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     eq("refused", put_in(new_deconstructor(), arm), false)
     eq("still worn", player.Inventory.limbs.LeftHandProsthetic, arm)
     eq("the weapon still out", player.Inventory.limbs.LeftHand, weapon)
@@ -1208,7 +1412,7 @@ test("mount off: the sale and deconstructor refusals hold, on public reads only"
 
     -- A worn arm with its weapon out as the current mode.
     local M2, _, arm, player, out = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     M2.fail("test")
     world.swappable_throws = true
     eq("worn, weapon out: sale refused", sellable(arm), false)
@@ -1218,7 +1422,7 @@ end)
 
 test("a refusal check that raises refuses: a sale, a deconstructor put, a put into an arm; elsewhere allows", function()
     local M, _, arm, player = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     world.swappable_throws = true -- the weapon is out: the check reads the arm's list, which raises
     eq("the game alone would sell it", game_sellable(arm), true)
     eq("the sale refused", sellable(arm), false)
@@ -1283,38 +1487,251 @@ end)
 
 -- Save and load ----------------------------------------------------------------------------------------
 
-test("save and load: a mounted weapon is a mode again with no Lua step", function()
+test("save and load: a mounted weapon is a mode again, the order put back at load", function()
     local M, _, arm, player, weapon = mounted_world()
     save_and_load(arm)
     reload_lua()
     tick({ arm }, 2)
-    eq("listed from the container", listed(arm), "arm.baton,arm.flashlight,W")
-    eq("no Lua write", ops(), "")
+    eq("listed from the container, then reordered", listed(arm), "arm.baton,W,arm.flashlight")
+    eq("the reorder the only Lua write", ops(),
+        "linked arm=arm.baton,W,arm.flashlight; index W=1; index arm.flashlight=2")
     eq("restricted by the game", raw(weapon).allowed, SLOT.LeftHand)
     check("mounted", ProstheticsPlus.Mount.is_mounted(arm, weapon))
     check("the old state is gone", M ~= ProstheticsPlus.Mount)
-    set_mode(arm, player, 3)
-    eq("mode 3", player.Inventory.limbs.LeftHand, weapon)
+    set_mode(arm, player, 2)
+    eq("mode 2", player.Inventory.limbs.LeftHand, weapon)
+end)
+
+-- The tool each mode puts in the hand, in the new order (bare hand, baton, weapon, flashlight).
+local function tool_of(arm, weapon, mode)
+    return ({ raw(arm).baton, weapon, raw(arm).flashlight })[mode]
+end
+
+test("save and load in each mode with the new order: the same tool in the hand, no crash", function()
+    for mode = 0, 3 do
+        local _, _, arm, player, weapon = mounted_world()
+        set_mode(arm, player, mode)
+        save_and_load(arm)
+        reload_lua()
+        tick({ arm }, 2)
+        local tag = "mode " .. mode .. ": "
+        eq(tag .. "in order", listed(arm), "arm.baton,W,arm.flashlight")
+        eq(tag .. "the same tool in the hand", player.Inventory.limbs.LeftHand, tool_of(arm, weapon, mode))
+        eq(tag .. "the same mode", state_of(arm).mode, mode)
+        eq(tag .. "no crash", world.insert_errors, 0)
+        eq(tag .. "no invalid mode", world.invalid_modes, 0)
+        eq(tag .. "no off line", logs_matching(" off: "), 0)
+    end
 end)
 
 test("save and load with the weapon in the hand: listed from its saved index, a second refused first", function()
     local _, _, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     save_and_load(arm)
     reload_lua()
     local second = new_weapon("revolver", "R2")
     check("refused before the list is built", not put(arm, second, 3))
     tick({ arm }, 2)
-    eq("re-listed at its index", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("re-listed at its index", listed(arm), "arm.baton,W,arm.flashlight")
     eq("in the hand", player.Inventory.limbs.LeftHand, weapon)
-    eq("mode 3 again", state_of(arm).mode, 3)
+    eq("mode 2 again", state_of(arm).mode, 2)
     set_mode(arm, player, 0)
     eq("goes back to its slot", raw(arm).OwnInventory.slots[3], weapon)
 end)
 
+-- A worn arm with the revolver mounted in a 1.0.4 world: the game's order (the weapon after the
+-- flashlight, mode 2 the flashlight and 3 the weapon), no script loaded. Then `old_mode` as the saved mode.
+local function old_world(old_mode)
+    install_stubs()
+    local player = new_character()
+    local arm = new_arm()
+    wear(player, arm, "Left")
+    local weapon = new_weapon("revolver", "W")
+    check("the revolver goes into the mount", put(arm, weapon, 3))
+    tick({ arm })
+    eq("the old order", listed(arm), "arm.baton,arm.flashlight,W")
+    set_mode(arm, player, old_mode)
+    return arm, player, weapon
+end
+
+test("a 1.0.4 save (the weapon after the flashlight) in each mode: loads, reordered once the mode allows", function()
+    -- old mode -> the tool in the hand at load, the list at load
+    local cases = {
+        [0] = { tool = nil, list = "arm.baton,W,arm.flashlight" },
+        [1] = { tool = "baton", list = "arm.baton,W,arm.flashlight" },
+        [2] = { tool = "flashlight", list = "arm.baton,arm.flashlight,W" },
+        [3] = { tool = "weapon", list = "arm.baton,arm.flashlight,W" },
+    }
+    for old_mode = 0, 3 do
+        local arm, player, weapon = old_world(old_mode)
+        local case = cases[old_mode]
+        local want = case.tool == "weapon" and weapon or (case.tool and raw(arm)[case.tool])
+        save_and_load(arm)
+        reload_lua()
+        tick({ arm }, 2)
+        local tag = "old mode " .. old_mode .. ": "
+        eq(tag .. "the same tool in the hand", player.Inventory.limbs.LeftHand, want)
+        eq(tag .. "the list at load", listed(arm), case.list)
+        eq(tag .. "the same mode", state_of(arm).mode, old_mode)
+        eq(tag .. "no crash", world.insert_errors, 0)
+        eq(tag .. "no invalid mode", world.invalid_modes, 0)
+        set_mode(arm, player, 0)
+        eq(tag .. "in order from the bare hand on", listed(arm), "arm.baton,W,arm.flashlight")
+        for mode = 1, 3 do
+            set_mode(arm, player, mode)
+            eq(tag .. "then mode " .. mode, player.Inventory.limbs.LeftHand, tool_of(arm, weapon, mode))
+        end
+        eq(tag .. "no off line", logs_matching(" off: "), 0)
+    end
+end)
+
+-- The same items in a fresh Lua state with no script loaded (LuaCs off, or the mod removed).
+local function load_without_lua()
+    local items, kept = world.items, raws
+    install_stubs()
+    world.items, raws = items, kept
+end
+
+test("LuaCs off after a save with the new order: the game alone loads each mode, the same tool, no crash", function()
+    -- mode -> the list the game builds alone
+    local lists = {
+        [0] = "arm.baton,arm.flashlight,W", [1] = "arm.baton,arm.flashlight,W",
+        [2] = "arm.baton,W,arm.flashlight", [3] = "arm.baton,W,arm.flashlight",
+    }
+    for mode = 0, 3 do
+        local _, _, arm, player, weapon = mounted_world()
+        set_mode(arm, player, mode)
+        save_and_load(arm)
+        load_without_lua()
+        tick({ arm }, 2)
+        local tag = "mode " .. mode .. ": "
+        eq(tag .. "no patch", next(world.patches), nil)
+        eq(tag .. "the game's list", listed(arm), lists[mode])
+        eq(tag .. "the same tool in the hand", player.Inventory.limbs.LeftHand, tool_of(arm, weapon, mode))
+        eq(tag .. "the same mode", state_of(arm).mode, mode)
+        eq(tag .. "no crash", world.insert_errors, 0)
+        eq(tag .. "no invalid mode", world.invalid_modes, 0)
+    end
+end)
+
+-- The gun out of the mount -------------------------------------------------------------------------------
+
+test("the weapon taken out of the mount in each mode it can be: the list rebuilt, no crash", function()
+    for _, mode in ipairs({ 0, 1, 3 }) do
+        local M, _, arm, player, weapon = mounted_world()
+        set_mode(arm, player, mode)
+        to_crate(new_crate(), weapon)
+        local tag = "mode " .. mode .. ": "
+        eq(tag .. "unmounted", raw(weapon).ProstheticSwappableIndex, -1)
+        tick({ arm }, 2)
+        eq(tag .. "the built-in tools listed", listed(arm), "arm.baton,arm.flashlight")
+        eq(tag .. "no crash", world.insert_errors, 0)
+        eq(tag .. "no off line", logs_matching(" off: "), 0)
+        eq(tag .. "the mount on", M.enabled, true)
+        local in_hand = ({ [0] = nil, [1] = raw(arm).baton, [3] = raw(arm).flashlight })[mode]
+        eq(tag .. "the same tool in the hand", player.Inventory.limbs.LeftHand, in_hand)
+        set_mode(arm, player, 2)
+        eq(tag .. "mode 2 the flashlight", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
+        set_mode(arm, player, 0)
+        eq(tag .. "the flashlight back", raw(arm).OwnInventory.slots[2], raw(arm).flashlight)
+    end
+    -- Mode 2: the weapon is stuck in the hand (CanBeUnheld false), so it cannot be taken out.
+    local _, _, arm, player, weapon = mounted_world()
+    set_mode(arm, player, 2)
+    eq("mode 2: stuck in the hand", unheld(weapon), false)
+end)
+
+test("the weapon taken out with the flashlight in the hand: the guard lowers its index; without it the game throws",
+    function()
+    local M, _, arm, player, weapon = mounted_world()
+    set_mode(arm, player, 3)
+    eq("the flashlight's index 2", raw(raw(arm).flashlight).ProstheticSwappableIndex, 2)
+    to_crate(new_crate(), weapon)
+    world.ops = {}
+    tick({ arm })
+    eq("lowered to the one item left in the arm, before the game reads it", ops(),
+        "index arm.flashlight=1; restrict arm=LeftHand")
+    eq("no crash", world.insert_errors, 0)
+    eq("the flashlight listed after the baton", listed(arm), "arm.baton,arm.flashlight")
+    eq("still in the hand", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
+    tick({ arm })
+    eq("the game's sync to mode 2", state_of(arm).mode, 2)
+    eq("the game's one warning for mode 3 meanwhile (ValidateMode)", world.invalid_modes, 1)
+    eq("no order line", logs_matching("mount order off"), 0)
+    eq("the mount on", M.enabled, true)
+
+    -- The same without the guard: List.Insert past the end throws inside FindLinkedItems.
+    local _, _, arm2, player2, weapon2 = mounted_world()
+    set_mode(arm2, player2, 3)
+    world.patches.server["Barotrauma.SwappableProsthetic.FindLinkedItems"].Before = nil
+    to_crate(new_crate(), weapon2)
+    local ok, err = pcall(tick, { arm2 })
+    eq("without the guard: the game throws", ok, false)
+    check("the Insert error", tostring(err):find("ArgumentOutOfRangeException", 1, true) ~= nil, tostring(err))
+    eq("one Insert error", world.insert_errors, 1)
+end)
+
+test("a FindLinkedItems that throws leaves no mark past the next think: a later mode change reorders", function()
+    local M, _, arm, player = worn_world()
+    local find = world.patches.server["Barotrauma.SwappableProsthetic.FindLinkedItems"]
+    find.Before.fn(state_of(arm).proxy, {}) -- the guard ran, then the method threw: no After-patch
+    eq("marked as finding", M.finding[arm.ID], true)
+    tick({ arm })
+    eq("forgotten by the think", next(M.finding), nil)
+    set_mode(arm, player, 2)
+    put(arm, new_weapon("revolver", "W"), 3)
+    tick({ arm })
+    set_mode(arm, player, 0)
+    eq("reordered on the mode change", listed(arm), "arm.baton,W,arm.flashlight")
+end)
+
+test("mount off: the guard still runs, nothing is reordered", function()
+    local M, _, arm, player, weapon = mounted_world()
+    set_mode(arm, player, 3)
+    M.fail("test")
+    to_crate(new_crate(), weapon)
+    state_of(arm).linked = nil -- the next Update rebuilds the list (as after a load)
+    tick({ arm })
+    eq("no crash", world.insert_errors, 0)
+    eq("the flashlight in the hand", player.Inventory.limbs.LeftHand, raw(arm).flashlight)
+
+    local M2, _, arm2, player2 = worn_world()
+    M2.fail("test")
+    world.ops = {}
+    set_mode(arm2, player2, 1)
+    local w = new_weapon("revolver", "W2")
+    put(arm2, w, 3)
+    state_of(arm2).linked = nil
+    tick({ arm2 })
+    eq("the game's order kept", listed(arm2), "arm.baton,arm.flashlight,W2")
+    set_mode(arm2, player2, 0)
+    eq("not reordered on a mode change either", listed(arm2), "arm.baton,arm.flashlight,W2")
+    eq("no list written", ops():find("linked", 1, true), nil)
+end)
+
+test("an order that raises: one order-off line, the game's list kept, the mount stays on", function()
+    local M, _, arm, player = worn_world()
+    world.mode_throws = true
+    local weapon = new_weapon("revolver", "W")
+    check("mounted", put(arm, weapon, 3))
+    tick({ arm })
+    eq("the game's order", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("one order-off line", logs_matching("mount order off: "), 1)
+    eq("with the reason", logs_matching("the Mode read broke"), 1)
+    eq("no mount-off line", logs_matching("mount off: "), 0)
+    eq("the mount on", M.enabled, true)
+    check("mounted", M.is_mounted(arm, weapon))
+    world.mode_throws = false
+    set_mode(arm, player, 0)
+    eq("no more reordering", listed(arm), "arm.baton,arm.flashlight,W")
+    eq("still one line", logs_matching("mount order off: "), 1)
+    set_mode(arm, player, 3)
+    eq("the game's own mode 3: the weapon", player.Inventory.limbs.LeftHand, weapon)
+end)
+
 test("save and load with the weapon in the hand: that weapon itself can go back before the list is built", function()
     local _, _, arm, player, weapon = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     save_and_load(arm)
     reload_lua()
     check("the held weapon is not counted against itself", put(arm, weapon, 3))
@@ -1346,16 +1763,16 @@ test("two arms: each its own weapon; one unmount leaves the other; a weapon move
     put(left, a, 3)
     put(right, b, 3)
     tick({ left, right }, 2)
-    eq("left list", listed(left), "L.baton,L.flashlight,A")
-    eq("right list", listed(right), "R.baton,R.flashlight,B")
+    eq("left list", listed(left), "L.baton,A,L.flashlight")
+    eq("right list", listed(right), "R.baton,B,R.flashlight")
     eq("left hand only", raw(a).allowed, SLOT.LeftHand)
     eq("right hand only", raw(b).allowed, SLOT.RightHand)
-    set_mode(right, player, 3)
+    set_mode(right, player, 2)
     world.ops = {}
     to_crate(new_crate(), a)
     eq("only the left arm touched", ops(), "index A=-1; unheld A=true; selling A=false; restrict L=None; linked L=nil")
     tick({ left, right }, 2)
-    eq("right still lists its knife", listed(right), "R.baton,R.flashlight,B")
+    eq("right still lists its knife", listed(right), "R.baton,B,R.flashlight")
     eq("the knife still out", player.Inventory.limbs.RightHand, b)
     eq("the knife still stuck", unheld(b), false)
     set_mode(right, player, 0)
@@ -1364,7 +1781,7 @@ test("two arms: each its own weapon; one unmount leaves the other; a weapon move
     eq("unmounted from the right, then mounted on the left", ops(),
         "index B=-1; unheld B=true; selling B=false; restrict R=None; linked R=nil; linked L=nil")
     tick({ left, right }, 2)
-    eq("left lists the knife", listed(left), "L.baton,L.flashlight,B")
+    eq("left lists the knife", listed(left), "L.baton,B,L.flashlight")
     eq("right lists its tools only", listed(right), "R.baton,R.flashlight")
     eq("now kept to the left hand", raw(b).allowed, SLOT.LeftHand)
 end)
@@ -1455,7 +1872,7 @@ test("known gap: a first failure on an unmount from an unworn arm; the game pull
     tick({ arm }, 2)
     eq("ResetMode put it back in the mount slot", raw(arm).OwnInventory.slots[3], weapon)
     eq("out of the hand", player.Inventory.limbs.RightHand, nil)
-    eq("still listed by the game", listed(arm), "arm.baton,arm.flashlight,P")
+    eq("still listed by the game", listed(arm), "arm.baton,P,arm.flashlight")
     eq("the arm stays closed", raw(arm).container.DrawInventory, false)
     eq("its sale refused", sellable(arm), false)
     eq("the deconstructor refuses it", put_in(deconstructor, arm), false)
@@ -1486,8 +1903,8 @@ test("a missing private member turns the mount off at load: no mount patch, no a
         eq(member .. ": names the member", logs_matching("'" .. member .. "' accessible"), 1)
         eq(member .. ": no on line", logs_matching("weapon mount on"), 0)
         eq(member .. ": off", M.enabled, false)
-        eq(member .. ": only the refusal patches", table.concat(world.patch_ids, ","),
-            "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountSellable")
+        eq(member .. ": only the refusals and the crash guard", table.concat(world.patch_ids, ","),
+            "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountSellable,ProstheticsPlus.mountFindGuard")
         eq(member .. ": no hook", next(world.hooks), nil)
         eq(member .. ": the arm stays closed", raw(arm).container.DrawInventory, false)
         tick({ arm })
@@ -1531,6 +1948,60 @@ test("client: a Security Arm's two built-in slots are hidden, the mount slot sho
     eq("off", M.enabled, false)
 end)
 
+-- Three slots as UpdateSubInventory lays them out: one column away from the arm, the mount slot last.
+local function laid_out()
+    local slots = {}
+    for i = 1, 3 do slots[i] = { Rect = "rect" .. i, InteractRect = "interact" .. i } end
+    return slots
+end
+
+test("client: the mount slot moves to the first slot's place, next to the arm, in the pop-up only", function()
+    install_stubs()
+    local M = load_mount("client")
+    local arm = new_arm()
+    local update = patch("Barotrauma.Inventory.Update", "Before")
+    local patched = world.patches.client["Barotrauma.Inventory.Update"].Before
+    eq("by its parameters", table.concat(patched.params, ","), "System.Single,Barotrauma.Camera,System.Boolean")
+    local slots = laid_out()
+    eq("returns nothing", update({ Owner = arm, visualSlots = slots }, { subInventory = true }), nil)
+    for i = 1, 3 do
+        eq("slot " .. i .. " on the first place", slots[i].Rect, "rect1")
+        eq("slot " .. i .. " hovered there", slots[i].InteractRect, "interact1")
+    end
+    slots = laid_out()
+    update({ Owner = arm, visualSlots = slots }, { subInventory = false })
+    eq("not as a pop-up: untouched", slots[3].Rect, "rect3")
+    slots = laid_out()
+    update({ Owner = new_crate(), visualSlots = slots }, { subInventory = true })
+    eq("a crate untouched", slots[3].Rect, "rect3")
+    M.enabled = false
+    update({ Owner = arm, visualSlots = slots }, { subInventory = true })
+    eq("nothing while the mount is off", slots[3].Rect, "rect3")
+end)
+
+test("client: the mount slot that cannot be moved: one line, the mount stays on", function()
+    install_stubs()
+    local M = load_mount("client")
+    local arm = new_arm()
+    M.on_update_slots({ Owner = arm }, { subInventory = true })
+    M.on_update_slots({ Owner = arm }, { subInventory = true })
+    eq("one line", logs_matching("mount slot not moved next to the arm: "), 1)
+    eq("no off line", logs_matching("mount off: "), 0)
+    eq("on", M.enabled, true)
+    local slots = laid_out()
+    M.on_update_slots({ Owner = arm, visualSlots = slots }, { subInventory = true })
+    eq("not tried again", slots[3].Rect, "rect3")
+
+    install_stubs()
+    world.patch_throws = "ProstheticsPlus.mountSlotPlace"
+    arm = new_arm()
+    M = load_mount("client")
+    eq("a patch that cannot register: one line", logs_matching("mount slot not moved next to the arm: "), 1)
+    eq("still on", M.enabled, true)
+    eq("the on line", logs_matching("weapon mount on"), 1)
+    eq("the arm open", raw(arm).container.DrawInventory, true)
+end)
+
 test("multiplayer client: a weapon the server's new list drops loses the arm's marks", function()
     install_stubs()
     load_mount("client")
@@ -1567,6 +2038,18 @@ test("multiplayer client: a weapon the server's new list drops loses the arm's m
     world.ops = {}
     event_read({ raw(arm).baton, raw(arm).flashlight })
     eq("a built-in tool is never cleared", ops(), "restrict arm=None; restrict arm=LeftHand")
+
+    -- The server's reordered list: taken as sent, never reordered here (no FindLinkedItems or SetMode
+    -- patch on a client).
+    raw(arm).OwnInventory.slots[3] = weapon
+    raw(weapon).ParentInventory = raw(arm).OwnInventory
+    world.ops = {}
+    event_read({ raw(arm).baton, weapon, raw(arm).flashlight })
+    eq("the new order as sent", listed(arm), "arm.baton,W,arm.flashlight")
+    eq("only the restriction written", ops(), "restrict arm=None; restrict arm=LeftHand")
+    check("mounted", ProstheticsPlus.Mount.is_mounted(arm, weapon))
+    eq("no order patch on a client", world.patches.client["Barotrauma.SwappableProsthetic.FindLinkedItems"], nil)
+    eq("no SetMode patch on a client", world.patches.client["Barotrauma.SwappableProsthetic.SetMode"], nil)
 end)
 
 -- The other modules ------------------------------------------------------------------------------------
@@ -1578,12 +2061,227 @@ test("the arm light ignores a mounted weapon, stowed or held", function()
     local ok, err = pcall(AL.arm_off, arm)
     check("stowed: the weapon's components never read", ok, tostring(err))
     raw(weapon).trap = false
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     raw(weapon).trap = true
     ok, err = pcall(AL.arm_off, arm)
     check("held: the weapon's components never read", ok, tostring(err))
     raw(weapon).trap = false
     eq("the battery is the flashlight's, not the weapon's", ProstheticsPlus.Battery.of(arm), nil)
+end)
+
+-- A worn Security Arm with `id` mounted and its light wanted, as AL.install leaves the arm light: the
+-- arm's two glows (Items/securityarm.xml, plain tables: an unequipped side's ParentBody reads nil), a
+-- charged cell in the flashlight. Returns AL, arm, player, weapon, rec, left, right, beam, battery.
+local function lit_world(id)
+    install_stubs()
+    local _, UAP = load_mount("sp")
+    local player = new_character()
+    give_try_put(player)
+    local arm = new_arm()
+    wear(player, arm, "Left")
+    tick({ arm })
+    local weapon = new_weapon(id, "W")
+    check("the " .. id .. " goes into the mount", put(arm, weapon, 3))
+    tick({ arm })
+    local AL = UAP.ArmLight
+    local left = { Name = "LightComponent", Identifier = identifier("armlightbeam"), IsOn = false, ParentBody = {} }
+    local right = { Name = "LightComponent", Identifier = identifier("armlightbeam"), IsOn = false }
+    raw(arm).components[#raw(arm).components + 1] = left
+    raw(arm).components[#raw(arm).components + 1] = right
+    local battery = new_item("batterycell", "cell")
+    battery.Condition = 100
+    raw(raw(arm).flashlight).OwnInventory.slots[1] = battery
+    AL.reset()
+    AL.enabled, AL.gun_on = true, true
+    local rec = { arm = arm, id = arm.ID, character_id = player.ID }
+    AL.wanted[arm.ID] = rec
+    return AL, arm, player, weapon, rec, left, right, raw(arm).gun_beam, battery
+end
+
+local function glows(left, right) return tostring(left.IsOn) .. "," .. tostring(right.IsOn) end
+
+test("the arm light: each mounted gun out lights the gun beam on the gun's own body; the glows dark", function()
+    for _, id in ipairs({ "revolver", "stungun", "machinepistol", "alienpistol", "glooplobber" }) do
+        local AL, arm, player, weapon, rec, left, right, beam, battery = lit_world(id)
+        set_mode(arm, player, 2)
+        raw(weapon).trap = true
+        local ok, err = pcall(AL.apply, rec, 0.25)
+        check(id .. ": the weapon's components never read", ok, tostring(err))
+        raw(weapon).trap = false
+        eq(id .. ": the beam on", beam.IsOn, true)
+        eq(id .. ": from the gun's body", beam.ParentBody, raw(weapon).body)
+        eq(id .. ": both glows dark", glows(left, right), "false,false")
+        eq(id .. ": fed by the flashlight's cell", rec.lit_battery, battery)
+        AL.apply(rec, 0.25)
+        check(id .. ": drained once, as the vanilla flashlight", math.abs(battery.Condition - 99.95) < 1e-9,
+            tostring(battery.Condition))
+        eq(id .. ": no gun beam line", logs_matching("gun beam off"), 0)
+        eq(id .. ": two glows only (the gun beam is not one)", #AL.glows_of(arm), 2)
+    end
+end)
+
+test("the arm light: each mounted melee weapon out lights the worn side's glow; the gun beam stays off", function()
+    for _, id in ipairs({ "divingknife", "divingknifeunique", "ceremonialsword" }) do
+        local AL, arm, player, weapon, rec, left, right, beam, battery = lit_world(id)
+        set_mode(arm, player, 2)
+        eq(id .. ": out", player.Inventory.limbs.LeftHand, weapon)
+        AL.apply(rec, 0.25)
+        eq(id .. ": the worn side's glow only", glows(left, right), "true,false")
+        eq(id .. ": no gun beam", beam.IsOn, false)
+        eq(id .. ": no body", beam.ParentBody, nil)
+        eq(id .. ": fed by the flashlight's cell", rec.lit_battery, battery)
+    end
+end)
+
+test("the gun beam goes out and lets go of the gun's body on every way out", function()
+    -- Lit, then `out` run, then one pass: off with no ParentBody.
+    local function case(name, out, pass)
+        local AL, arm, player, weapon, rec, left, right, beam = lit_world("revolver")
+        set_mode(arm, player, 2)
+        AL.apply(rec, 0.25)
+        eq(name .. ": lit first", beam.ParentBody, raw(weapon).body)
+        out(AL, arm, player, weapon, rec)
+        if pass ~= false then AL.apply(rec, 0.25) end
+        eq(name .. ": off", beam.IsOn, false)
+        eq(name .. ": no body", beam.ParentBody, nil)
+        return AL, left, right
+    end
+    case("bare hand (stowed)", function(_, arm, player) set_mode(arm, player, 0) end)
+    case("the baton out", function(_, arm, player) set_mode(arm, player, 1) end)
+    local _, left, right = case("the flashlight out", function(_, arm, player) set_mode(arm, player, 3) end)
+    eq("the flashlight out: the glows dark too", glows(left, right), "false,false")
+    _, left, right = case("unmounted into the arm's own hand", function(_, arm, player, weapon)
+        set_mode(arm, player, 0)
+        to_hand(player, "LeftHand", weapon)
+    end)
+    eq("an unmounted gun in the hand: the bare hand's glow", glows(left, right), "true,false")
+    case("the flashlight's cell empty", function(_, arm)
+        raw(raw(arm).flashlight).OwnInventory.slots[1].Condition = 0
+    end)
+    case("no cell in the flashlight", function(_, arm) raw(raw(arm).flashlight).OwnInventory.slots[1] = nil end)
+    case("the wearer dead", function(_, _, player) player.IsDead = true end)
+    case("the arm put out", function(A, arm) A.put_out(arm) end, false)
+    case("the arm taken off (dropped)", function(_, arm, player)
+        to_crate(new_crate(), arm)
+        player.Inventory.limbs.LeftHandProsthetic = nil
+    end)
+    case("the gun removed", function(_, _, _, weapon) raw(weapon).Removed = true end)
+    case("the arm light switched off", function(A, arm, player) A.set_wanted(arm, player, false) end, false)
+    case("the arm's lights off", function(A, arm) A.arm_off(arm) end, false)
+    case("a round change", function(A) A.all_off() end, false)
+    case("the arm light failing", function(A) A.fail("test") end, false)
+end)
+
+test("a gun beam that fails: one line, that beam out, the rest of the arm light on", function()
+    local AL, arm, player, weapon, rec, left, right, beam = lit_world("revolver")
+    local index
+    for i, component in ipairs(raw(arm).components) do
+        if component == beam then index = i end
+    end
+    local fields = beam
+    raw(arm).components[index] = setmetatable({}, {
+        __index = fields,
+        __newindex = function(_, key, value)
+            if key == "ParentBody" and value ~= nil then error("ParentBody broke", 0) end
+            fields[key] = value
+        end,
+    })
+    set_mode(arm, player, 2)
+    AL.apply(rec, 0.25)
+    eq("one line", logs_matching("arm light gun beam off: ParentBody broke"), 1)
+    eq("no arm-light-off line", logs_matching("arm light off: "), 0)
+    eq("the beam off", fields.IsOn, false)
+    eq("the arm light on", AL.enabled, true)
+    eq("still wanted", AL.wanted[arm.ID], rec)
+    AL.apply(rec, 0.25)
+    eq("still one line", logs_matching("gun beam off"), 1)
+    set_mode(arm, player, 0)
+    AL.apply(rec, 0.25)
+    eq("the bare hand's glow still lights", glows(left, right), "true,false")
+    check("the weapon untouched", raw(weapon).Removed == false)
+end)
+
+test("multiplayer client: the gun beam the server lit gets the gun's body here, for every character", function()
+    install_stubs()
+    local _, UAP = load_mount("client")
+    local AL = UAP.ArmLight
+    AL.reset()
+    AL.enabled, AL.gun_on, AL.mp_client = true, true, true
+    -- Two characters: one with a revolver out on the left, one with a knife out on the right.
+    local function wearer_of(side, id)
+        local player = new_character()
+        local arm = new_arm(side)
+        wear(player, arm, side)
+        local weapon = new_weapon(id, side .. ".W")
+        local state = state_of(arm)
+        state.linked = { raw(arm).baton, weapon, raw(arm).flashlight } -- the server's list (ClientEventRead)
+        player.Inventory.limbs[side .. "Hand"] = weapon
+        raw(weapon).ParentInventory = player.Inventory
+        raw(arm).gun_beam.IsOn = true -- the server's IsOn
+        return player, arm, weapon
+    end
+    local p1, left_arm, gun = wearer_of("Left", "revolver")
+    local p2, right_arm = wearer_of("Right", "divingknife")
+    Character.CharacterList = { p1, p2 }
+    AL.client_update(AL.TICK)
+    eq("the gun's body", raw(left_arm).gun_beam.ParentBody, raw(gun).body)
+    eq("a knife: no body", raw(right_arm).gun_beam.ParentBody, nil)
+    eq("the server's IsOn untouched", raw(left_arm).gun_beam.IsOn, true)
+    -- The gun put away: the next pass takes the body back.
+    p1.Inventory.limbs.LeftHand = raw(left_arm).flashlight
+    AL.client_update(AL.TICK / 2)
+    eq("not before the next pass", raw(left_arm).gun_beam.ParentBody, raw(gun).body)
+    AL.client_update(AL.TICK / 2)
+    eq("taken back", raw(left_arm).gun_beam.ParentBody, nil)
+    p1.Inventory.limbs.LeftHand = gun
+    AL.client_update(AL.TICK)
+    eq("given again", raw(left_arm).gun_beam.ParentBody, raw(gun).body)
+    raw(left_arm).gun_beam.IsOn = false
+    AL.client_update(AL.TICK)
+    eq("the server put it out: taken back", raw(left_arm).gun_beam.ParentBody, nil)
+    raw(left_arm).gun_beam.IsOn = true
+    AL.client_update(AL.TICK)
+    Character.CharacterList = { p2 } -- the character gone
+    AL.client_update(AL.TICK)
+    eq("a character gone: taken back", raw(left_arm).gun_beam.ParentBody, nil)
+    Character.CharacterList = { p1, p2 }
+    AL.client_update(AL.TICK)
+    AL.unaim_all()
+    eq("all taken back", raw(left_arm).gun_beam.ParentBody, nil)
+    -- A gun in the arm's hand that is not one of the arm's tools.
+    state_of(left_arm).linked = { raw(left_arm).baton, raw(left_arm).flashlight }
+    AL.client_update(AL.TICK)
+    eq("a gun that is not mounted: no body", raw(left_arm).gun_beam.ParentBody, nil)
+    eq("no line", logs_matching(" off: "), 0)
+end)
+
+test("multiplayer client: a round change and a failure take the gun's body back", function()
+    for _, way in ipairs({ "roundStart", "roundEnd", "fail" }) do
+        install_stubs()
+        local _, UAP = load_mount("client")
+        local AL = UAP.ArmLight
+        ArmWheel = { VERSION = 3, add_light_provider = function() return true end }
+        Networking.Receive = function() end
+        AL.install(false, true)
+        eq(way .. ": installed", AL.enabled, true)
+        local player = new_character()
+        local arm = new_arm("Left")
+        wear(player, arm, "Left")
+        local gun = new_weapon("revolver", "W")
+        state_of(arm).linked = { raw(arm).baton, gun, raw(arm).flashlight }
+        player.Inventory.limbs.LeftHand = gun
+        raw(gun).ParentInventory = player.Inventory
+        raw(arm).gun_beam.IsOn = true
+        Character.CharacterList = { player }
+        AL.client_update(AL.TICK)
+        eq(way .. ": given first", raw(arm).gun_beam.ParentBody, raw(gun).body)
+        if way == "fail" then
+            AL.fail("test")
+        else
+            world.hooks[world.side][way]["ProstheticsPlus.armLight" .. way:gsub("^r", "R")]()
+        end
+        eq(way .. ": taken back", raw(arm).gun_beam.ParentBody, nil)
+    end
 end)
 
 test("the upgrade step takes a Security Arm and never counts its mounted weapon as a tool", function()
@@ -1599,7 +2297,7 @@ end)
 
 test("the upgrade step waits while the mounted weapon is out of an arm missing its flashlight", function()
     local _, UAP, arm, player = mounted_world()
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     eq("the weapon is in the hand", contents(arm)[3], nil)
     raw(arm).OwnInventory.slots[2] = nil -- an arm saved without its flashlight
     UAP.reset_state()
@@ -1622,7 +2320,7 @@ test("a weapon that is not on the list, or a built-in tool, is never the mount's
     local other = new_arm("other")
     check("another arm's weapon", not M.is_mounted(other, weapon))
     eq("the game refuses a weapon off the list", put(arm, new_weapon("rifle", "Y"), 3), false)
-    set_mode(arm, player, 3)
+    set_mode(arm, player, 2)
     local baton = raw(arm).baton
     raw(arm).OwnInventory.slots[1] = nil
     raw(baton).ParentInventory = nil

@@ -10,6 +10,7 @@ a copy and expects that rule's message.
 """
 
 import copy
+import dataclasses
 import os
 import sys
 import unittest
@@ -199,15 +200,19 @@ class OwnRuleTest(unittest.TestCase):
         assert has(problems, "SwappableProsthetic sets ForceMode")
 
     def test_texts(self) -> None:
-        """Names, descriptions and modes 1 and 2; no mode 3 name."""
+        """Names, descriptions and mode 1; no mode 2 or 3 name (the weapon or the flashlight)."""
+        assert f"armwheel.{ARM}.mode2" not in TEXT_KEYS
         keys = set(TEXT_KEYS)
-        keys.discard(f"armwheel.{ARM}.mode2")
+        keys.discard(f"armwheel.{ARM}.mode1")
         keys.discard(f"entitydescription.{BATON}")
         problems = own_problems(item(ARM), keys)
-        assert has(problems, f"no armwheel.{ARM}.mode2 text")
+        assert has(problems, f"no armwheel.{ARM}.mode1 text")
         assert has(problems, f"no entitydescription.{BATON} text")
-        keys = set(TEXT_KEYS) | {f"armwheel.{ARM}.mode3"}
-        assert has(own_problems(item(ARM), keys), "instead of the weapon's own name")
+        for mode in (2, 3):
+            keys = set(TEXT_KEYS) | {f"armwheel.{ARM}.mode{mode}"}
+            problems = own_problems(item(ARM), keys)
+            assert has(problems, f"armwheel.{ARM}.mode{mode} is set"), problems
+            assert has(problems, "the wheel must show the tool's own name"), problems
 
 
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
@@ -265,6 +270,26 @@ class InstalledGameTest(unittest.TestCase):
         problems = list(security_arm.check_mount_list(self.index, label, ids))
         assert problems, problems
 
+    def test_the_gun_list_is_the_mount_guns(self) -> None:
+        """AL.MOUNT_GUNS holds exactly the mount's RangedWeapons; the rest are melee."""
+        source = (PACKAGE / "Lua" / "armlight.lua").read_text(encoding="utf-8")
+        assert not list(security_arm.check_gun_list(self.index, LABEL, source))
+        listed = security_arm.lua_table_keys(source, security_arm.GUN_TABLE)
+        assert listed == [
+            "revolver", "stungun", "machinepistol", "alienpistol", "glooplobber"
+        ], listed
+        missing = source.replace("glooplobber = true,", "")
+        problems = list(security_arm.check_gun_list(self.index, LABEL, missing))
+        assert has(problems, "want the mount's guns"), problems
+        knife = source.replace("revolver = true,", "revolver = true, divingknife = true,")
+        problems = list(security_arm.check_gun_list(self.index, LABEL, knife))
+        assert has(problems, "want the mount's guns"), problems
+        gone = source.replace("AL.MOUNT_GUNS = {", "AL.GUNS = {")
+        problems = list(security_arm.check_gun_list(self.index, LABEL, gone))
+        assert has(problems, "has no AL.MOUNT_GUNS table"), problems
+        problems = list(security_arm.check_gun_list(self.index, LABEL, source, ("handcuffs",)))
+        assert has(problems, "neither a RangedWeapon nor a MeleeWeapon"), problems
+
     def test_look(self) -> None:
         """Sprite, icon, body and worn sprites are the DLC arm blade's; tint pinned."""
         problems = self.broken(
@@ -298,9 +323,9 @@ class InstalledGameTest(unittest.TestCase):
         )
         assert has(problems, "RequiredSkill is [('medical', '50')]")
         problems = self.broken(
-            lambda a: a.find("Fabricate").set("requiresrecipe", "true")
+            lambda a: a.find("Fabricate").attrib.pop("requiresrecipe")
         )
-        assert has(problems, "requiresrecipe is true")
+        assert has(problems, 'needs requiresrecipe="true"; the combatimplants research')
         problems = self.broken(
             lambda a: a.find("Fabricate").set("suitablefabricators", "fabricator")
         )
@@ -322,17 +347,33 @@ class InstalledGameTest(unittest.TestCase):
         assert has(problems, "Deconstruct time differs")
 
     def test_price_store_and_loot(self) -> None:
-        """900 (Medic Arm + baton), sold nowhere, never loot."""
+        """900 (Medic Arm + baton), the installed Harpoon Gun Arm's store entry, never loot."""
         problems = self.broken(lambda a: a.find("Price").set("baseprice", "1000"))
         assert has(problems, "want one Price with baseprice 900")
-        problems = self.broken(lambda a: a.find("Price").set("sold", "true"))
-        assert has(problems, 'its Price needs sold="false"')
-        problems = self.broken(
-            lambda a: a.find("Price").append(
-                ET.Element("Price", storeidentifier="merchantarmory")
-            )
+        not_like = "its Price is not the installed prostheticharpoongun's store entry"
+        cases = (
+            (lambda a: a.find("Price").set("sold", "false"), "@sold"),
+            (lambda a: a.find("Price/Price").set("storeidentifier", "merchantarmory"),
+             '@storeidentifier: "merchantarmory" vs "merchantarmorydescendants"'),
+            (lambda a: a.find("Price/Price/Reputation").set("min", "20"), '@min: "20" vs "40"'),
+            (lambda a: a.find("Price/Price").set("minavailable", "1"), '@minavailable: "1" vs "2"'),
+            (lambda a: a.find("Price").remove(a.find("Price/Price")), "0 child elements vs 1"),
+            (lambda a: a.find("Price").attrib.pop("requiredfaction"), "@requiredfaction"),
+            (lambda a: a.append(ET.Element("Price", baseprice="900")), "2 Price elements"),
         )
-        assert has(problems, "has a store Price entry")
+        for number, (change, message) in enumerate(cases):
+            with self.subTest(number=number):
+                problems = self.broken(change)
+                assert has(problems, not_like) and has(problems, message), problems
+        harpoon = copy.deepcopy(self.index.items[security_arm.STORE_LIKE])
+        harpoon.find("Price/Price/Reputation").set("min", "50")
+        update = dataclasses.replace(
+            self.index, items={**self.index.items, security_arm.STORE_LIKE: harpoon}
+        )
+        problems = list(
+            security_arm.check_part(self.defined(), GAME_DIR, PACKAGE, update, TEXT_KEYS)
+        )
+        assert has(problems, '@min: "40" vs "50"'), problems
         problems = self.broken(
             lambda a: a.find("PreferredContainer").set("spawnprobability", "0.1")
         )
@@ -365,6 +406,17 @@ class InstalledGameTest(unittest.TestCase):
         assert has(problems, "the MeleeWeapon's attack and effects differ")
         problems = self.broken(lambda b: b.set("variantof", "divingknife"), BATON)
         assert has(problems, "variantof is divingknife, want stunbaton")
+
+
+class DescriptionTest(unittest.TestCase):
+    """The arm's description tells the player how to open the mount."""
+
+    def test_it_says_how_to_open_the_mount(self) -> None:
+        """Nothing else in the game does: the slot opens only on a hover over the arm."""
+        found = [e.text or "" for e in TEXTS.iter("entitydescription.securityarmprosthetic")]
+        assert len(found) == 1, found
+        for words in ("hover over the arm", "health window", "Augments and prostheses", "inventory", "Lua For Barotrauma"):
+            assert words in found[0], words
 
 
 if __name__ == "__main__":

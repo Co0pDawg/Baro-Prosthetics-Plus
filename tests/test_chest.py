@@ -910,7 +910,7 @@ class MedicalRulesTest(unittest.TestCase):
         def stocked(element: ET.Element) -> None:
             ET.SubElement(element.find("Price"), "Price", storeidentifier="merchantmedical")
 
-        assert has(medical_problems(IMMUNO, stocked), "has a store Price entry")
+        assert has(medical_problems(WEAVE, stocked), "has a store Price entry")
 
     def test_icon_root_and_tint(self) -> None:
         """The main medicine's icon, a medical category, its own tint."""
@@ -977,6 +977,60 @@ class MedicalRulesTest(unittest.TestCase):
         assert has(problems, "StatusEffect 1 <ReduceAffliction> sets ['probability']"), problems
 
 
+class GateTest(unittest.TestCase):
+    """The gated medical implants' requiresrecipe and store entry (checks/research.py has
+    the gates' unlocks and event)."""
+
+    def test_the_gate(self) -> None:
+        """The Regenerator and the Immuno-Enhancer need requiresrecipe; the Infuser and the
+        Weave, which follow the Immuno-Enhancer through their ingredients, refuse it."""
+        for identifier in (REGEN, IMMUNO):
+            with self.subTest(identifier=identifier):
+                problems = medical_problems(
+                    identifier, lambda e: e.find("Fabricate").attrib.pop("requiresrecipe")
+                )
+                assert has(problems, 'needs requiresrecipe="true"'), problems
+        for identifier in (INFUSER, WEAVE):
+            with self.subTest(identifier=identifier):
+                problems = medical_problems(
+                    identifier, lambda e: e.find("Fabricate").set("requiresrecipe", "true")
+                )
+                assert has(problems, "requiresrecipe is true; nothing unlocks"), problems
+
+    def test_the_store_entry(self) -> None:
+        """Both sold at the Descendant medical store only, with its reputation, never unsold;
+        the Infuser and the Weave unsold."""
+        def store(element: ET.Element) -> ET.Element:
+            return element.find("Price/Price")
+
+        cases = (
+            (lambda e: e.find("Price").attrib.pop("requiredfaction"), "requiredfaction"),
+            (lambda e: store(e).set("storeidentifier", "merchantmedical"),
+             "store Price entries are ['merchantmedical']"),
+            (lambda e: ET.SubElement(e.find("Price"), "Price", storeidentifier="merchantoutpost"),
+             "want only ['merchantmedicaldescendants']"),
+            (lambda e: e.find("Price").remove(store(e)), "store Price entries are []"),
+            (lambda e: store(e).set("minavailable", "2"), "minavailable is 2, want 1"),
+            (lambda e: store(e).find("Reputation").set("min", "40"),
+             "Reputation is [('descendants', 40.0)]"),
+            (lambda e: store(e).remove(store(e).find("Reputation")), "Reputation is []"),
+            (lambda e: e.find("Price").set("sold", "false"), 'a Price sets sold="false"'),
+            (lambda e: store(e).set("sold", "false"), 'a Price sets sold="false"'),
+        )
+        for identifier in (REGEN, IMMUNO):
+            for number, (change, message) in enumerate(cases):
+                with self.subTest(identifier=identifier, number=number):
+                    problems = medical_problems(identifier, change)
+                    assert has(problems, message), (message, problems)
+        for identifier in (INFUSER, WEAVE):
+            with self.subTest(identifier=identifier):
+                stocked = medical_problems(
+                    identifier,
+                    lambda e: ET.SubElement(e.find("Price"), "Price", storeidentifier=chest.STORE),
+                )
+                assert has(stocked, "has a store Price entry"), stocked
+
+
 class PackageTest(unittest.TestCase):
     """The texts and the filelist of the real package."""
 
@@ -996,10 +1050,11 @@ class PackageTest(unittest.TestCase):
         """Each medical implant's name, slot rule and effect are in its description."""
         texts = engine.parse_xml(PACKAGE / "Texts" / "English.xml")
         names = {
-            REGEN: ("Subdermal Regenerator", ("heals", "bleeding", "burns")),
+            REGEN: ("Subdermal Regenerator", ("heals", "bleeding", "burns", "Sterile Facilities")),
             IMMUNO: (
                 "Subdermal Immuno-Enhancer",
-                ("broad-spectrum antibiotics", "infected wounds", "husk", "alcohol"),
+                ("broad-spectrum antibiotics", "infected wounds", "husk", "alcohol",
+                 "Sterile Facilities"),
             ),
             INFUSER: ("Tracheal Calyxanide Infuser", ("throat", "Calyxanide", "husk")),
             WEAVE: (
@@ -1018,13 +1073,19 @@ class PackageTest(unittest.TestCase):
                     assert phrase in text, (identifier, phrase)
 
     def test_filelist(self) -> None:
-        """chest.xml is registered, the Workshop id is unchanged, the version is 1.0.5."""
+        """chest.xml, the unlock and the event are registered, the Workshop id is unchanged,
+        the version is 1.0.6."""
         filelist = engine.parse_xml(PACKAGE / "filelist.xml")
         assert filelist.get("steamworkshopid") == WORKSHOP_ID
-        assert filelist.get("modversion") == "1.0.5"
+        assert filelist.get("modversion") == "1.0.6"
         files = [(e.tag, e.get("file")) for e in filelist]
-        assert ("Item", "%ModDir%/Items/chest.xml") in files
-        assert ("Item", "%ModDir%/Items/chest.xml") in check_xml.REGISTERED_FILES
+        for entry in (
+            ("Item", "%ModDir%/Items/chest.xml"),
+            ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
+            ("RandomEvents", "%ModDir%/Events/research.xml"),
+        ):
+            assert entry in files, entry
+            assert entry in check_xml.REGISTERED_FILES, entry
 
 
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
@@ -1043,6 +1104,8 @@ class InstalledGameTest(unittest.TestCase):
         assert list(chest.check_part(defined, GAME_DIR, PACKAGE, self.index, set())) == []
         merged = chest.original("bodyarmordescendant", self.index)
         assert merged is not None and merged.get("category") == "Equipment"
+        # The gated implants' store, from the install.
+        assert chest.STORE in self.index.stores
 
     def test_installed_effects(self) -> None:
         """The effects the medical implants copy, as the installed game defines them."""
@@ -1077,7 +1140,8 @@ class InstalledGameTest(unittest.TestCase):
         )
 
     def test_only_chest(self) -> None:
-        """``--only chest`` passes a package of the implants alone, and bites."""
+        """``--only chest`` passes a package of the implants alone, and bites (the research
+        gates' rules span parts and run on the whole package only: test_research.py)."""
         with tempfile.TemporaryDirectory() as tmp:
             mod = Path(tmp) / "Chest"
             (mod / "Items").mkdir(parents=True)

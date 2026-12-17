@@ -1,10 +1,10 @@
--- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams and the texts are
--- XML. This one start-up file loads thirteen Lua features; without LuaCs the rest of the mod works (the
--- flashlight mode too; the beams stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
+-- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams, the arms' glows and the texts are
+-- XML. This one start-up file loads fourteen Lua features; without LuaCs the rest of the mod works (the
+-- flashlight mode too; the beams and glows stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
 -- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
 -- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it; the
 -- harness implant and a worn Safety Harness reach the game's 100% flow resistance; the Mag-Lock leg is a plain
--- Cybernetic Leg):
+-- Cybernetic Leg; a campaign that finished a gating research before 1.0.6 must buy the items it gates):
 --   * the upgrade step (Lua/core.lua): an arm of the package saved with fewer tools gets the missing
 --     ones it gained since (the utility arms' plasma cutter, crowbar and flashlight, every other arm's
 --     flashlight, the Diver's Arm's flare launcher), in their own slots; new arms get all their tools from
@@ -12,7 +12,7 @@
 --   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
 --     arms stows the arm's tool, and the tool comes back when that hand is free;
 --   * the weapon mount (Lua/mount.lua): opens the Security Arm's mount slot and makes a mounted
---     one-handed weapon the arm's last mode, and an unmounted one a plain weapon again;
+--     one-handed weapon a mode of the arm (before the flashlight), and an unmounted one a plain weapon again;
 --   * arm quality (Lua/quality.lua): each arm's quality level goes to its built-in tools, and the Diver's
 --     Arm gun's gun slot gives the gun a stored Harpoon Gun's or Harpoon Coil-Rifle's quality (and the
 --     coil-rifle's firing values and look, on the arm's battery); its console command pp_armquality sets
@@ -22,7 +22,7 @@
 --   * the tool wheel (Lua/armwheel.lua, shared unchanged with other arm mods, global ArmWheel): hold
 --     an arm's mode key to pick a mode;
 --   * the arm light (Lua/armlight.lua): the wheel's light slice switches the beam on the arm's tool in
---     hand, fed by the arm's battery;
+--     hand, or the arm's own glow in the bare hand, fed by the arm's battery;
 --   * the arm battery (Lua/battery.lua): the battery in the arm's flashlight moves into the arm's stun
 --     baton or sonar while it is out and back after, and a baton hit, a sonar ping or a coil shot costs
 --     less battery on a better arm (100% normal to 50% masterwork);
@@ -35,7 +35,12 @@
 --   * the Mag-Lock leg (Lua/maglock.lua): a wearer of the Mag-Lock Cybernetic Leg standing on a deck is not
 --     thrown by a submarine impact, at a cost to the leg's battery per absorbed impact;
 --   * the health key shortcut (Lua/healthkey.lua): Shift + the health key opens the health window on its
---     "Augments and prostheses" view, and flips the player's own open health window between its two views.
+--     "Augments and prostheses" view, and flips the player's own open health window between its two views;
+--   * the research step (Lua/research.lua): once a round in a campaign it starts the mod's event
+--     (Events/research.xml), which waits for a player and, for each of the DLC's Sterile Facilities, Cybernetic
+--     Enhancement and Combat Cybernetics researches that is finished, unlocks the recipes 1.0.6 gates behind it
+--     (the Subdermal Regenerator and Immuno-Enhancer, the Medic Arm, the Security Arm); its console command
+--     pp_research shows what it sees and changes nothing.
 --
 -- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
@@ -62,14 +67,16 @@
 --   mag-lock leg: impact patch       yes            yes            yes               both processes
 --   mag-lock leg: battery cost       yes            no             yes               server process
 --   health key shortcut              yes            yes            no                game (client)
+--   research step (think, hooks)     yes            no             yes               server process
 --   pp_armquality command            yes            to the server  yes (admins)      server process
+--   pp_research command              yes            to the server  yes (admins)      server process
 --
--- Order: the twelve scripts only define functions while they load (core, auto hand, mount, quality, saw,
--- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, health key; nothing calls the
--- game). Then the features register: auto hand, the mount, arm quality, saw surgery, the tool wheel, the arm light
--- (after the wheel, whose light provider it registers), the arm battery, the arm in front, the flare launcher, the
--- harness cap, the mag-lock leg and the health key shortcut, whose installs are wrapped and never raise; then the
--- multiplayer-client return; then the upgrade step's own hooks.
+-- Order: the thirteen scripts only define functions while they load (core, auto hand, mount, quality, saw,
+-- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, health key, research step;
+-- nothing calls the game). Then the features register: auto hand, the mount, arm quality, saw surgery, the tool
+-- wheel, the arm light (after the wheel, whose light provider it registers), the arm battery, the arm in front, the
+-- flare launcher, the harness cap, the mag-lock leg, the health key shortcut and the research step, whose installs
+-- are wrapped and never raise; then the multiplayer-client return; then the upgrade step's own hooks.
 -- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
 -- features from loading, and a joined client reaches the mount, arm quality, the saw, the wheel, the arm
 -- light's slice, the arm in front, the harness cap, the mag-lock leg and the health key shortcut before the return
@@ -77,7 +84,7 @@
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
-ProstheticsPlus.VERSION = "1.0.5"
+ProstheticsPlus.VERSION = "1.0.6"
 
 function ProstheticsPlus.Log(message)
     print("[ProstheticsPlus] " .. message)
@@ -97,6 +104,7 @@ dofile(PAP.Path .. "/Lua/flare.lua")
 dofile(PAP.Path .. "/Lua/chest.lua")
 dofile(PAP.Path .. "/Lua/maglock.lua")
 dofile(PAP.Path .. "/Lua/healthkey.lua")
+dofile(PAP.Path .. "/Lua/research.lua")
 
 PAP.reset_state()
 
@@ -154,6 +162,10 @@ PAP.MagLock.install(is_mp_client ~= true)
 -- The health key shortcut: client-side (single player or a multiplayer client); a dedicated server registers
 -- nothing. Its install never raises.
 PAP.HealthKey.install(CLIENT == true)
+
+-- The research step: where the game is authoritative (single player, a server process); a multiplayer client
+-- registers nothing (the server sends the recipe). Its install never raises.
+PAP.Research.install(is_mp_client ~= true)
 
 if is_mp_client then
     PAP.Log("loaded (v" .. PAP.VERSION .. ", multiplayer client): the server upgrades the arms.")

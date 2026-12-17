@@ -142,7 +142,9 @@
     maximum, the drunk decay, the antibiotics' rate, the symbiosis purge), the ingredients' prices and the icons
     from the installed game; the recipes, times, tints and the drunk hold (10, 2 per second) are fixed in the tests.
     Fabricate, deconstruct and price: no requiresrecipe, sold="false", no store entry, not loot; the base price is
-    the ingredients' base prices summed; deconstructing gives back no more than 90% of it.
+    the ingredients' base prices summed; deconstructing gives back no more than 90% of it. The Subdermal
+    Regenerator and the Subdermal Immuno-Enhancer are the exceptions (1.0.6, below): research gated and sold. The
+    Infuser and the Panacea Weave follow the Immuno-Enhancer through their ingredients and stay unsold.
     Inventory icon: the main medical ingredient's (the Panacea Weave: Antibiotic Glue's), tinted. Floor sprite: the
     port at Scale 1.
   -->
@@ -154,10 +156,24 @@
     fabricator, 30 s, medical 50; 2 titanium-aluminium alloy (150 each), 1 FPGA circuit (80), 2 Plastiseal (50 each,
     medical.xml:67) and 2 Stabilozine (40 each, medical.xml:1408, :1412), so 560. Deconstruct 40 s: the 2 alloy and
     the circuit (380).
+    Research gate (1.0.6): requiresrecipe="true". The DLC's Sterile Facilities outpost research unlocks the recipe
+    through this mod's own unlock prefab (Research/recipeunlocks.xml, id prostheticsplus_medicalimplants, which
+    also unlocks the Immuno-Enhancer): the game unlocks every prefab of a finished technology
+    (ResearchRecipeUnlockPrefab.cs:15-32), so it adds to the DLC's unlocks and replaces none. A campaign that
+    finished the research before 1.0.6 gets the recipe from the Lua research step (Lua/research.lua), which starts
+    the event in Events/research.xml. The research screen does not list it (its lines are the DLC's
+    Technologies.xml), so the description names the research.
+    Outside a campaign nothing unlocks it, as with the DLC's researched arms. Sold by the Descendants' medical
+    merchant, in the Medic Arm's form (Items/medicarm.xml), one at a time, from reputation 20, so a campaign
+    without the research or without Lua can still buy one.
   -->
   <Item identifier="chestimplant_regenerator" category="Equipment,Medical" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="120,235,120,255" SpriteColor="120,235,120,255">
-    <Price baseprice="560" sold="false"/>
-    <Fabricate suitablefabricators="medicalfabricator" requiredtime="30">
+    <Price baseprice="560" requiredfaction="descendants">
+      <Price storeidentifier="merchantmedicaldescendants" minavailable="1">
+        <Reputation faction="descendants" min="20"/>
+      </Price>
+    </Price>
+    <Fabricate suitablefabricators="medicalfabricator" requiredtime="30" requiresrecipe="true">
       <RequiredSkill identifier="medical" level="50" />
       <RequiredItem identifier="titaniumaluminiumalloy" amount="2" />
       <RequiredItem identifier="fpgacircuit" />
@@ -200,10 +216,17 @@
     Icon: the antibiotics' (medical.xml:1346). Fabricate: medical fabricator, 20 s, medical 40; 2 antibiotics (60
     each), 1 FPGA circuit (80), 1 titanium-aluminium alloy (150), so 350. Deconstruct 40 s (as the regenerator):
     the circuit and the alloy (230).
+    Research gate and store (1.0.6), as the Regenerator's: requiresrecipe="true", unlocked by Sterile Facilities
+    through the same unlock prefab (prostheticsplus_medicalimplants) and the same research event; sold by the
+    Descendants' medical merchant, one at a time, from reputation 20.
   -->
   <Item identifier="chestimplant_immunoenhancer" category="Equipment,Medical" Tags="smallitem,prosthetic" Scale="1" cargocontaineridentifier="metalcrate" impactsoundtag="impact_soft" InventoryIconColor="255,235,140,255" SpriteColor="255,235,140,255">
-    <Price baseprice="350" sold="false"/>
-    <Fabricate suitablefabricators="medicalfabricator" requiredtime="20">
+    <Price baseprice="350" requiredfaction="descendants">
+      <Price storeidentifier="merchantmedicaldescendants" minavailable="1">
+        <Reputation faction="descendants" min="20"/>
+      </Price>
+    </Price>
+    <Fabricate suitablefabricators="medicalfabricator" requiredtime="20" requiresrecipe="true">
       <RequiredSkill identifier="medical" level="40" />
       <RequiredItem identifier="antibiotics" amount="2" />
       <RequiredItem identifier="fpgacircuit" />

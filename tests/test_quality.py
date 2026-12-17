@@ -34,6 +34,7 @@ FILES = (
     "diverarm.xml",
     "securityarm.xml",
     "descendantarms.xml",
+    "steamcannonarm.xml",
     "armlight.xml",
 )
 GUN = quality.GUN_ID
@@ -584,7 +585,7 @@ class InstalledGameTest(unittest.TestCase):
             ],
             "utilityarm_crowbar": [("strikingpowermultiplier", 0.1)],
             "prosthetichmgarm_hmg": [("firepowermultiplier", 0.1)],
-            "kinetichammer": [("strikingpowermultiplier", 0.1)],
+            "kinetichammer": [("strikingpowermultiplier", 0.1)],  # and ADDED_STATS
             "armblade_blade": [("strikingpowermultiplier", 0.1)],
         }
         defined = mod_items()
@@ -593,13 +594,31 @@ class InstalledGameTest(unittest.TestCase):
             assert quality.quality_stats(counterpart) == stats, tool
             _, merged, problem = quality.built(tool, defined, self.index)
             assert problem is None and merged is not None, tool
-            assert quality.quality_stats(merged) == stats, tool
+            added = [quality.ADDED_STATS[tool][0]] if tool in quality.ADDED_STATS else []
+            assert quality.quality_stats(merged) == sorted(stats + added), tool
         for tool, counterpart_id in quality.NO_STATS.items():
             if counterpart_id is not None:
                 counterpart = engine.resolve_item(counterpart_id, self.index.items)
                 assert not quality.quality_stats(counterpart), counterpart_id
             _, merged, _ = quality.built(tool, defined, self.index)
             assert not quality.quality_stats(merged), tool
+
+    def test_the_hammers_blast_stat(self) -> None:
+        """A missing or changed blast stat, or a lost striking power, is named."""
+        def problems(change) -> list[str]:
+            defined = mod_items()
+            change(defined["kinetichammer"][1].find("Quality"))
+            return list(quality.check_quality(["kinetichammer"], defined, self.index))
+        assert problems(lambda stats: None) == []
+        for change in (
+            lambda stats: stats.remove(stats[1]),
+            lambda stats: stats[1].set("value", "0.2"),
+            lambda stats: stats[1].set("stattype", "ExplosionRadius"),
+        ):
+            assert has(problems(change), "lack ('explosiondamage', 0.1)"), problems(change)
+        # The blast alone would merge over the knife's only stat and lose it.
+        lost = problems(lambda stats: stats.remove(stats[0]))
+        assert has(lost, "are not the installed divingknife's"), lost
 
     def test_a_cleared_tool_is_named(self) -> None:
         """Clearing the baton's Quality again is named against the installed baton."""

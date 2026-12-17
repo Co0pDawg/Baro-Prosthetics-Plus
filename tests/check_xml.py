@@ -11,14 +11,17 @@ defaults to the ``ProstheticsPlus`` folder next to this script's folder.
 ``--only security-arm``, ``--only descendant-arms``, ``--only eyes``, ``--only legs`` or
 ``--only chest`` runs one
 part's rules on a package that holds only that part, without the bundle checks or the arm light's rules
-(which span every arm, so they run only on the whole package).
+(which span every arm, so they run only on the whole package). The Steam Cannon Arm's rules
+have no ``--only`` either: the arm is compared with the DLC weapon arms' Flamer Arm. Nor have
+the research gates' rules, which span the medic arms, the Security Arm and the chest implants.
 
 The engine (how the game reads the files) is ``checks/engine.py``; each arm's rules
 are ``checks/utility_arm.py``, ``checks/medic_arm.py``, ``checks/diver_arm.py`` and
 ``checks/security_arm.py``, the DLC weapon arms' ``checks/descendant_arms.py``, and the
 arm light's (shared by every arm)
 ``checks/arm_light.py``, and the eye items', the scooter leg's and the chest implants'
-``checks/eyes.py``, ``checks/legs.py`` and ``checks/chest.py``.
+``checks/eyes.py``, ``checks/legs.py`` and ``checks/chest.py``, the Steam Cannon Arm's
+``checks/steam_cannon.py``, and the research gates' ``checks/research.py``.
 Checks, against the real game and Home & Harbor DLC files:
 
 1. every mod XML file parses, every filelist content entry has a ``file`` that
@@ -67,15 +70,28 @@ Checks, against the real game and Home & Harbor DLC files:
    (``checks/chest.py``: slots, protection at two thirds of the installed originals',
    limbs, the port and its glow, recipe, price, loot and tint; the medical implants'
    effects against the installed afflictions Vanilla.xml registers and the installed
-   antibiotics);
+   antibiotics; the gated implants' store entry) and the Steam Cannon Arm's
+   (``checks/steam_cannon.py``: the arm against the mod's Flamer Arm, its recipe, price
+   and ingredient header; the cannon merged onto the installed Prototype Steam Cannon,
+   every vanilla status effect kept, its range, burn and no fire, fuel only, and the DLC
+   arm flamer's hold and look) and the research gates' (``checks/research.py``: one table
+   of the gated items by DLC technology; each gated item's ``requiresrecipe``, the recipe
+   unlocks against the installed technologies and unlock ids, and the research event's
+   checks, one per technology);
 7. the bundle: the filelist is named ``Prosthetics Plus``, lists the old package
    names ``Prosthetic Arms Plus`` (this package's development name), ``Utility Arm
    Plus`` and ``Medic Arm`` in ``altnames`` (comma-separated and
    trimmed, XMLExtensions.cs:316, ContentPackage.cs:444-445, matched exactly,
-   :546), and registers the nine item files and the text file;
+   :546), and registers the ten item files, the recipe unlock file, the research
+   event file and the text file;
 8. installed XML files that cannot be read, and registered Item files that are
    missing, are named in the output; the run fails when one of them is a file these
-   checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml).
+   checks need (Vanilla.xml, a DLC filelist, either prosthetics XML, tools.xml);
+9. a filelist entry whose content type an installed DLC's plugin defines (a DLC filelist
+   element that is not one of the game's own types, ``checks/engine.py``
+   ``ENGINE_CONTENT_TYPES``, such as ``TechnologyRecipeUnlock``) needs a ``<Dependency>``
+   with that DLC's ``steamappid``, not optional, ``order="Above"``; without it the game
+   refuses the whole package.
 
 Prints one line per problem and exits with status 1 when there is any, or 2 when
 the install is missing.
@@ -97,7 +113,9 @@ from checks import (
     eyes,
     legs,
     medic_arm,
+    research,
     security_arm,
+    steam_cannon,
     utility_arm,
 )
 from checks.engine import (  # noqa: F401  (re-exported for the tests)
@@ -140,6 +158,9 @@ REGISTERED_FILES = (
     ("Item", "%ModDir%/Items/eyes.xml"),
     ("Item", "%ModDir%/Items/legs.xml"),
     ("Item", "%ModDir%/Items/chest.xml"),
+    ("Item", "%ModDir%/Items/steamcannonarm.xml"),
+    ("TechnologyRecipeUnlock", "%ModDir%/Research/recipeunlocks.xml"),
+    ("RandomEvents", "%ModDir%/Events/research.xml"),
     ("Text", "%ModDir%/Texts/English.xml"),
 )
 
@@ -195,6 +216,15 @@ ARM_LIGHT = Part(
 EYES = Part("eyes", eyes.REQUIRED_IDS, eyes.OVERRIDE_IDS, eyes.check_part)
 LEGS = Part("legs", legs.REQUIRED_IDS, legs.OVERRIDE_IDS, legs.check_part)
 CHEST = Part("chest", chest.REQUIRED_IDS, chest.OVERRIDE_IDS, chest.check_part)
+STEAM_CANNON = Part(
+    "steam-cannon",
+    steam_cannon.REQUIRED_IDS,
+    steam_cannon.OVERRIDE_IDS,
+    steam_cannon.check_part,
+)
+RESEARCH = Part(
+    "research", research.REQUIRED_IDS, research.OVERRIDE_IDS, research.check_part
+)
 PARTS = (
     UTILITY_ARM,
     MEDIC_ARM,
@@ -205,6 +235,8 @@ PARTS = (
     EYES,
     LEGS,
     CHEST,
+    STEAM_CANNON,
+    RESEARCH,
 )
 
 
@@ -221,7 +253,7 @@ def check_package(
         game_dir: The Barotrauma install folder.
         mod_dir: The content package folder (holds filelist.xml).
         index: The game index from :func:`build_game_index`.
-        parts: The parts whose rules run (default: all nine).
+        parts: The parts whose rules run (default: all eleven).
         bundle: Whether to run the bundle checks (check 7).
 
     Returns:
@@ -247,6 +279,7 @@ def check_package(
         return problems
     if bundle:
         problems.extend(check_bundle(filelist))
+    problems.extend(check_dependencies(filelist, index))
 
     item_files: list[Path] = []
     text_roots: list[ET.Element] = []
@@ -355,6 +388,57 @@ def check_bundle(filelist: ET.Element) -> Iterator[str]:
     for tag, file in REGISTERED_FILES:
         if (tag.lower(), file) not in registered:
             yield f'filelist.xml: does not register <{tag} file="{file}">'
+
+
+def check_dependencies(filelist: ET.Element, index: GameIndex) -> Iterator[str]:
+    """Yield a problem for each DLC plugin whose content type the filelist uses undeclared (check 9).
+
+    A file of a plugin's type in a package that does not list the plugin's package as a
+    dependency logs an error while it loads (DynamicallyLoadedFile.cs:56-80), and an error
+    while a package loads makes the game refuse the whole package (ContentPackage.cs
+    LoadContentEnumerable, ContentPackageManager.cs SetRegularEnumerable). The dependency
+    must name the DLC's ``steamappid`` (read from its installed filelist), not be optional
+    (``isoptional``, false when absent, ContentPackage.cs:75) and have ``order="Above"``,
+    which puts this package above the DLC in the mod list (ContentPackageManager.cs:236-262);
+    the list loads bottom to top (:189-199), so the plugin loads first.
+    """
+    used: dict[str, list[str]] = {}
+    for element in filelist:
+        if not isinstance(element.tag, str):
+            continue
+        package = index.plugin_types.get(element.tag.lower())
+        if package is not None and element.tag not in used.get(package, []):
+            used.setdefault(package, []).append(element.tag)
+    dependencies = children(filelist, "Dependency")
+    for package, tags in used.items():
+        types = ", ".join(f"<{tag}>" for tag in tags)
+        app_id = index.steam_app_ids.get(package)
+        if app_id is None:
+            yield (
+                f"filelist.xml: {types} comes from the {package} plugin, whose installed "
+                "filelist has no steamappid to check the dependency against"
+            )
+            continue
+        matching = [d for d in dependencies if app_id in split_list(attr(d, "steamappids"))]
+        if not matching:
+            yield (
+                f"filelist.xml: {types} is a content type of the {package} plugin, but no "
+                f'<Dependency steamappids="{app_id}" isoptional="false" order="Above"/> '
+                "names that package, so the game refuses the whole package"
+            )
+            continue
+        dependency = matching[0]
+        if (attr(dependency, "isoptional") or "false").strip().lower() != "false":
+            yield (
+                f'filelist.xml: the <Dependency steamappids="{app_id}"> is optional; '
+                f"{types} needs the {package} plugin, so it must not be"
+            )
+        order = attr(dependency, "order")
+        if (order or "").strip().lower() != "above":
+            yield (
+                f'filelist.xml: the <Dependency steamappids="{app_id}"> has order '
+                f'"{order}", want "Above" (the plugin must load before {types})'
+            )
 
 
 def check_variant_effects(
@@ -486,7 +570,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Barotrauma install folder; default: $BAROTRAUMA_DIR or the Steam path",
     )
     parser.add_argument(
-        "--only", choices=[part.name for part in PARTS if part is not ARM_LIGHT],
+        "--only",
+        choices=[
+            part.name for part in PARTS if part not in (ARM_LIGHT, STEAM_CANNON, RESEARCH)
+        ],
         help="run one part's rules on a package of that part alone, without the "
         "bundle checks",
     )

@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all thirteen features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all fourteen features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -121,24 +121,26 @@ local WANT = {
         think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
             .. "ProstheticsPlus.batteryThink,ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,"
             .. "ProstheticsPlus.healthKeyThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
-            .. "ProstheticsPlus.sawThink,ProstheticsPlus.think",
+            .. "ProstheticsPlus.researchThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.flareItemCreated,ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,"
             .. "ProstheticsPlus.qualityItemCreated",
         roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,"
             .. "ProstheticsPlus.batteryRoundStart,ProstheticsPlus.chestRoundStart,ProstheticsPlus.flareRoundStart,"
-            .. "ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,ProstheticsPlus.roundStart",
+            .. "ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,ProstheticsPlus.researchRoundStart,"
+            .. "ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,"
             .. "ProstheticsPlus.batteryRoundEnd,ProstheticsPlus.chestRoundEnd,ProstheticsPlus.flareRoundEnd,"
-            .. "ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.roundEnd",
+            .. "ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.researchRoundEnd,ProstheticsPlus.roundEnd",
         stop = "ProstheticsPlus.armDepthStop,ProstheticsPlus.chestStop",
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld," .. BATTERY_PATCHES
             .. CHEST_PATCHES .. "ProstheticsPlus.freeHands," .. MAGLOCK_PATCH
-            .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,"
+            .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountFindGuard,"
+            .. "ProstheticsPlus.mountFindOrder,ProstheticsPlus.mountRemoved,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,"
-            .. "ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem"
+            .. "ProstheticsPlus.mountSlotPlace,ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",
         receives = "",
-        commands = "pp_armquality",
+        commands = "pp_armquality,pp_research",
         client_commands = "",
         wheel_active = true,
         light_provider = true,
@@ -155,7 +157,7 @@ local WANT = {
         patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld," .. CHEST_PATCHES
             .. "ProstheticsPlus.freeHands," .. MAGLOCK_PATCH
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountListAfter,ProstheticsPlus.mountListBefore,"
-            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem"
+            .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlotPlace,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. ",ProstheticsPlus.takeItem",
         receives = "ProstheticsPlus.armLight.state",
         commands = "",
@@ -166,24 +168,25 @@ local WANT = {
     ["dedicated server (and a host's server process)"] = {
         think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.batteryThink,"
             .. "ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
-            .. "ProstheticsPlus.think",
+            .. "ProstheticsPlus.researchThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.flareItemCreated,ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,"
             .. "ProstheticsPlus.qualityItemCreated",
         roundStart = "ProstheticsPlus.armLightRoundStart,ProstheticsPlus.batteryRoundStart,ProstheticsPlus.chestRoundStart,"
             .. "ProstheticsPlus.flareRoundStart,ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,"
-            .. "ProstheticsPlus.roundStart",
+            .. "ProstheticsPlus.researchRoundStart,ProstheticsPlus.roundStart",
         roundEnd = "ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,ProstheticsPlus.batteryRoundEnd,"
             .. "ProstheticsPlus.chestRoundEnd,ProstheticsPlus.flareRoundEnd,ProstheticsPlus.qualityRoundEnd,"
-            .. "ProstheticsPlus.roundEnd",
+            .. "ProstheticsPlus.researchRoundEnd,ProstheticsPlus.roundEnd",
         stop = "ProstheticsPlus.chestStop",
         patches = BATTERY_PATCHES .. CHEST_PATCHES .. "ProstheticsPlus.freeHands," .. MAGLOCK_PATCH
             .. "ProstheticsPlus.mountCanPut,"
-            .. "ProstheticsPlus.mountContained,ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,"
+            .. "ProstheticsPlus.mountContained,ProstheticsPlus.mountFindGuard,ProstheticsPlus.mountFindOrder,"
+            .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,"
             .. "ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",
         receives = "ProstheticsPlus.armLight.set",
-        commands = "pp_armquality",
-        client_commands = "pp_armquality",
+        commands = "pp_armquality,pp_research",
+        client_commands = "pp_armquality,pp_research",
         wheel_active = nil,
         light_provider = nil,
     },
@@ -204,7 +207,14 @@ for _, mode in ipairs(MODES) do
         eq("net messages received", names(world.receives), want.receives)
         eq("console commands", names(world.commands), want.commands)
         eq("client-request commands", names(world.client_commands), want.client_commands)
-        check("no command added twice", (world.commands.pp_armquality or 1) == 1)
+        check("no command added twice", (world.commands.pp_armquality or 1) == 1 and (world.commands.pp_research or 1) == 1)
+        eq("the research step: where authoritative only", ProstheticsPlus.Research.enabled,
+            (not (mode.client and mode.multiplayer)) or nil)
+        check("its on line where authoritative only",
+            logged("[ProstheticsPlus] research step on (v1.0.6)") == not (mode.client and mode.multiplayer))
+        check("no research step off line", not logged("research step off"))
+        check("no research command failure line", not logged("no pp_research command"))
+        check("no type registered at load", not ProstheticsPlus.Research.types)
         eq("the flare launcher is on", ProstheticsPlus.Flare.enabled, true)
         check("its on line where authoritative only",
             logged("[ProstheticsPlus] flare launcher on") == not (mode.client and mode.multiplayer))
@@ -226,16 +236,16 @@ for _, mode in ipairs(MODES) do
         check("its on line on a client only", logged("[ProstheticsPlus] arm depth on") == mode.client)
         check("no arm depth off line", not logged("arm depth off"))
         eq("one global table", type(ProstheticsPlus), "table")
-        eq("one version", ProstheticsPlus.VERSION, "1.0.5")
-        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.5)"
+        eq("one version", ProstheticsPlus.VERSION, "1.0.6")
+        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.6)"
             or "[ProstheticsPlus] arm saw surgery is client-side"))
         eq("the health key shortcut: on a client only", ProstheticsPlus.HealthKey.enabled, mode.client or nil)
-        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.5)"
+        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.6)"
             or "[ProstheticsPlus] health key shortcut is client-side"))
         check("no health key shortcut off line", not logged("health key shortcut off"))
         check("auto hand line", logged("[ProstheticsPlus] auto hand on"))
         check("loaded line", logged(mode.client and mode.multiplayer
-            and "[ProstheticsPlus] loaded (v1.0.5, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.5)"))
+            and "[ProstheticsPlus] loaded (v1.0.6, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.6)"))
     end)
 end
 
@@ -247,7 +257,7 @@ test("the upgrade step's think failing to register leaves the saw, the wheel and
         tostring(err))
     local think = world.hooks.think or {}
     check("saw surgery installed", think["ProstheticsPlus.sawThink"] ~= nil)
-    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.5)"))
+    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.6)"))
     check("the wheel installed", think["ArmWheel.think"] ~= nil and ArmWheel ~= nil and ArmWheel.active == true)
     check("the arm light installed", think["ProstheticsPlus.armLightThink"] ~= nil
         and ProstheticsPlus.ArmLight.enabled == true and ArmWheel.light_providers.ProstheticsPlus ~= nil)
@@ -261,6 +271,17 @@ test("a Lua reload registers nothing twice", function()
     load_mod()
     eq("same hooks and patches", names(world.hooks.think) .. "|" .. names(world.patches), before)
     eq("the command once", world.commands.pp_armquality, 1)
+    eq("the research command once", world.commands.pp_research, 1)
+end)
+
+test("the research step loads after core and installs before the multiplayer-client return", function()
+    local source = assert(io.open(init_path, "r")):read("*a")
+    local core = source:find('dofile(PAP.Path .. "/Lua/core.lua")', 1, true)
+    local research = source:find('dofile(PAP.Path .. "/Lua/research.lua")', 1, true)
+    local install = source:find("PAP.Research.install(is_mp_client ~= true)", 1, true)
+    local mp_return = source:find("if is_mp_client then", 1, true)
+    check("research.lua after core.lua", core ~= nil and research ~= nil and research > core)
+    check("installed before the return", install ~= nil and mp_return ~= nil and install < mp_return)
 end)
 
 test("the weapon mount is on in every mode, with one line and no off line", function()

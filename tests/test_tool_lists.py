@@ -42,6 +42,7 @@ ITEM_FILES = (
     "diverarm.xml",
     "securityarm.xml",
     "descendantarms.xml",
+    "steamcannonarm.xml",
     "armlight.xml",
 )
 TEXTS = PACKAGE / "Texts" / "English.xml"
@@ -142,7 +143,8 @@ def xml_lists(roots: Sequence[ET.Element]) -> tuple[dict[str, list[str]], set[st
 
     Returns:
         The tools by arm identifier (items tagged ``multimodeprosthetic``) and the
-        identifiers of the items that carry an ``armlightbeam`` LightComponent.
+        identifiers of the other items that carry an ``armlightbeam`` LightComponent
+        (an arm's own glows are not tools; ``checks/arm_light.py`` checks them).
     """
     arms: dict[str, list[str]] = {}
     beams: set[str] = set()
@@ -155,7 +157,7 @@ def xml_lists(roots: Sequence[ET.Element]) -> tuple[dict[str, list[str]], set[st
                     for container in children(item, "ItemContainer")
                     for tool in split_list(container.get("spawnwithid"))
                 ]
-            if any(is_beam(element) for element in item.iter()):
+            elif any(is_beam(element) for element in item.iter()):
                 beams.add(identifier)
     return arms, beams
 
@@ -342,10 +344,20 @@ class WheelNameTest(unittest.TestCase):
     """Every arm's modes have wheel names; the preview draws the medic arms' tools."""
 
     def test_every_mode_is_named(self) -> None:
-        """Each arm has exactly mode1..modeN for its N tools, its flashlight's a Flashlight."""
+        """Each arm has exactly mode1..modeN for its N tools, its flashlight's a Flashlight.
+
+        But the Security Arm: its tools before the flashlight only. With a weapon mounted
+        its mode 2 is the weapon and mode 3 the flashlight (Lua/mount.lua), so those modes
+        keep the tool's own name on the wheel (checks/security_arm.py check_texts).
+        """
         arm_tools, _, _ = lua_lists(read_sources())
         names = wheel_names(ET.parse(TEXTS).getroot())
         for arm, tools in arm_tools.items():
+            if arm == "securityarmprosthetic":
+                keys = [key for key in names if key.startswith(f"armwheel.{arm}.mode")]
+                assert keys == [f"armwheel.{arm}.mode1"], (arm, keys)
+                assert tools.index("armflashlight") == 1, (arm, tools)
+                continue
             count = len(tools)
             modes = [names.get(f"armwheel.{arm}.mode{n}") for n in range(1, count + 1)]
             assert None not in modes, (arm, modes)

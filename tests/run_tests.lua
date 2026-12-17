@@ -24,7 +24,7 @@
 local script_dir = (arg and arg[0] or ""):match("^(.*)[/\\][^/\\]*$") or "."
 local mod_dir = script_dir .. "/../ProstheticsPlus"
 local SUITES = { "utility_arm", "medic_arm", "arm_light", "security_arm", "descendant_arms", "quality", "battery",
-    "arm_depth", "flare", "chest", "maglock", "healthkey", "bundle" }
+    "arm_depth", "flare", "chest", "maglock", "healthkey", "research", "bundle" }
 
 local real_print = print
 local original_globals = {}

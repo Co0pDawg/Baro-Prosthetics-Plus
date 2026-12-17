@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Prosthetics Plus research unlocks (1.0.6). The Home & Harbor DLC registers this file type; until its plugin has
+  loaded, the game keeps the entry as a dynamically loaded file (ContentFile.cs CreateFromXElement). Such a file
+  in a package that does not list the plugin's package as a dependency logs an error, and the game then refuses
+  the whole package (DynamicallyLoadedFile.cs:56-80). So filelist.xml declares the DLC (steamappids="3714450",
+  isoptional="false", order="Above": the mod sits above the DLC in the mod list, and the list loads bottom up,
+  ContentPackageManager.cs:189-205, 236-262). tests/check_xml.py (check 9) pins it.
+  Three DLC researches (DLC Content/Research/Technologies.xml) unlock four recipes:
+    Sterile Facilities (sterilefacilities): the Subdermal Regenerator and the Subdermal Immuno-Enhancer
+      (Items/chest.xml);
+    Cybernetic Enhancement (cyberneticenhancement, which unlocks the DLC's Utility Arm): the Medic Arm
+      (Items/medicarm.xml);
+    Combat Cybernetics (combatimplants, which unlocks the DLC's weapon arms): the Security Arm (Items/securityarm.xml).
+  When a research finishes, the game unlocks the items of every unlock prefab for that technology
+  (ResearchRecipeUnlockPrefab.cs:15-32), and overrideidentifier is the prefab's own id: these are the mod's own, so
+  they add to the DLC's unlocks and replace none. Never reuse a DLC id.
+  tests/checks/research.py (GATES, the one table of these gates) checks the ids, the technologies and the items
+  against your install.
+-->
+<TechnologyRecipeUnlocks>
+  <TechnologyRecipeUnlock
+    overrideidentifier="prostheticsplus_medicalimplants"
+    technologyprefab="sterilefacilities"
+    unlockitemidentifiers="chestimplant_regenerator,chestimplant_immunoenhancer" />
+  <TechnologyRecipeUnlock
+    overrideidentifier="prostheticsplus_medicarm"
+    technologyprefab="cyberneticenhancement"
+    unlockitemidentifiers="medicarmprosthetic" />
+  <TechnologyRecipeUnlock
+    overrideidentifier="prostheticsplus_securityarm"
+    technologyprefab="combatimplants"
+    unlockitemidentifiers="securityarmprosthetic" />
+</TechnologyRecipeUnlocks>

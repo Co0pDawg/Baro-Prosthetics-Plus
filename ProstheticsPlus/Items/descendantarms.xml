@@ -17,6 +17,8 @@
         DLC recipes have none): the fabricator gives a level only to an item with a Quality child and only from the
         recipe's RequiredSkills and the maker's talents (Fabricator.cs:660-735). With LuaCs, Lua/quality.lua gives the
         arm's level to its tools. Price, store, ingredients, deconstruct output and loot are the DLC's.
+      * Each Wearable's forearm sprite holds one LightComponent, the arm's glow in the bare hand (Items/armlight.xml,
+        Lua/armlight.lua). checks/descendant_arms.py takes out exactly these two lights before it compares.
 
     Flamer Arm, HMG Arm, Kinetic Hammer Arm (DLC :466-505, :533-564, :667-698): locked in weapon mode by the DLC
     (<SwappableProsthetic ForceMode="1"/>), with no hand. Here a plain SwappableProsthetic with the arm blade's switch
@@ -62,7 +64,10 @@
       </Deconstruct>
       <Quality/>
       <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Flamer Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
+        <Sprite name="Flamer Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </Sprite>
         <!-- Prosthetics Plus: mode 0, the arm blade's bare hand -->
         <Sprite name="Flamer Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
@@ -78,7 +83,10 @@
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Flamer Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
+        <Sprite name="Flamer Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </Sprite>
         <Sprite name="Flamer Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -121,7 +129,10 @@
       </Deconstruct>
       <Quality/>
       <Wearable limbtype="RightForearm" prostheticsLimbTypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-        <sprite name="Prosthetic HMG Wearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54" />
+        <sprite name="Prosthetic HMG Wearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </sprite>
         <!-- Prosthetics Plus: mode 0, the arm blade's bare hand -->
         <sprite name="Prosthetic HMG Wearable Bare Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
@@ -137,7 +148,10 @@
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <Wearable limbtype="LeftForearm" prostheticsLimbTypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-        <sprite name="Prosthetic HMG Wearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54" />
+        <sprite name="Prosthetic HMG Wearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </sprite>
         <sprite name="Prosthetic HMG Wearable Bare Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </sprite>
@@ -179,7 +193,10 @@
       </Deconstruct>
       <Quality/>
       <Wearable limbtype="RightForearm" prostheticsLimbTypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-        <sprite name="Kinetic HammerWearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54" />
+        <sprite name="Kinetic HammerWearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </sprite>
         <!-- Prosthetics Plus: mode 0, the arm blade's bare hand -->
         <sprite name="Kinetic HammerWearable Bare Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
@@ -195,7 +212,10 @@
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <Wearable limbtype="LeftForearm" prostheticsLimbTypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-        <sprite name="Kinetic HammerWearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54" />
+        <sprite name="Kinetic HammerWearable Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </sprite>
         <sprite name="Kinetic HammerWearable Bare Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </sprite>
@@ -237,7 +257,10 @@
       </Deconstruct>
       <Quality/>
       <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Armblade Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+        <Sprite name="Armblade Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </Sprite>
         <Sprite name="Armblade Blade Retracted" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,74,97,19" limb="LeftForearm" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="0.2,0.8" rotation="90" canbehiddenbyotherwearables="false">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -258,7 +281,10 @@
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-        <Sprite name="Armblade Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+        <Sprite name="Armblade Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </Sprite>
         <Sprite name="Armblade Blade Retracted" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,74,97,19" limb="RightForearm" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="0.2,0.8" rotation="90" canbehiddenbyotherwearables="false">
           <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
         </Sprite>
@@ -305,14 +331,20 @@
       <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
         <Sprite name="Propulsion Shoulderjet" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="338,0,60,56" limb="Torso" hidelimb="false" inheritlimbdepth="true" relativedepth="0.0001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="0.85,1.0"/>
         <Sprite name="Propulsion Upperarm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="245,0,43,80" limb="LeftArm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
-        <Sprite name="Propulsion Propulsor Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="290,0,46,96" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.4,0.2" canbehiddenbyotherwearables="false" />
+        <Sprite name="Propulsion Propulsor Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="290,0,46,96" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.4,0.2" canbehiddenbyotherwearables="false">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </Sprite>
         <Sprite name="Propulsion Hand Extended" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm" relativedepth="0.0001" />
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
       <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
         <Sprite name="Propulsion Shoulderjet" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="338,0,60,56" limb="Torso" hidelimb="false" inheritlimbdepth="true" relativedepth="0.0001" inheritscale="true" ignorelimbscale="true" scale="1.1" origin="1.0,1.0"/>
         <Sprite name="Propulsion Upperarm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="245,0,43,80" limb="RightArm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
-        <Sprite name="Propulsion Propulsor Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="290,0,46,96" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.4,0.2" canbehiddenbyotherwearables="false" />
+        <Sprite name="Propulsion Propulsor Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="290,0,46,96" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" relativedepth="0.00001" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.4,0.2" canbehiddenbyotherwearables="false">
+          <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+          <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+        </Sprite>
         <Sprite name="Propulsion Hand Extended" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm" relativedepth="0.0001" />
         <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
       </Wearable>
@@ -333,6 +365,7 @@
         divingknife, the hammer's and the blade's parent: StrikingPowerMultiplier, 0.1 per level), so with LuaCs the
         arm's level reaches them (Lua/quality.lua). The vanilla flamer has none, so the flamer's ClearAll is the DLC's;
         the propulsor is no variant and has none;
+      * the hammer only: a Quality with that striking power and ExplosionDamage 0.1 for its phosphorus blast (1.0.6);
       * the HMG only: the vanilla hmg's flashlight slot is gone. The DLC HMG restates only its ammo Containable, so it
         kept the hmg's flashlight SubContainer and that slot's SlotIcon (slotindex 1) by the variant merge
         (IImplementsVariants.cs:72-135); <SlotIcon slotindex="0"/> keeps the ammo SlotIcon, the empty <SlotIcon/> and
@@ -491,6 +524,13 @@
           <Remove />
         </StatusEffect>
       </ItemComponent>
+      <!-- The diving knife's striking power, then the blast: the game scales an explosion's damage by its item's
+           ExplosionDamage (Explosion.cs:303-308), +10% per level as on the vanilla explosives. The striking power is
+           written out because a variant's stats merge by index: the first replaces the knife's only one. -->
+      <Quality>
+        <QualityStat stattype="StrikingPowerMultiplier" value="0.1"/>
+        <QualityStat stattype="ExplosionDamage" value="0.1"/>
+      </Quality>
     </Item>
   </Override>
 

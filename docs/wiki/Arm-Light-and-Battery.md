@@ -9,18 +9,18 @@ Every arm in this mod includes **Arm Flashlight** as a built-in mode:
 - **Utility Arm Prosthetic** and **Worn Utility Arm Prosthetic:** mode 6
 - **Medic Arm Prosthetic** and **Advanced Medic Arm Prosthetic:** mode 4
 - **Diver's Arm Prosthetic:** mode 4
-- **Security Arm Prosthetic:** mode 2
-- **Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm** ([Descendant Arms](Descendant-Arms.md)): mode 2
+- **Security Arm Prosthetic:** mode 2 (mode 3 with a weapon mounted, since 1.0.6)
+- **Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, **Propulsion Arm**, and **Steam Cannon Arm** ([Descendant Arms](Descendant-Arms.md)): mode 2
 
 The flashlight starts empty. Switch to flashlight mode and drag a **Battery Cell** (100 charge) or **Fulgurium Battery Cell** (200 charge) onto the held flashlight in your hand slot.
 
 - Directional cone, range 800 (same as a vanilla Flashlight).
 - Drains 0.2 condition per second while held (~500 seconds on a full Battery Cell; ~1000 seconds on a Fulgurium Battery Cell).
-- Nothing lights while the arm is in bare hand mode.
+- Without LuaCs nothing lights while the arm is in bare hand mode. With LuaCs the arm itself can glow there (below).
 
 ## Tool beams and glows (needs LuaCs)
 
-With LuaCs (in multiplayer, on both the server and your own game), you can switch on a light that shines while another tool is in the arm's hand.
+With LuaCs (in multiplayer, on both the server and your own game), you can switch on a light that shines while another tool is in the arm's hand, or from the arm itself while the hand is bare.
 
 ### Switching the light
 
@@ -36,9 +36,16 @@ While shining, a tool light drains the arm's battery at 0.2 condition per second
 | Light type | Shape and range | Tools |
 |---|---|---|
 | Flashlight mode | Directional cone, range 800 | Arm Flashlight on every arm of the mod |
-| Aimed tool beam | Directional cone, range 480 (60% of flashlight) | Utility Arm (Welding Tool), Utility Arm (Plasma Cutter), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Diver's Arm (Harpoon Gun), Diver's Arm (Flare Launcher), Flamer Arm (Flamer), HMG Arm (HMG) |
+| Aimed tool beam | Directional cone, range 480 (60% of flashlight) | Utility Arm (Welding Tool), Utility Arm (Plasma Cutter), Medic Arm (Syringe Gun), Medic Arm (Advanced Syringe Gun), Diver's Arm (Harpoon Gun), Diver's Arm (Flare Launcher), Flamer Arm (Flamer), HMG Arm (HMG), Steam Cannon Arm (Steam Cannon) |
 | Swinging or hanging glow | Round glow, range 200 (matches Diving Suit helmet light) | Utility Arm (Screwdriver), Utility Arm (Wrench), Utility Arm (Crowbar), Medic Arm (Bone Saw), Medic Arm (Medicine Pouch), Diver's Arm (Diving Knife), Diver's Arm (Sonar), Security Arm (Stun Baton), Kinetic Hammer, Armblade, Propulsion Arm (Propulsor) |
-| No light | None | Bare hand, Security Arm mounted weapon |
+| Arm glow (new in 1.0.6) | Round glow, range 200, from the worn forearm | Every arm of the mod in the bare hand, also while that hand holds a picked-up item |
+| Gun beam (new in 1.0.6) | Directional cone, range 480, along the gun's aim | Security Arm mounted gun out: Revolver, Stun Gun, Machine Pistol, Alien Pistol, Gloop Lobber (a mounted Diving Knife, Europan Handshake or Ceremonial Sword gets the arm glow instead). The beam was run in game on 2026-12-16; the glow was not reported |
+
+### The arm's glow in the bare hand (new in 1.0.6)
+
+With the light switched on and none of the arm's tools in its hand, the arm itself glows. It is the same round glow as the swinging tools (range 200), from the forearm of the side you wear the arm on. It uses the same battery and drains it at the same rate. Take a tool out and the glow goes out while the tool lights; put the tool away and the glow comes back. In flashlight mode only the flashlight shines.
+
+Each arm carries one glow in each of its two forearm pictures, as the diving suit carries its helmet light. The game gives a body to shine from only to the side you wear, so only that side lights. An arm from an older save gets the glow with no upgrade step. Read from the game's source, not run in game.
 
 The DLC screwdriver and wrench have no physics body in the game, and a light on a tool without one cannot shine, so Prosthetics Plus gives each a tiny one (1 by 1) to shine from; the arm still draws them as before. New in 1.0.4 and not tested in game.
 Aimed beams start at the middle of the tool and point where the tool aims. Swinging and hanging tools use a round glow around the hand so the light does not sweep wildly across the room.

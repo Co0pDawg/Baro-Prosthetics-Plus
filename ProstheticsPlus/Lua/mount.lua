@@ -1,5 +1,6 @@
 -- Prosthetics Plus weapon mount: the Security Arm's third container slot (Items/securityarm.xml) takes one
--- one-handed weapon from a fixed list and makes it the arm's last mode. Loaded by Lua/Autorun/init.lua after
+-- one-handed weapon from a fixed list and makes it a mode of the arm, before the flashlight (bare hand, stun
+-- baton, weapon, flashlight). Loaded by Lua/Autorun/init.lua after
 -- Lua/autohand.lua (it uses UAP.identifier_of, UAP.to_array, UAP.linked_array, UAP.swappable_of, UAP.SIDES, the refusals'
 -- helpers UAP.has_component, UAP.is_deconstructor and UAP.hand_item, and AutoHand.is_own_tool); its state
 -- is ProstheticsPlus.Mount.
@@ -13,7 +14,11 @@
 --     (client Inventory.cs:1469, ItemContainer.Combine :857). Neither stops taking an item out, so on a
 --     client the two built-in slots are hidden: an After-patch on Inventory.CreateSlots (client
 --     Inventory.cs:495, not overridden by ItemInventory) sets VisualSlot.Disabled on them, and a disabled
---     slot is neither drawn nor hovered (:594, 644). Only the mount slot shows.
+--     slot is neither drawn nor hovered (:594, 644). Only the mount slot shows. The game still lays out
+--     all three in one column, the mount slot last (Inventory.UpdateSubInventory :831-890), two empty places
+--     away from the arm. So a Before-patch on Inventory.Update, which UpdateSubInventory calls right after it
+--     has placed the slots (:906), puts every slot of the arm on the first one's place, next to the arm.
+--     This patch only moves the slot: if it fails it logs once and the mount works on, the slot farther away.
 --   * One weapon at a time, and no deconstructing (every process): an After-patch on
 --     ItemInventory.CanBePutInSlot refuses a weapon for a Security Arm while another weapon of that arm is
 --     out in its hand, so the weapon in the hand always has its slot to go back to; it also refuses a
@@ -37,6 +42,20 @@
 --     (ProstheticSwappableIndex, CanBeUnheld false, DisallowSelling true) and syncs clients. Once the list is
 --     rebuilt, the think hook applies the hand-slot restriction the game applies only when the arm's slot
 --     type changes (the private RestrictLinkedItemHandSlots(lastSlotType), :64-80, 279-309).
+--   * Order (single player and server): the slots stay as they are (baton, flashlight, mount), so a saved
+--     arm loads as before; only the tool list is reordered, the flashlight moved last (M.put_in_order). An
+--     After-patch on the private FindLinkedItems (the list was just built, :203-244) and the After-patch on
+--     SetMode (the mode just changed) do it, and only while the mode is below both tools' modes (bare hand
+--     or baton), so the current mode number keeps its tool; otherwise later. FindLinkedItems creates its
+--     server event before the patch runs, but an event's data is written when it is sent
+--     (ServerEntityEventManager.cs:40-43), so clients get the new order; a reorder after SetMode raises its
+--     own event on a server. Not while FindLinkedItems restores the saved mode (it calls SetMode, :222-228).
+--   * The crash this order could cause: FindLinkedItems inserts the tool in the hand at its saved index with
+--     no range check (:211-214). With the flashlight in the hand at index 2 and the weapon pulled out of the
+--     mount, the container holds one item and Insert(2) throws in the arm's Update. A Before-patch on
+--     FindLinkedItems (Security Arms only, public members only) lowers that index to the number of
+--     contained items. It runs while the mount is off too, like the refusals below. A failure of the order
+--     or of this guard logs "mount order off: <reason>" once and stops reordering; the mount stays on.
 --   * Unmount (single player and server): an After-patch on ItemContainer.OnItemRemoved
 --     (ItemInventory.cs:169-173) sees a weapon leave a Security Arm. In the same call, before the arm's next
 --     Update can pull a listed weapon back (it does every tick on an unworn arm, :141-160, 413-443, or
@@ -55,9 +74,10 @@
 -- The private members this file uses (SwappableProsthetic.linkedItems, lastSlotType and
 -- RestrictLinkedItemHandSlots) are made reachable at install, before any patch is registered, so a missing
 -- one turns the mount off at load: no mounting patch or hook (OnItemContained, OnItemRemoved, SetMode,
--- ClientEventRead, CreateSlots, think, item.created, roundStart) is registered and no container is opened.
--- The two refusal patches (CanBePutInSlot, IsItemSellable), which read public members only, are still
--- registered then, for a weapon mounted in an earlier session.
+-- ClientEventRead, CreateSlots, think, item.created, roundStart, the FindLinkedItems reorder) is registered
+-- and no container is opened. The two refusal patches (CanBePutInSlot, IsItemSellable) and the
+-- FindLinkedItems guard, which use public members only, are still registered then, for a weapon mounted (or
+-- a list reordered) in an earlier session.
 -- Every patch, hook and engine call is wrapped: a failure logs "mount off: <reason>" once, closes every
 -- Security Arm's container again and stops the mount; the mount moves no item. A weapon already mounted
 -- stays a mode. What stays on is the sale and deconstructor refusals, on public reads only (an arm's
@@ -74,18 +94,29 @@ local M = UAP.Mount or {}
 UAP.Mount = M
 
 M.ARM_ID = "securityarmprosthetic"
+M.FLASHLIGHT = "armflashlight"
 M.BUILT_IN_SLOTS = 2 -- the arm's own tools' slots, before the mount slot
 M.SLOT_TYPES = { "Barotrauma.Item", "System.Int32", "System.Boolean", "System.Boolean" }
+M.EVENT_DATA = "Barotrauma.Item+ComponentStateEventData"
 
 function M.reset()
     M.moving = {}   -- arm ID -> moves of the arm's own in progress (SetMode, auto hand's switch-back)
     M.restrict = {} -- arm ID -> arm whose hand-slot restriction is applied once its list is rebuilt
     M.before = {}   -- multiplayer client: arm ID -> the list before a ClientEventRead
+    M.finding = {}  -- arm ID -> true while its FindLinkedItems runs
+end
+
+-- Stops the reorder for the session, logging the reason once. The mount stays on.
+function M.order_fail(err)
+    if M.order_on == false then return end
+    M.order_on = false
+    UAP.Log("mount order off: " .. tostring(err))
 end
 
 -- Turns the mount off for the session, logging the reason once. Every Security Arm's container is closed
 -- again, best effort, one arm at a time; nothing is moved, so a mounted weapon stays a mode. The sale and
--- deconstructor refusals stay on (M.on_can_put, M.on_sellable).
+-- deconstructor refusals stay on (M.on_can_put, M.on_sellable), and so does the FindLinkedItems guard
+-- (M.before_find), so a list left in the new order can still be rebuilt; the reorder stops.
 function M.fail(err)
     if M.enabled == false then return end
     M.enabled = false
@@ -268,6 +299,70 @@ function M.arm_move(arm, fn)
     return result
 end
 
+-- The order -------------------------------------------------------------------------------------------
+
+-- The number of items in the arm's container: what FindLinkedItems starts its list from (:205).
+local function contained_count(arm)
+    local inventory = arm.OwnInventory
+    local count = 0
+    for i = 0, inventory.Capacity - 1 do
+        if inventory.GetItemAt(i) ~= nil then count = count + 1 end
+    end
+    return count
+end
+
+-- Item.ComponentStateEventData's constructor, registered once (as Lua/armwheel.lua does for its client event).
+local function event_data()
+    if M.event_data == nil then
+        LuaUserData.RegisterType(M.EVENT_DATA)
+        M.event_data = LuaUserData.CreateStatic(M.EVENT_DATA, true)
+    end
+    return M.event_data
+end
+
+-- Moves the flashlight last in the arm's tool list when the mounted weapon comes after it, and gives each
+-- tool its new position as its ProstheticSwappableIndex. Only while the mode is below both tools' modes, so
+-- the mode number keeps its tool; a list not built, holding a null entry, or already in order is left alone.
+-- `sync`: also raise the arm's server event (a reorder outside FindLinkedItems on a server process).
+-- Returns true when it wrote. Raises on an engine error (the caller turns the order off).
+function M.put_in_order(arm, swappable, sync)
+    local list, err = UAP.linked_array(swappable.linkedItems)
+    if list == false then error("could not read a Security Arm's tool list: " .. tostring(err), 0) end
+    if list == nil then return false end
+    local flashlight, weapon
+    for i = 1, #list do
+        local tool = list[i]
+        if not tool then return false end -- a null entry (UAP.linked_array): left to the game
+        if UAP.identifier_of(tool) == M.FLASHLIGHT then
+            flashlight = flashlight or i
+        elseif is_weapon(arm, tool) then
+            weapon = weapon or i
+        end
+    end
+    if flashlight == nil or weapon == nil or weapon < flashlight then return false end
+    if (tonumber(swappable.Mode) or 0) >= flashlight then return false end
+    -- Built before any write, so a failure here changes nothing.
+    local event = sync and event_data()(swappable, nil) or nil
+    local ordered = {}
+    for i = 1, #list do
+        if i ~= flashlight then ordered[#ordered + 1] = list[i] end
+    end
+    ordered[#ordered + 1] = list[flashlight]
+    swappable.linkedItems = ordered
+    for i, tool in ipairs(ordered) do
+        if tool.ProstheticSwappableIndex ~= i - 1 then tool.ProstheticSwappableIndex = i - 1 end
+    end
+    if event ~= nil then Networking.CreateEntityEvent(arm, event) end
+    return true
+end
+
+-- Runs M.put_in_order guarded: an error stops the order, not the mount.
+local function order(arm, swappable, sync)
+    if M.enabled ~= true or M.order_on ~= true then return end
+    local ok, err = pcall(M.put_in_order, arm, swappable, sync)
+    if not ok then M.order_fail(err) end
+end
+
 -- Patches and hooks ------------------------------------------------------------------------------------
 
 -- Runs fn(...) guarded: an error turns the mount off.
@@ -390,19 +485,58 @@ function M.before_set_mode(instance)
 end
 
 function M.after_set_mode(instance)
-    guarded(function()
+    local arm = guarded(function()
         local arm = instance.Item
-        if not M.is_security_arm(arm) or M.moving[arm.ID] == nil then return end
-        M.moving[arm.ID] = M.moving[arm.ID] - 1
-        if M.moving[arm.ID] <= 0 then M.moving[arm.ID] = nil end
+        if not M.is_security_arm(arm) then return nil end
+        if M.moving[arm.ID] ~= nil then
+            M.moving[arm.ID] = M.moving[arm.ID] - 1
+            if M.moving[arm.ID] <= 0 then M.moving[arm.ID] = nil end
+        end
+        return arm
     end)
+    -- The mode just changed: put the list in order, unless FindLinkedItems is restoring the saved mode.
+    if arm ~= nil and not M.finding[arm.ID] then order(arm, instance, M.server == true) end
+end
+
+-- Before-patch on SwappableProsthetic.FindLinkedItems(): the crash guard. The game inserts the tool in the
+-- arm's hand at its ProstheticSwappableIndex (:211-214); an index above the number of contained items
+-- would throw, so it is lowered to that number (the tool then comes last). Security Arms only, public
+-- members only, and also while the mount is off. Returns nothing.
+function M.before_find(instance)
+    local ok, err = pcall(function()
+        local arm = instance.Item
+        if not is_arm_item(arm) then return end
+        M.finding[arm.ID] = true
+        local held = UAP.hand_item(arm)
+        if held == nil or held.ProstheticSwappableIndex < 0 then return end
+        local count = contained_count(arm)
+        if held.ProstheticSwappableIndex > count then held.ProstheticSwappableIndex = count end
+    end)
+    if not ok then M.order_fail(err) end
+end
+
+-- After-patch on FindLinkedItems(): the list was just built, so it is put in order. Not run when the
+-- method throws; M.update forgets the mark then. Returns nothing.
+function M.after_find(instance)
+    local ok, arm = pcall(function()
+        local arm = instance.Item
+        if not is_arm_item(arm) then return nil end
+        M.finding[arm.ID] = nil
+        return arm
+    end)
+    if not ok then
+        M.order_fail(arm)
+        return
+    end
+    if arm ~= nil then order(arm, instance, false) end
 end
 
 -- think (single player and server): applies the hand-slot restriction to each rebuilt list, and forgets
--- a move left marked by a SetMode that raised.
+-- a move left marked by a SetMode that raised, and a FindLinkedItems that threw.
 function M.update()
     if M.enabled ~= true then return end
     if next(M.moving) ~= nil then M.moving = {} end
+    if next(M.finding) ~= nil then M.finding = {} end
     if next(M.restrict) == nil then return end
     guarded(function()
         for id, arm in pairs(M.restrict) do
@@ -455,6 +589,31 @@ function M.after_list(instance)
     end)
 end
 
+-- Before-patch on Inventory.Update(float, Camera, bool): puts a Security Arm's slots all on the first
+-- slot's place, the nearest to the arm, each time the game has laid them out as a pop-up (subInventory true).
+-- The two hidden ones too, so the area that keeps the pop-up open does not cover the slots behind it.
+-- Returns nothing. A failure leaves the slot where the game puts it.
+function M.on_update_slots(instance, ptable)
+    if M.enabled ~= true or M.keep_place then return end
+    local ok, err = pcall(function()
+        if ptable["subInventory"] ~= true or not M.is_security_arm(instance.Owner) then return end
+        local slots = instance.visualSlots
+        local first = slots[1]
+        for i = 2, #slots do
+            slots[i].Rect = first.Rect
+            slots[i].InteractRect = first.InteractRect
+        end
+    end)
+    if not ok then M.slot_stays(err) end
+end
+
+-- Logs once that the mount slot keeps the place the game gives it.
+function M.slot_stays(err)
+    if M.keep_place then return end
+    M.keep_place = true
+    UAP.Log("mount slot not moved next to the arm: " .. tostring(err))
+end
+
 function M.on_item_created(item)
     guarded(function() if M.is_security_arm(item) then M.set_open(item, true) end end)
 end
@@ -474,14 +633,18 @@ end
 -- rule everywhere, the logic where the game is authoritative (single player, a server process), the slot
 -- hiding on a client, the list patch on a multiplayer client, and the opening everywhere. A missing private
 -- member turns the mount off before any patch is registered: none of the mounting patches and hooks is
--- registered and no container is opened, but the two refusal patches (CanBePutInSlot, IsItemSellable),
--- which read public members only, still are, so their refusals hold for a weapon mounted in an earlier
--- session. CargoManager.IsItemSellable and ClientEventRead are the only methods of their names, so they are
+-- registered and no container is opened, but the two refusal patches (CanBePutInSlot, IsItemSellable)
+-- and, where the game is authoritative, the FindLinkedItems guard, which use public members only, still
+-- are, so they hold for a weapon mounted (or a list reordered) in an earlier session.
+-- CargoManager.IsItemSellable and ClientEventRead are the only methods of their names, so they are
 -- named without parameter types (ClientEventRead's IReadMessage is an interface, which LuaCs cannot
--- resolve as a parameter type).
+-- resolve as a parameter type). FindLinkedItems takes none ({}).
 function M.install(authoritative, client)
     M.reset()
     M.enabled = true
+    M.order_on = true
+    M.server = authoritative and not client
+    M.keep_place = false
     local reachable, missing = pcall(make_accessible)
     if not reachable then M.fail(missing) end
     local ok, err = pcall(function()
@@ -489,6 +652,10 @@ function M.install(authoritative, client)
         Hook.Patch("ProstheticsPlus.mountCanPut", "Barotrauma.ItemInventory", "CanBePutInSlot", M.SLOT_TYPES,
             M.on_can_put, after)
         Hook.Patch("ProstheticsPlus.mountSellable", "Barotrauma.CargoManager", "IsItemSellable", M.on_sellable, after)
+        if authoritative then
+            Hook.Patch("ProstheticsPlus.mountFindGuard", "Barotrauma.SwappableProsthetic", "FindLinkedItems", {},
+                M.before_find, Hook.HookMethodType.Before)
+        end
     end)
     if not ok then
         M.fail(err)
@@ -507,6 +674,7 @@ function M.install(authoritative, client)
             local set_mode = { "Barotrauma.Character", "System.Int32", "System.Boolean" }
             Hook.Patch("ProstheticsPlus.mountSetModeBefore", swappable, "SetMode", set_mode, M.before_set_mode, before)
             Hook.Patch("ProstheticsPlus.mountSetModeAfter", swappable, "SetMode", set_mode, M.after_set_mode, after)
+            Hook.Patch("ProstheticsPlus.mountFindOrder", swappable, "FindLinkedItems", {}, M.after_find, after)
             Hook.Add("think", "ProstheticsPlus.mountThink", M.update)
         elseif client then
             Hook.Patch("ProstheticsPlus.mountListBefore", swappable, "ClientEventRead", M.before_list, before)
@@ -521,6 +689,14 @@ function M.install(authoritative, client)
     if not ok then
         M.fail(err)
         return
+    end
+    if client then
+        ok, err = pcall(function()
+            Hook.Patch("ProstheticsPlus.mountSlotPlace", "Barotrauma.Inventory", "Update",
+                { "System.Single", "Barotrauma.Camera", "System.Boolean" }, M.on_update_slots,
+                Hook.HookMethodType.Before)
+        end)
+        if not ok then M.slot_stays(err) end
     end
     if UAP.is_round_running() then M.open_all() end
     if M.enabled then UAP.Log("weapon mount on") end

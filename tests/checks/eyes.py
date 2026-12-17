@@ -141,8 +141,8 @@ MEDIC_ROOT = {"tags": "smallitem,tool,prosthetic", "category": "Equipment,Medica
 DECONSTRUCT_SHARE = 0.9
 # PreferredContainer attributes that make an item spawn as loot (ItemPrefab.cs:420-452).
 LOOT_ATTRIBUTES = ("spawnprobability", "amount", "minamount", "maxamount")
-# Every tint in the package (the medic arms, the Diver's Arm and the new items): no two
-# items share one.
+# Every tint in the package (the medic arms, the Diver's Arm, the Steam Cannon Arm and the
+# new items): no two items share one.
 PACKAGE_TINTS = {
     "medicarmprosthetic": "185,225,195,255",
     "medicarmprosthetic_advanced": "195,205,240,255",
@@ -152,6 +152,7 @@ PACKAGE_TINTS = {
     OMNI_ID: "170,120,255,255",
     "scooterleg_descendant": "225,205,170,255",
     "maglockleg": "150,185,225,255",
+    "steamcannonarmprosthetic": "230,170,140,255",
 }
 UNTINTED = "255,255,255,255"
 
@@ -326,13 +327,19 @@ def skills_of(recipe: ET.Element) -> list[tuple[str, float]]:
 
 
 def check_recipe(
-    item: ET.Element, want: Recipe, index: GameIndex, label: str
+    item: ET.Element,
+    want: Recipe,
+    index: GameIndex,
+    label: str,
+    requires_recipe: bool = False,
 ) -> Iterator[str]:
     """Yield a problem where the item's one Fabricate is not ``want``.
 
     The fabricators and ingredients must be items of the installed game, the
     ingredients named by identifier (a tag could let another item in), and there is no
-    ``requiresrecipe`` (nothing would unlock this item's recipe).
+    ``requiresrecipe`` (nothing would unlock this item's recipe), unless
+    ``requires_recipe``: then it must be there (a research unlocks it; the caller checks
+    the unlock).
     """
     recipes = children(item, "Fabricate")
     if len(recipes) != 1:
@@ -345,8 +352,14 @@ def check_recipe(
     for fabricator in fabricators:
         if fabricator not in index.items:
             yield f"{label}: fabricator {fabricator} is not an item of the game"
-    if is_true(attr(recipe, "requiresrecipe")):
+    gated = is_true(attr(recipe, "requiresrecipe"))
+    if gated and not requires_recipe:
         yield f"{label}: requiresrecipe is true; nothing unlocks this item's recipe"
+    if requires_recipe and not gated:
+        yield (
+            f'{label}: needs requiresrecipe="true"; its research gate is the only way '
+            "to learn the recipe"
+        )
     time = parse_float(attr(recipe, "requiredtime"))
     if time != want.time:
         yield f"{label}: requiredtime is {time}, want {want.time}"

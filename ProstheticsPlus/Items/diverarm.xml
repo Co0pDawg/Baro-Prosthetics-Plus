@@ -57,8 +57,9 @@
     (diverarm_sonar below). Read from the source, not seen in game; tools/render_diver_sonar.ps1 draws it (A) beside
     the other placement (B: no rotation, across the wrist band) and no device (C).
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), the package's shared tool, which holds the
-    battery; the arm has no light of its own, and its other tools carry the arm light (a beam on the harpoon gun and
-    the flare launcher, a glow on the knife and the sonar) fed by that battery (Lua/armlight.lua).
+    battery. Its other tools carry the arm light (a beam on the harpoon gun and the flare launcher, a glow on the
+    knife and the sonar), and each Wearable's forearm sprite holds the arm's own glow, lit in the bare hand; all
+    are fed by that battery (Lua/armlight.lua). A saved arm gets the glow from the prefab, with no upgrade step.
     Mode 5 is the flare launcher (diverarm_flarelauncher below), added after the flashlight. With LuaCs the upgrade
     step (Lua/core.lua) gives a saved arm the tools it lacks (the flashlight, the flare launcher) in their own slots,
     so its modes 1-4 keep their numbers; SpawnWithIdOnce never spawns them into a saved arm.
@@ -96,7 +97,10 @@
     </Deconstruct>
     <Quality/>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
       <!-- the arm blade's bare hand, shown in modes 0, 2, 3 and 4 -->
       <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
@@ -123,7 +127,10 @@
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54"/>
+      <Sprite name="Diver's Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
       <Sprite name="Diver's Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>

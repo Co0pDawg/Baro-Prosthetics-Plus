@@ -84,12 +84,12 @@ With Lua For Barotrauma (LuaCs) enabled:
 
 New in 1.0.4. Four implants for the Health Interface slot that treat the wearer instead of protecting: they give no damage reduction. Each wears the small port with a faint glow (range 12, no shadows, no monster attraction): the Regenerator and the Immuno-Enhancer on the chest, the Calyxanide Infuser and the Panacea Weave at the throat. Every effect runs while the implant is worn (a Wearable `OnWearing` effect on the wearer, which the game applies every frame while the item is worn in that slot, `Wearable.cs:546-560`, `:748-777`). None needs LuaCs, none causes lasting organ damage, and none touches Husk Symbiosis. `tests/check_xml.py` reads these from the installed game: the gene's heal, the husk infection resistance maximum, Drunk Vulnerability's decay, the antibiotics' infection rate, Husk Symbiosis' purge, the ingredients' prices and the icons. The recipes, times, tints and the alcohol hold (10, added at 2 per second) are fixed in the tests. **Effects run in game once** (2026-12-13, single player, spawned): each treated the afflictions as described, no fault found; crafting, deconstructing, the throat ports' position and multiplayer not run.
 
-All four are craft-only at the **Medical Fabricator** with no research: none is sold in stores and none spawns as loot. A worn implant counts as an ingredient (the fabricator also takes from your own inventory, worn items included, `Fabricator.cs:938-942`), so take off an Immuno-Enhancer or Infuser you want to keep before making the next one. All ingredients must be undamaged (for the Panacea Weave's Alien Power Cell, whose condition is its charge, that means a full cell; read from the item files, not run in game).
+All four are made at the **Medical Fabricator**. Since 1.0.6 the Subdermal Regenerator and the Subdermal Immuno-Enhancer need research and are also sold ([below](#research-gates-106)); the Infuser and the Panacea Weave need no research of their own (they take an Immuno-Enhancer, or an Infuser) and are not sold. None spawns as loot. A worn implant counts as an ingredient (the fabricator also takes from your own inventory, worn items included, `Fabricator.cs:938-942`), so take off an Immuno-Enhancer or Infuser you want to keep before making the next one. All ingredients must be undamaged (for the Panacea Weave's Alien Power Cell, whose condition is its charge, that means a full cell; read from the item files, not run in game).
 
 | Implant | Time | Skill | Ingredients | Deconstruct | Base value | Port |
 |---|---|---|---|---|---|---|
-| **Subdermal Regenerator** | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit | 560 | Chest, green |
-| **Subdermal Immuno-Enhancer** | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 350 | Chest, pale yellow |
+| **Subdermal Regenerator** (Sterile Facilities research) | 30 s | Medical 50 | 2 Titanium-Aluminum Alloy, 1 FPGA Circuit, 2 Plastiseal, 2 Stabilozine | 40 s -> 2 Titanium-Aluminum Alloy, 1 FPGA Circuit | 560 | Chest, green |
+| **Subdermal Immuno-Enhancer** (Sterile Facilities research) | 20 s | Medical 40 | 2 Broad-spectrum Antibiotics, 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 350 | Chest, pale yellow |
 | **Tracheal Calyxanide Infuser** | 30 s | Medical 60 | 1 Subdermal Immuno-Enhancer, 2 Calyxanide, 1 FPGA Circuit | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 1450 | Throat, husk-resistance green |
 | **Subdermal Panacea Weave** | 30 s | Medical 60 | 1 Tracheal Calyxanide Infuser, 2 Broad-spectrum Antibiotics, 1 Alien Power Cell | 40 s -> 1 FPGA Circuit, 1 Titanium-Aluminum Alloy | 1790 | Throat, cyan |
 
@@ -108,6 +108,27 @@ Heals slowly while worn, at the Hammerhead Matriarch gene's weakest strength (he
 | Bleeding healed | 0.0025 every 0.1 s (0.025 per second) | 0.0025 every 0.1 s (0.025 per second) | Copied from the gene |
 | Burns healed | None | 0.01 every 0.1 s (0.1 per second) | Burns at the wound rate |
 | Medical skill gained | None | None (the wearer heals themselves) | No skill farming |
+
+### Research gates (1.0.6)
+
+Since 1.0.6 four recipes are locked until your campaign finishes a Home & Harbor outpost research:
+
+| Item | Research | Also sold by |
+|---|---|---|
+| Subdermal Regenerator | **Sterile Facilities** | Descendant Medical Merchant: reputation 20, at least 1, base 560 |
+| Subdermal Immuno-Enhancer | **Sterile Facilities** | Descendant Medical Merchant: reputation 20, at least 1, base 350 |
+| [Medic Arm](Medic-Arm.md) | **Cybernetic Enhancement** | Descendant Medical Merchant: reputation 20, at least 2, base 700 (as before) |
+| [Security Arm](Security-Arm.md) | **Combat Cybernetics** | Descendant Arms Dealer: reputation 40, at least 2, base 900 (the DLC Harpoon Gun Arm's entry) |
+
+The mod adds three research unlocks of its own (`prostheticsplus_medicalimplants`, `prostheticsplus_medicarm`, `prostheticsplus_securityarm`, in `Research/recipeunlocks.xml`). They replace none of the DLC's unlocks, so each research still unlocks everything it did. Each item's description names its research. The Advanced Medic Arm, the Tracheal Calyxanide Infuser and the Subdermal Panacea Weave need no research of their own: they follow through their ingredients. This takes away recipes that 1.0.4 players have now (the Medic Arm, the Security Arm and the Immuno-Enhancer).
+
+- **A new campaign:** finish the research and the recipes unlock with the rest of it.
+- **A campaign that finished a research before 1.0.6, with LuaCs:** at the next round start its recipes unlock. `Lua/research.lua` starts a hidden event of the mod's own. The event waits for a player, then asks the DLC about Sterile Facilities, Cybernetic Enhancement and Combat Cybernetics in turn and, for each one finished, unlocks its recipes; the game shows its "recipe unlocked" message. A campaign with only some of the researches gets their recipes. The console line is `[ProstheticsPlus] research step: started the research check (prostheticsplus_research)`. In multiplayer the server does it and sends the recipes to the clients.
+- **The same campaign without LuaCs:** you cannot craft them. Buy them from the merchants above.
+- **Outside a campaign** (a mission, a sandbox round): nothing unlocks these recipes.
+- The console command `pp_research` shows whether the event is loaded, whether it started this round and, for each of the four recipes by name, whether you have it (yes, no or unknown). Lua cannot see the researches themselves. It changes nothing.
+
+The unlock at a round start was run in game by the owner on 2026-12-16; the rest is read from the source.
 
 ### Subdermal Immuno-Enhancer
 
@@ -149,8 +170,8 @@ A mesh woven under the skin of the throat and chest: the Tracheal Calyxanide Inf
 
 ## Upgrading saves
 
-The seven implants are new items; nothing in a saved game needs converting, so there is no upgrade step for them.
+The seven implants are new items; nothing in a saved game needs converting, so there is no upgrade step for them. The one exception is the 1.0.6 recipes of the Regenerator and the Immuno-Enhancer in a campaign that finished Sterile Facilities earlier: see [the research gates](#research-gates-106).
 
 See also: [Eye Prosthetics](Eyes.md), [Balance](Balance.md), [Install and Multiplayer](Install-and-Multiplayer.md), [Home](Home.md).
 
-Source: ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Texts/English.xml, tests/checks/chest.py
+Source: ProstheticsPlus/Items/chest.xml, ProstheticsPlus/Research/recipeunlocks.xml, ProstheticsPlus/Lua/chest.lua, ProstheticsPlus/Events/research.xml, ProstheticsPlus/Lua/research.lua, ProstheticsPlus/Texts/English.xml, tests/checks/chest.py, tests/checks/research.py

@@ -68,6 +68,7 @@ AH.ARM_TOOLS = {
     kinetichammerprosthetic = { "kinetichammer", "armflashlight" },
     armbladeprosthetic = { "armblade_blade", "armflashlight" },
     prosthetic_propulsionarm = { "prosthetic_propulsionarm_propulsionitem", "armflashlight" },
+    steamcannonarmprosthetic = { "steamcannonarm_cannon", "armflashlight" },
 }
 AH.CHECK_INTERVAL = 0.25 -- seconds between switch-back checks
 AH.PUT_TRIES = 3 -- failed attempts to put a tool back before the switch-back is given up

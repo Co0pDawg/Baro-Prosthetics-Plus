@@ -2,8 +2,9 @@
 
 ``Items/descendantarms.xml`` overrides five DLC arms and their five tools. Each override
 is built again here from the installed DLC item and the intended changes, and the mod's
-copy (DLC path spelling undone) must equal it exactly, so a DLC update or an unintended
-edit fails:
+copy (DLC path spelling undone, and on each arm the arm light's glow in each forearm
+sprite taken out, ``checks/arm_light.py`` ``undo_arm_glows``, which removes those two
+lights only) must equal it exactly, so a DLC update or an unintended edit fails:
 
 * every arm (``ARM_IDS``): ``multimodeprosthetic`` in its tags (added on the HMG arm, after
   ``prosthetic``), a first RequiredSkill weapons 50 in Fabricate (``ARM_SKILL``), a
@@ -31,8 +32,9 @@ edit fails:
 * every tool (``TOOLS``): the house beam (``checks/arm_light.py``'s ``BEAM_TOOLS``) or
   glow (the others) as the
   last child of its Holdable or MeleeWeapon; ``<Quality/>`` out of ClearAll where the
-  vanilla parent has quality stats (``QUALITY_KEPT``); on the HMG, the variant entries
-  that drop the vanilla hmg's flashlight slot and its slot icon
+  vanilla parent has quality stats (``QUALITY_KEPT``); on the kinetic hammer, a Quality
+  with the parent's striking power and the blast's damage (``QUALITY_ADDED``); on the HMG,
+  the variant entries that drop the vanilla hmg's flashlight slot and its slot icon
   (``FLASHLIGHT_SLOT_DROPPED``);
 * every tool as the game builds it (merged onto its parent) has no flashlight slot left;
   the installed merged HMG has exactly one SubContainer, which takes ``flashlight``, and
@@ -48,7 +50,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
-from checks.arm_light import BEAM, BEAM_TOOLS, GLOW
+from checks.arm_light import BEAM, BEAM_TOOLS, GLOW, undo_arm_glows
 from checks.quality import check_quality
 from checks.engine import (
     DLC_MOD_DIR,
@@ -142,6 +144,14 @@ DLC_SWAPS = {
 }
 # The tools whose vanilla parent has quality stats: <Quality/> leaves their ClearAll.
 QUALITY_KEPT = ("prosthetichmgarm_hmg", "kinetichammer", "armblade_blade")
+# The tools with a stat their parent lacks, as the last child: every stat is written out,
+# the parent's first, because a variant's stats merge onto the parent's by index.
+QUALITY_ADDED = {
+    "kinetichammer": (
+        '<Quality><QualityStat stattype="StrikingPowerMultiplier" value="0.1"/>'
+        '<QualityStat stattype="ExplosionDamage" value="0.1"/></Quality>'
+    ),
+}
 # The tools whose merged DLC version has a flashlight slot, which the override drops.
 FLASHLIGHT_SLOT_DROPPED = ("prosthetichmgarm_hmg",)
 REQUIRED_IDS = (*ARM_IDS, *TOOL_IDS)
@@ -375,6 +385,8 @@ def expected_tool(tool_id: str, dlc_tool: ET.Element, label: str) -> tuple[ET.El
             ET.SubElement(containers[0], "SlotIcon", {"slotindex": "0"})
             ET.SubElement(containers[0], "SlotIcon")
             ET.SubElement(containers[0], "SubContainer")
+    if tool_id in QUALITY_ADDED:
+        want.append(ET.fromstring(QUALITY_ADDED[tool_id]))
     return want, problems
 
 
@@ -497,6 +509,7 @@ def check_arm(
     yield from problems
     mine = copy.deepcopy(override)
     undo_paths(mine)
+    undo_arm_glows(mine)
     difference = diff_elements(mine, want)
     if difference is not None:
         yield (

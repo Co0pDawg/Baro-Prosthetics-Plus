@@ -26,7 +26,7 @@ While you wear the **Advanced Medic Arm Prosthetic**, its built-in health scanne
 ### Medic Arm Prosthetic
 
 - **Buy:** Sold by the Descendant Medical Merchant for a base price of 700 marks (store adjusts price). At least 2 are stocked once your Descendants reputation is 20 or higher.
-- **Fabricate:** Made at a **Fabricator (Descendants)** with no research needed.
+- **Fabricate:** Made at a **Fabricator (Descendants)** once your campaign finishes the Home & Harbor **Cybernetic Enhancement** outpost research (since 1.0.6; [Chest Implants](Chest-Implants.md#research-gates-106) explains the gates, the research step for old campaigns and `pp_research`). Outside a campaign nothing unlocks the recipe. Not run in game.
   - Ingredients: 3 Titanium-Aluminum Alloy, 2 Plastic, 2 Rubber.
   - Skill: Medical 50 (base time 20 seconds; about 16.7 seconds on a submarine at speed 1.2, 4 seconds in an outpost at speed 5.0; faster above 50, slower below).
 - **Deconstruct:** 15 seconds into 2 Titanium-Aluminum Alloy and 1 Plastic.
@@ -35,7 +35,7 @@ While you wear the **Advanced Medic Arm Prosthetic**, its built-in health scanne
 ### Advanced Medic Arm Prosthetic
 
 - **Buy:** Not sold in stores. Can be sold for a base price of 1000 marks (store adjusts price).
-- **Fabricate:** Made at a **Medical Fabricator** with no research needed.
+- **Fabricate:** Made at a **Medical Fabricator** with no research of its own (the Medic Arm it takes needs Cybernetic Enhancement or is bought).
   - Ingredients: 1 undamaged **Medic Arm Prosthetic** and 1 undamaged **Advanced Syringe Gun** (doctor talent item).
   - Skill: Medical 50 (base time 20 seconds).
 - **Deconstruct:** 15 seconds into 1 **Medic Arm Prosthetic** with fresh default tools. The Advanced Syringe Gun is not returned.

@@ -9,12 +9,20 @@
     Modes: 0 bare hand, then one per spawnwithid id in order: 1 bone saw, 2 syringe gun, 3 medicine pouch,
     4 flashlight.
     No PreferredContainer has a spawnprobability, so the arm never spawns as loot.
-    No requiresrecipe: unlocking it through the DLC's research would need a second TechnologyRecipeUnlock for a
-    DLC technology, which could replace the DLC's own unlocks and cannot be checked offline. Anyone can make it: RequiredSkill sets the speed (20 s at medical 50, slower below) and the chance of a quality level (Quality, below).
+    Research gate (1.0.6): requiresrecipe="true". The DLC's Cybernetic Enhancement research (the one that unlocks
+    its Utility Arm) unlocks the recipe through this mod's own unlock prefab (Research/recipeunlocks.xml, id
+    prostheticsplus_medicarm): the game unlocks every prefab of a finished technology
+    (ResearchRecipeUnlockPrefab.cs:15-32), so it adds to the DLC's unlocks and replaces none. A campaign that
+    finished the research before 1.0.6 gets the recipe from the Lua research step (Lua/research.lua and
+    Events/research.xml). The research screen does not list it, so the description names the research. Outside a
+    campaign nothing unlocks it. Still sold by the Descendants' medical merchant (below), unchanged.
+    Anyone can make it: RequiredSkill sets the speed (20 s at medical 50, slower below) and the chance of a quality level (Quality, below).
     Mode 4 is the arm flashlight (armflashlight, Items/armlight.xml), shared by every arm of the package and
-    the medic arms' last tool: it holds the battery. The arm carries no light of its own; each other tool carries the
-    arm light (a beam on the syringe guns, a glow on the saw and the pouch), fed by that flashlight's battery and
-    switched from the tool wheel (Lua/armlight.lua).
+    the medic arms' last tool: it holds the battery. Each other tool carries the arm light (a beam on the syringe
+    guns, a glow on the saw and the pouch), and each Wearable's forearm sprite holds the arm's own glow, lit in the
+    bare hand; all are fed by that flashlight's battery and switched from the tool wheel (Lua/armlight.lua).
+    A saved arm keeps the prefab's components the save lacks (Item.cs:4759, 4801-4804), so an arm saved before
+    the glow has it with no upgrade step.
     With LuaCs, a Medic Arm saved before the flashlight (three tools) gets it from the upgrade step (Lua/core.lua),
     in its own slot, so modes 1-3 keep their numbers (SpawnWithIdOnce never spawns it into a saved arm).
     Quality: a Quality component with no stats (the fabricator gives a level only to an item with one,
@@ -33,7 +41,7 @@
         <Reputation faction="descendants" min="20"/>
       </Price>
     </Price>
-    <Fabricate suitablefabricators="descendantfabricator" requiredtime="20">
+    <Fabricate suitablefabricators="descendantfabricator" requiredtime="20" requiresrecipe="true">
       <RequiredSkill identifier="medical" level="50"/>
       <RequiredItem identifier="titaniumaluminiumalloy" amount="3" />
       <RequiredItem identifier="plastic" amount="2" />
@@ -45,7 +53,10 @@
     </Deconstruct>
     <Quality/>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+      <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
       <!-- the arm blade's bare hand ("Armblade Hand Extended"), shown in mode 0 on both sides -->
       <Sprite name="Medic Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
@@ -68,7 +79,10 @@
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+      <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
       <Sprite name="Medic Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
@@ -104,8 +118,9 @@
     - identifier; InventoryIconColor and SpriteColor pale blue 195,205,240,255 (the base arm is pale green);
     - Price: base price 1000 (700 + the advanced gun's 310, rounded down), sold="false" and no store entry, so no
       store sells it (PriceInfo.cs:140, 174: CanBeBought on a Price is not read, sold is);
-    - Fabricate: at a medical fabricator from one Medic Arm and one advanced syringe gun, no requiresrecipe. The
-      advanced gun is a doctor talent item, so the arm needs one that already exists. Both ingredients must be at
+    - Fabricate: at a medical fabricator from one Medic Arm and one advanced syringe gun, no requiresrecipe (the
+      Medic Arm it takes is behind research or bought, 1.0.6). The advanced gun is a doctor talent item, so the arm
+      needs one that already exists. Both ingredients must be at
       full condition (a RequiredItem's mincondition and maxcondition default to 1.0, ItemPrefab.cs:322-323);
     - Deconstruct: one Medic Arm (the advanced gun is not returned);
     - ItemContainer spawnwithid: medicarm_advancedsyringegun in place of medicarm_syringegun (both end with the
@@ -139,7 +154,10 @@
     </Deconstruct>
     <Quality/>
     <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+      <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
       <Sprite name="Medic Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>
@@ -158,7 +176,10 @@
       <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
     </Wearable>
     <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
-      <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60"/>
+      <Sprite name="Medic Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="121,1,20,48" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.52,0.60">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
       <Sprite name="Medic Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
         <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
       </Sprite>

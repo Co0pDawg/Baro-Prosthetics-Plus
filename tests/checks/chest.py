@@ -57,6 +57,13 @@ files Vanilla.xml registers, read by ``load_afflictions``) and medicines:
   (which would reach Husk Symbiosis), and every affliction named is installed;
 * its recipe, deconstruct output and time are its ``MedicalSpec``'s, its price the
   ingredients' base prices summed, its icon its ``MedicalSpec.icon`` item's.
+
+The Subdermal Regenerator and the Subdermal Immuno-Enhancer (1.0.6) are behind
+research (``checks/research.py`` ``GATES``, which also checks their recipe unlock and
+the research event): their Fabricate needs ``requiresrecipe``. They are also sold, at
+``STORE`` only, with the reputation ``check_store_price`` pins, so a campaign that
+cannot research them can still buy them. The Infuser and the Panacea Weave follow the
+Immuno-Enhancer through their ingredients: unsold, without ``requiresrecipe``.
 """
 
 import copy
@@ -93,6 +100,7 @@ from checks.eyes import (
     with_mod_items,
 )
 from checks.medic_arm import TINT_ATTRIBUTES, base_price
+from checks.research import GATED
 
 # Each implant and the installed original it is made from.
 IMPLANTS = {
@@ -117,6 +125,11 @@ ANTIBIOTICS = "antibiotics"
 CALYXANIDE = "calyxanide"
 ALIEN_CELL = "alienpowercell"
 ANTIBIOTIC_GLUE = "antibleeding3"
+# The store that sells the gated medical implants (checks/research.py GATED).
+STORE = "merchantmedicaldescendants"
+STORE_FACTION = "descendants"
+STORE_REPUTATION = 20.0
+STORE_MIN_AVAILABLE = 1.0
 
 
 @dataclass(frozen=True)
@@ -774,8 +787,13 @@ def check_medical(
     root = ET.Element("Item", MEDICAL_ROOT)
     yield from check_root_and_tint(item, root, identifier, label)
     yield from check_copied_parts(item, [("InventoryIcon", spec.icon)], index, label)
-    yield from check_price(item, ingredient_price(spec.recipe.ingredients, index), label)
-    yield from check_recipe(item, spec.recipe, index, label)
+    price = ingredient_price(spec.recipe.ingredients, index)
+    gated = identifier in GATED
+    if gated:
+        yield from check_store_price(item, price, label)
+    else:
+        yield from check_price(item, price, label)
+    yield from check_recipe(item, spec.recipe, index, label, requires_recipe=gated)
     yield from check_deconstruct(
         item, spec.deconstruct, spec.recipe.ingredients, index, label
     )
@@ -792,6 +810,55 @@ def ingredient_price(
     if None in prices:
         return None
     return sum((p or 0) * n for p, (_, n) in zip(prices, ingredients))
+
+
+def check_store_price(item: ET.Element, want: int | None, label: str) -> Iterator[str]:
+    """Yield a problem unless the item is sold at ``STORE`` only, as the gate needs.
+
+    One Price with base price ``want``, ``requiredfaction`` ``STORE_FACTION`` and not
+    ``sold="false"``, holding one store Price for ``STORE`` with ``minavailable``
+    ``STORE_MIN_AVAILABLE`` and one Reputation of ``STORE_FACTION`` at least
+    ``STORE_REPUTATION``. Whether the store exists is check_items' rule.
+    """
+    prices = children(item, "Price")
+    if want is None:
+        yield f"{label}: cannot read the base prices its price is summed from"
+    elif len(prices) != 1 or base_price(item) != want:
+        yield (
+            f"{label}: want one Price with baseprice {want}, found {len(prices)} "
+            f"Price(s), baseprice {base_price(item)}"
+        )
+    if len(prices) != 1:
+        return
+    price = prices[0]
+    if (attr(price, "requiredfaction") or "").lower() != STORE_FACTION:
+        yield (
+            f"{label}: its Price needs requiredfaction=\"{STORE_FACTION}\", found "
+            f"{attr(price, 'requiredfaction')!r}"
+        )
+    stores = children(price, "Price")
+    sold = [attr(p, "sold") for p in (price, *stores)]
+    if any((value or "").strip().lower() == "false" for value in sold):
+        yield f'{label}: a Price sets sold="false"; the {STORE} store must sell it'
+    names = [(attr(p, "storeidentifier") or "").lower() for p in stores]
+    if names != [STORE]:
+        yield f"{label}: store Price entries are {names}, want only [{STORE!r}]"
+        return
+    store = stores[0]
+    if parse_float(attr(store, "minavailable")) != STORE_MIN_AVAILABLE:
+        yield (
+            f"{label}: the {STORE} entry's minavailable is "
+            f"{attr(store, 'minavailable')}, want {STORE_MIN_AVAILABLE:g}"
+        )
+    reputations = [
+        ((attr(r, "faction") or "").lower(), parse_float(attr(r, "min")))
+        for r in children(store, "Reputation")
+    ]
+    if reputations != [(STORE_FACTION, STORE_REPUTATION)]:
+        yield (
+            f"{label}: the {STORE} entry's Reputation is {reputations}, want "
+            f"[({STORE_FACTION!r}, {STORE_REPUTATION:g})]"
+        )
 
 
 def check_part(

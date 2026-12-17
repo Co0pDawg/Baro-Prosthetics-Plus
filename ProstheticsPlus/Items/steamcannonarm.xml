@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Items>
+  <!--
+    Steam Cannon Arm (1.0.6). A new item (no override, no variant): a copy of this mod's Flamer Arm
+    (flamerarmprosthetic, Items/descendantarms.xml) with its three modes (0 bare hand, 1 the cannon, 2 the arm
+    flashlight), its sprites (with the arm's glow in each forearm sprite), sounds, <Quality/> and flashlight. tests/check_xml.py (checks/steam_cannon.py) compares
+    the two and fails on any difference but these:
+      * identifier, tint (InventoryIconColor and SpriteColor, copper, its own) and spawnwithid (the cannon, then
+        armflashlight, Items/armlight.xml);
+      * price: base price 1955, the Flamer Arm's 1200 plus the Prototype Steam Cannon's 755; sold="false" and no store
+        entry, so no store sells it (PriceInfo.cs:140, 174);
+      * Fabricate: at a regular fabricator, 20 s, weapons 50, from one Flamer Arm and one Prototype Steam Cannon
+        (flamerunique), as the Diver's Arm is made from the DLC harpoon arm. No requiresrecipe: the Flamer Arm it
+        takes is already gated by research or bought. flamerunique is hideinmenus="true", and the fabricator's
+        ingredient tooltip skips hidden items (client Fabricator.cs:789), so its RequiredItem names itself with
+        header (ItemPrefab.cs:334-336), a text of this mod (Texts/English.xml);
+      * Deconstruct: one Flamer Arm (the cannon is not returned);
+      * no loot: the Flamer Arm's spawn in the Descendant medical cabinet is left out.
+    New item, so no upgrade step: a saved Steam Cannon Arm was made with both tools (Lua/core.lua lists both as base
+    tools). Quality: the crafted arm gets a level (weapons 50 and the maker's talents, Fabricator.cs:660-735), and
+    Lua/quality.lua hands it to the tools, but it changes nothing on the cannon: neither the flamer nor flamerunique
+    has a Quality component, and no Quality stat type changes a RepairTool's burn. So a gun slot would gain nothing
+    either. Same as the Flamer Arm.
+  -->
+  <Item identifier="steamcannonarmprosthetic" category="Weapon" tags="smallitem,prosthetic,multimodeprosthetic,weapon" scale="0.55" cargocontaineridentifier="metalcrate" impactsoundtag="impact_metal_heavy" InventoryIconColor="230,170,140,255" SpriteColor="230,170,140,255">
+    <PreferredContainer primary="medcab" secondary="medcab"/>
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="6,2"/>
+    <Sprite name="Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="287,208,145,58" origin="0.5,0.5" depth="0.6"/>
+    <Body width="140" height="45" density="15"/>
+    <Price baseprice="1955" sold="false"/>
+    <Fabricate suitablefabricators="fabricator" requiredtime="20">
+      <RequiredSkill identifier="weapons" level="50"/>
+      <RequiredItem identifier="flamerarmprosthetic" />
+      <RequiredItem identifier="flamerunique" header="prostheticsplus.ingredient.flamerunique" />
+    </Fabricate>
+    <Deconstruct time="15">
+      <Item identifier="flamerarmprosthetic" />
+    </Deconstruct>
+    <Quality/>
+    <Wearable limbtype="LeftForearm" prostheticslimbtypes="LeftForearm,LeftHand" slots="Any,LeftHandProsthetic" msg="ItemMsgPickUpSelect">
+      <Sprite name="Flamer Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="LeftForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1.1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
+      <!-- mode 0, the arm blade's bare hand -->
+      <Sprite name="Flamer Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <!-- mode 1 just hides the hand; the held steamcannonarm_cannon draws itself -->
+      <Sprite name="Flamer Arm Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.62,0.42" depthlimb="LeftForearm">
+        <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <!-- mode 2 shows the hand (a copy of mode 0); the held armflashlight draws itself in it -->
+      <Sprite name="Flamer Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="LeftHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="LeftForearm">
+        <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <Wearable limbtype="RightForearm" prostheticslimbtypes="RightForearm,RightHand" slots="Any,RightHandProsthetic" msg="ItemMsgPickUpSelect">
+      <Sprite name="Flamer Arm Forearm" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="321,99,21,54" limb="RightForearm" hidelimb="true" inheritlimbdepth="true" inheritscale="true" ignorelimbscale="true" scale="1" hideotherwearables="true" hidewearablesoftype="Item" origin="0.48,0.54">
+        <!-- the arm light's glow in the bare hand (Items/armlight.xml) -->
+        <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false" allowingameediting="false"/>
+      </Sprite>
+      <Sprite name="Flamer Arm Hand" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="0" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Flamer Arm Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="0,0,1,1" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.62,0.42" depthlimb="RightForearm">
+        <Conditional mode="1" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sprite name="Flamer Arm Flashlight" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="124,49,19,24" limb="RightHand" hidelimb="true" hideotherwearables="true" scale="0.6" origin="0.4,0.5" depthlimb="RightForearm">
+        <Conditional mode="2" targetitemcomponent="SwappableProsthetic"/>
+      </Sprite>
+      <Sound file="Content/Items/Jobgear/OTHER_prostheticsInstall.ogg" range="500" type="OnEquippedAsProsthetic" />
+    </Wearable>
+    <ItemContainer capacity="2" maxstacksize="1" locked="true" drawinventory="false" showcontainedstateindicator="false" removecontaineditemsondeconstruct="true" spawnwithid="steamcannonarm_cannon,armflashlight" spawnwithidonce="true" allowdraganddrop="false" allowswappingcontaineditems="false"/>
+    <SwappableProsthetic>
+      <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticBladeSwitch.ogg" range="500"/>
+    </SwappableProsthetic>
+  </Item>
+
+  <!--
+    The cannon: a variant of the vanilla Prototype Steam Cannon (flamerunique, Content/Items/Tools/tools.xml), named
+    after it (nameidentifier), built as the DLC builds its arm flamer from the flamer (flamerarm_flamer, DLC
+    Content/Items/Prosthetics/Prosthetics.xml): the same ClearAll list, the DLC's "Prosthetic Flamer" sprite and icon
+    (tinted with the arm by SpriteColor), its one-handed Holdable, its empty RequiredSkill (no skill check) and its
+    fuel-only Containable. BarrelPos 35,4 fits that sprite. The Containable takes weldingtoolfuel only, so the cannon
+    refuses an oxygen tank and its oxygen tank explosion never fires. The arm light's beam (Items/armlight.xml) is in
+    the Holdable, and the house Remove effect is in an ItemComponent of its own: flamerunique has none in 1.15.40.0,
+    and a variant child merges into the parent's child of the same name and index (IImplementsVariants.cs:72-125), so
+    a StatusEffect put in the RepairTool would replace the parent's first one. tests/check_xml.py checks that every
+    vanilla RepairTool status effect, the range 500, firedamage 20 and fireprobability 0 survive the merge.
+    It has its own description (descriptionidentifier; without it nameidentifier picks the vanilla one,
+    MapEntityPrefab.cs LoadDescription), and allowasextracargo="false" undoes the parent's "true", which would offer
+    the arm's cannon on its own in a server's extra cargo list (client ServerSettingsUI.cs:663-666).
+    Against the arm flamer: works underwater (no usablein="Air"), starts no fires (fireprobability 0), uses fuel at 10
+    against 25 (the fuel tank's Condition), burns 1.5 a tick against 1.25 but sets nobody burning.
+  -->
+  <Item identifier="steamcannonarm_cannon" variantof="flamerunique" nameidentifier="flamerunique" descriptionidentifier="steamcannonarm_cannon" hideinmenus="true" allowasextracargo="false" SpriteColor="230,170,140,255">
+    <ClearAll>
+      <PreferredContainer/>
+      <Deconstruct/>
+      <Fabricate/>
+      <Price/>
+      <Quality/>
+      <Upgrade/>
+      <SkillRequirementHint />
+    </ClearAll>
+    <InventoryIcon texture="%ModDir:Home &amp; Harbor Expansion%/Content/UI/InventoryIconAtlas.png" sheetelementsize="64,64" sheetindex="6,2"/>
+    <Sprite name="Prosthetic Flamer" texture="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/Prosthetics.png" sourcerect="287,208,145,58" origin="0.5,0.5"/>
+    <Holdable slots="RightHand,LeftHand" handle1="-35,16" handle2="-35,16" holdangle="-45" holdpos="50,-50" aimpos="20,-50">
+      <!-- the arm light's beam (Items/armlight.xml) -->
+      <LightComponent identifier="armlightbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false">
+        <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+      </LightComponent>
+    </Holdable>
+    <ItemContainer HideItems="true">
+      <Containable items="weldingtoolfuel" />
+    </ItemContainer>
+    <RepairTool BarrelPos="35,4">
+      <!-- clear skill requirement -->
+      <RequiredSkill />
+    </RepairTool>
+    <ItemComponent>
+      <StatusEffect type="OnNotContained" targettype="This">
+        <Remove />
+      </StatusEffect>
+    </ItemComponent>
+  </Item>
+</Items>

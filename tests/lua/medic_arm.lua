@@ -357,8 +357,9 @@ end
 -- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
 -- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in
 -- front's (Lua/armdepth.lua), the flare launcher's (Lua/flare.lua), the harness cap's (Lua/chest.lua), the
--- Mag-Lock leg's (Lua/maglock.lua) and the health key shortcut's (Lua/healthkey.lua, tested in
--- tests/lua/healthkey.lua), registered by the same init.lua.
+-- Mag-Lock leg's (Lua/maglock.lua), the health key shortcut's (Lua/healthkey.lua, tested in
+-- tests/lua/healthkey.lua) and the research step's (Lua/research.lua, tested in tests/lua/research.lua),
+-- registered by the same init.lua.
 local UTILITY_PART = {
     ["ProstheticsPlus.think"] = true, ["ProstheticsPlus.itemCreated"] = true,
     ["ProstheticsPlus.roundStart"] = true, ["ProstheticsPlus.roundEnd"] = true,
@@ -373,7 +374,8 @@ local UTILITY_PART = {
     ["ProstheticsPlus.mountContained"] = true, ["ProstheticsPlus.mountRemoved"] = true,
     ["ProstheticsPlus.mountSetModeBefore"] = true, ["ProstheticsPlus.mountSetModeAfter"] = true,
     ["ProstheticsPlus.mountListBefore"] = true, ["ProstheticsPlus.mountListAfter"] = true,
-    ["ProstheticsPlus.mountSlots"] = true,
+    ["ProstheticsPlus.mountSlots"] = true, ["ProstheticsPlus.mountSlotPlace"] = true,
+    ["ProstheticsPlus.mountFindGuard"] = true, ["ProstheticsPlus.mountFindOrder"] = true,
     ["ProstheticsPlus.armDepthThink"] = true, ["ProstheticsPlus.armDepthRoundStart"] = true,
     ["ProstheticsPlus.armDepthRoundEnd"] = true, ["ProstheticsPlus.armDepthStop"] = true,
     ["ProstheticsPlus.armDepthHeld"] = true,
@@ -394,6 +396,8 @@ local UTILITY_PART = {
     ["ProstheticsPlus.chestWearables"] = true, ["ProstheticsPlus.chestResetTalents"] = true,
     ["ProstheticsPlus.maglockImpact"] = true,
     ["ProstheticsPlus.healthKeyThink"] = true,
+    ["ProstheticsPlus.researchThink"] = true, ["ProstheticsPlus.researchRoundStart"] = true,
+    ["ProstheticsPlus.researchRoundEnd"] = true,
 }
 
 local function hook_count(event)
@@ -439,7 +443,7 @@ test("load on a client registers one think and says it is on", function()
     eq("think hooks", hook_count("think"), 2)
     check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
-    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.5): "), 1)
+    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.6): "), 1)
     -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), and arm quality its
     -- three types (Lua/quality.lua), before the wheel does.
     eq("types registered", table.concat(world.registered, " "),
@@ -1708,6 +1712,35 @@ test("a provider that answers nil leaves an arm-owned light its version-2 slice"
     eq("both lights on", tostring(arm.lights[1].IsOn) .. tostring(arm.lights[2].IsOn), "truetrue")
     eq("the provider not toggled", provider.toggles, 0)
 end)
+
+-- The arm light's own provider (Lua/armlight.lua) with this wheel, on an arm whose own LightComponents
+-- stand for its two glows: once the arm light has failed, or its state raises, the wheel keeps the
+-- provider's dimmed slice and never falls back to switching the arm's lights (light_entry, flip_lights).
+for _, case in ipairs({ "failed", "state raises" }) do
+    test("the arm light " .. case .. ": the slice stays dimmed and the wheel never flips the arm's glows", function()
+        local arm = wheel_world({ lights = true })
+        -- Worn as the arm light reads it (AL.worn: the wearer's inventory, its owner).
+        arm.ParentInventory = world.player.Inventory
+        world.player.Inventory.Owner = world.player
+        local AL = ProstheticsPlus.ArmLight
+        if case == "failed" then
+            AL.fail("test failure")
+        else
+            ProstheticsPlus.Battery.of = function() error("battery read broke", 0) end
+        end
+        open_wheel("left")
+        eq("the provider's slice, off", labels(), MEDIC_LABELS .. "|Light: off")
+        aim(4, 5)
+        world.drawn = {}
+        frame()
+        eq("dimmed: not available", drawn_texts(), "Light: off|not available")
+        release("left")
+        eq("the arm's lights untouched", tostring(arm.lights[1].IsOn) .. tostring(arm.lights[2].IsOn), "falsefalse")
+        eq("the arm light off", AL.enabled, false)
+        eq("one off line", logs_matching("[ProstheticsPlus] arm light off: "), 1)
+        eq("no provider failure noted by the wheel", logs_matching("light provider"), 0)
+    end)
+end
 
 test("providers are asked in name order and the first that answers wins", function()
     local arm = wheel_world()

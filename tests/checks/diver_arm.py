@@ -1,8 +1,8 @@
 """The Diver's Arm checks: the arm, its harpoon gun, diving knife, handheld sonar and flare launcher.
 
 On the shared engine, with the medic arms' arm and tool rules (``checks/medic_arm.py``);
-the arm light (no light of its own, the shared flashlight before the flare launcher, the tools'
-beams) is checked by ``checks/arm_light.py``:
+the arm light (the arm's glow in each forearm sprite, the shared flashlight before the flare
+launcher, the tools' beams) is checked by ``checks/arm_light.py``:
 
 * the arm (``diverarmprosthetic``), its wrist sonar sprites aside, passes the medic
   arms' arm check (one ItemContainer whose ``spawnwithid`` is its five tools in mode

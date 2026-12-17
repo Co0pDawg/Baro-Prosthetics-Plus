@@ -2,11 +2,19 @@
 
 The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
 
-* no arm (the utility arm override and the DLC's damaged variant merged onto it, both
+* every arm (the utility arm override and the DLC's damaged variant merged onto it, both
   medic arms, the Diver's Arm, the Security Arm, the five DLC weapon arm overrides of
-  ``checks/descendant_arms.py``) has a LightComponent or a
-  CustomInterface of its own: the old forearm light and its always-visible tick box
-  are gone;
+  ``checks/descendant_arms.py``, the Steam Cannon Arm) has no CustomInterface (the old
+  always-visible tick box is gone) and exactly one LightComponent per Wearable, the
+  glow it shows in the bare hand: a direct child of the Wearable's forearm sprite (its
+  first sprite on its own limb shown in every mode, ``medic_arm.forearm_sprites``),
+  equal to ``ARM_GLOW`` (``GLOW`` with ``allowingameediting="false"``: off,
+  ``InheritParentIsActive="false"``, no beam, no in-game editing panel), and no other
+  LightComponent anywhere in the arm but the Security Arm's gun beam (``GUN_BEAM_ARMS``:
+  exactly one, equal to ``GUN_BEAM``, directly under the item after both Wearables). The game puts a light nested in a Wearable sprite on
+  the limb the Wearable is worn on (Wearable.cs:484-495, 311-313, 342-344), so only the
+  worn side's light has a body to shine from; one per sprite, because the loader adds the
+  sprite's earlier lights to the item again for each further one (Wearable.cs:487-493);
 * each arm's flashlight is ``armflashlight``, its last tool but for the tools added
   after it (``AFTER_FLASHLIGHT``: the Diver's Arm's flare launcher, last so an arm
   saved before it keeps its mode numbers): its one ItemContainer's ``spawnwithid``
@@ -74,6 +82,7 @@ from checks.engine import (
     sprite_mode,
     split_list,
 )
+from checks.medic_arm import forearm_sprites
 from checks.quality import check_quality, undo_quality
 
 FLASHLIGHT_ID = "armflashlight"
@@ -97,6 +106,23 @@ GLOW = ET.fromstring(
     'InheritParentIsActive="false"/>'
 )
 PINNED_LIGHTS = {"beam": BEAM, "glow": GLOW}
+# The glow each arm carries in each Wearable's forearm sprite: GLOW, with no in-game editing
+# panel. LightColor is InGameEditable (LightComponent.cs), and a worn item with one shows a
+# panel (client Item.cs:1591, 1657, 1965, HasInGameEditableProperties, Item.cs:256-282)
+# unless each such component has allowingameediting="false" (ItemComponent.cs:264), as the
+# vanilla suits' lights and the chest implants' glows have. The tools' lights stay GLOW.
+ARM_GLOW = copy.deepcopy(GLOW)
+ARM_GLOW.set("allowingameediting", "false")
+# The Security Arm's gun beam (Lua/armlight.lua lights it while a mounted gun is out in the
+# arm's hand, with the gun's body as its ParentBody): BEAM by its own identifier, with no
+# in-game editing panel, directly under the item after both Wearables. A saved arm's lights
+# are matched to the item's LightComponents by name, in component order (Item.cs:4759-4805),
+# so an arm saved before it keeps its two glows and gets this one with its XML defaults.
+GUN_BEAM_ID = "armlightgunbeam"
+GUN_BEAM = copy.deepcopy(BEAM)
+GUN_BEAM.set("identifier", GUN_BEAM_ID)
+GUN_BEAM.set("allowingameediting", "false")
+GUN_BEAM_ARMS = ("securityarmprosthetic",)
 BEAM_RANGE_SHARE = 0.6
 DEFAULT_LIGHT_RANGE = "100"  # LightComponent.cs:43
 # Every arm and the item files' arm definitions it is checked on.
@@ -111,6 +137,7 @@ ARM_IDS = (
     "kinetichammerprosthetic",
     "armbladeprosthetic",
     "prosthetic_propulsionarm",
+    "steamcannonarmprosthetic",
 )
 UTILITY_ARM_ID = "utilityarmprosthetic"
 DAMAGED_ARM_ID = "utilityarmprosthetic_damaged"
@@ -124,6 +151,7 @@ BEAM_TOOLS = (
     "diverarm_flarelauncher",
     "flamerarm_flamer",
     "prosthetichmgarm_hmg",
+    "steamcannonarm_cannon",
 )
 # The tools that come after the flashlight, by arm: added later, after it, so an arm
 # saved before them keeps its mode numbers (Lua/core.lua's upgrade step adds them).
@@ -211,13 +239,62 @@ def light_ranges(item: ET.Element | None) -> list[float]:
     return out
 
 
-def check_no_arm_light(arm: ET.Element, label: str) -> Iterator[str]:
-    """Yield a problem for a light or a CustomInterface the arm itself carries."""
-    lights = sum(1 for e in arm.iter() if e.tag.lower() == "lightcomponent")
-    if lights:
+def glow_sprite(wearable: ET.Element) -> ET.Element | None:
+    """Return the Wearable sprite that holds the arm's glow: its first forearm sprite, or None."""
+    sprites = forearm_sprites(wearable)
+    return sprites[0] if sprites else None
+
+
+def undo_arm_glows(arm: ET.Element) -> None:
+    """Remove, in place, each pinned glow directly inside a Wearable's glow sprite.
+
+    For the comparisons of an arm with the DLC's or another arm's: only the two intended
+    lights go, so a light anywhere else, or one that is not the pinned glow, still shows
+    as a difference.
+    """
+    for wearable in children(arm, "Wearable"):
+        sprite = glow_sprite(wearable)
+        if sprite is None:
+            continue
+        for light in children(sprite, "LightComponent"):
+            if diff_elements(light, ARM_GLOW) is None:
+                sprite.remove(light)
+
+
+def check_arm_glow(arm: ET.Element, label: str) -> Iterator[str]:
+    """Yield the problems of the arm's own lights and a CustomInterface it carries."""
+    placed = 0
+    for position, wearable in enumerate(children(arm, "Wearable")):
+        sprite = glow_sprite(wearable)
+        if sprite is None:
+            yield (
+                f"{label}: Wearable[{position}] has no forearm sprite (on its limbtype, "
+                "shown in every mode) to hold the arm's glow"
+            )
+            continue
+        lights = children(sprite, "LightComponent")
+        placed += len(lights)
+        if len(lights) != 1:
+            yield (
+                f"{label}: Wearable[{position}] forearm sprite has {len(lights)} "
+                "LightComponent(s), want 1: the arm's glow in the bare hand (one per "
+                "sprite, Wearable.cs:487-493)"
+            )
+            continue
+        difference = diff_elements(lights[0], ARM_GLOW)
+        if difference is not None:
+            yield (
+                f"{label}: Wearable[{position}] forearm light is not the pinned glow: "
+                f"{difference}"
+            )
+    if (attr(arm, "identifier") or "").lower() in GUN_BEAM_ARMS:
+        yield from check_gun_beam(arm, label)
+        placed += sum(1 for child in arm if is_gun_beam(child))
+    total = sum(1 for e in arm.iter() if e.tag.lower() == "lightcomponent")
+    if total != placed:
         yield (
-            f"{label}: has {lights} LightComponent(s) of its own; the arm light is the "
-            "flashlight mode and the tools' beams"
+            f"{label}: {total - placed} LightComponent(s) outside the Wearables' forearm "
+            "sprites; the arm's own lights are its glows, one per Wearable"
         )
     interfaces = children(arm, "CustomInterface")
     if interfaces:
@@ -225,6 +302,39 @@ def check_no_arm_light(arm: ET.Element, label: str) -> Iterator[str]:
             f"{label}: has {len(interfaces)} CustomInterface(s); the arm shows no "
             "always-visible panel (the tool wheel switches the light)"
         )
+
+
+def is_gun_beam(element: ET.Element) -> bool:
+    """Tell whether an element is the Security Arm's gun beam (by its identifier)."""
+    return (
+        element.tag.lower() == "lightcomponent"
+        and (attr(element, "identifier") or "").lower() == GUN_BEAM_ID
+    )
+
+
+def check_gun_beam(arm: ET.Element, label: str) -> Iterator[str]:
+    """Yield the problems of the gun beam of an arm of ``GUN_BEAM_ARMS``."""
+    found = [e for e in arm.iter() if is_gun_beam(e)]
+    if len(found) != 1:
+        yield (
+            f"{label}: has {len(found)} gun beams (LightComponent identifier={GUN_BEAM_ID}), "
+            "want 1"
+        )
+        return
+    beam = found[0]
+    direct = list(arm)
+    if beam not in direct:
+        yield f"{label}: the gun beam is not directly under the item"
+        return
+    wearables = [i for i, child in enumerate(direct) if child.tag.lower() == "wearable"]
+    if wearables and direct.index(beam) < max(wearables):
+        yield (
+            f"{label}: the gun beam comes before a Wearable; it must come after both, so a "
+            "saved arm keeps its two glows (lights matched by name in order, Item.cs:4759-4805)"
+        )
+    difference = diff_elements(beam, GUN_BEAM)
+    if difference is not None:
+        yield f"{label}: the gun beam is not the pinned gun beam: {difference}"
 
 
 def check_last_tool(
@@ -564,7 +674,7 @@ def check_part(
             continue
         source, arm, _ = defined[arm_id]
         label = f"{source}: {arm_id}"
-        yield from check_no_arm_light(arm, label)
+        yield from check_arm_glow(arm, label)
         yield from check_last_tool(
             arm, label, AFTER_FLASHLIGHT.get(arm_id, ()), MODE0_SPRITES.get(arm_id, ())
         )
@@ -574,7 +684,7 @@ def check_part(
             except MergeError as err:
                 yield f"{label}: cannot merge {DAMAGED_ARM_ID} onto it: {err}"
             else:
-                yield from check_no_arm_light(damaged, f"{source}: {DAMAGED_ARM_ID} (merged)")
+                yield from check_arm_glow(damaged, f"{source}: {DAMAGED_ARM_ID} (merged)")
 
     if FLASHLIGHT_ID in defined:
         source, item, _ = defined[FLASHLIGHT_ID]

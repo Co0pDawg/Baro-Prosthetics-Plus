@@ -5,6 +5,8 @@ Each one gets the mod's **arm flashlight** as a new mode 2.
 The Flamer, HMG and Kinetic Hammer arms also get a **bare hand** in mode 0, so they no longer lock you into the weapon.
 The crude versions of these arms are not changed.
 
+Version 1.0.6 adds a new arm built from the Flamer Arm: the [Steam Cannon Arm Prosthetic](#steam-cannon-arm-prosthetic-106).
+
 ## What changed per arm
 
 - **Flamer Arm Prosthetic:** In the DLC the flamer is always out and the arm has no hand. Now the arm has a bare hand (mode 0), the flamer (mode 1) and the flashlight (mode 2). The forearm is cut at the wrist like the [Diver's Arm](Divers-Arm.md), and the hand is the DLC Armblade's hand. In flamer mode the hand is hidden, as in the DLC.
@@ -15,7 +17,7 @@ The crude versions of these arms are not changed.
 
 Every one of these arms also gets:
 
-- A **Quality** level. The recipe now asks for **Weapons 50**, so the fabricator can roll a higher [Quality](Quality.md). Anyone can still make it. With LuaCs the arm hands its level down to its weapon: the HMG gains the vanilla HMG's +10% firepower per level, and the kinetic hammer and the armblade the vanilla Diving Knife's +10% striking power per level, bonuses the DLC cleared, so up to +30% at Masterwork. The flamer and the propulsor have no quality stats.
+- A **Quality** level. The recipe now asks for **Weapons 50**, so the fabricator can roll a higher [Quality](Quality.md). Anyone can still make it. With LuaCs the arm hands its level down to its weapon: the HMG gains the vanilla HMG's +10% firepower per level, and the kinetic hammer and the armblade the vanilla Diving Knife's +10% striking power per level, bonuses the DLC cleared, so up to +30% at Masterwork. The hammer's phosphorus blast also gains +10% explosion damage per level (1.0.6). The flamer and the propulsor have no quality stats.
 - The [Arm Light](Arm-Light-and-Battery.md) (with LuaCs): a range-480 beam on the flamer and the HMG, and a range-200 glow on the kinetic hammer, the armblade and the propulsor.
 - The [Tool Wheel](Tool-Wheel.md), the automatic hand, and upgrades for arms already in a save (with LuaCs).
 
@@ -71,11 +73,38 @@ Take the battery out of the arm's flashlight before you deconstruct or sell the 
 | Recipe skill and quality | No skill, no quality | Weapons 50, Normal to Masterwork | Lets the fabricator roll arm quality, as on the mod's other arms |
 | HMG quality | Cleared on the arm's HMG | Gains +10% firepower per level, up to +30% at Masterwork (from the vanilla HMG; LuaCs) | Restores the vanilla weapon's quality bonus |
 | Kinetic Hammer and Armblade quality | Cleared | Gain +10% striking power per level, up to +30% at Masterwork (from the vanilla Diving Knife they are built on; LuaCs) | Restores the vanilla quality bonus |
+| Kinetic Hammer blast by quality (1.0.6) | None | +10% explosion damage per level, up to +30% at Masterwork; same radius (LuaCs) | A better hammer hits harder with phosphorus too, at the vanilla explosives' rate |
 | Flamer and Propulsor quality | No stats | No stats | The vanilla Flamer has no quality stats |
 | Left Armblade hand | No hand sprite in the bare-hand mode; the hand sprite set to blade mode | Hand in bare-hand and flashlight modes, hidden in blade mode, as on the right side | The left bare hand and the held flashlight need a visible hand |
 | HMG flashlight slot | One slot for a vanilla flashlight on the gun | Removed | The arm's flashlight mode replaces it |
 | Arm light | None | Beam on the flamer and HMG, glow on the hammer, armblade and propulsor (LuaCs) | Same arm light as the mod's other arms |
 | Price, ingredients, store, loot, deconstruct | DLC values | Unchanged | Keeps the DLC economy |
+
+## Steam Cannon Arm Prosthetic (1.0.6)
+
+A new arm: the Flamer Arm Prosthetic above, rebuilt around a vanilla **Prototype Steam Cannon**. It is a copy of this mod's Flamer Arm, tinted copper, with the same look, modes and flashlight. Only the weapon differs.
+
+| Mode 0 | Mode 1 | Mode 2 |
+|---|---|---|
+| Bare hand | Steam cannon (hand hidden) | Arm Flashlight |
+
+**How to get it:** craft it at a regular Fabricator in 20 seconds at Weapons 50, from one Flamer Arm Prosthetic and one Prototype Steam Cannon. It needs no research of its own (the Flamer Arm does). No store sells it and it never spawns as loot. Base price 1955 (the Flamer Arm's 1200 plus the steam cannon's 755). Deconstructing it (15 seconds) gives the Flamer Arm back; the steam cannon is lost. Take the battery out of the flashlight first.
+
+**The steam cannon** is the vanilla Prototype Steam Cannon held in one hand the way the DLC's arm flamer is held, with the flamer's look and no skill check. It keeps every vanilla effect of the steam cannon:
+
+| Stat | Arm flamer (DLC) | Arm steam cannon | Why |
+|---|---|---|---|
+| Underwater | Does not fire | Fires | The vanilla steam cannon works in water |
+| Damage per hit | 1.25 burn, and sets the target burning | 1.5 burn, no burning | The vanilla steam cannon's values |
+| Fires started | Yes, sometimes | Never | The vanilla steam cannon starts no fires |
+| Range | 500 | 500 | Same |
+| Fuel per use | 25 from a welding fuel tank | 10 from a welding fuel tank | The vanilla steam cannon's values |
+| Incendium fuel tank | Accepted | Accepted: 2 per use, 3.0 more burn and a 10% chance of a short stun | The vanilla steam cannon's values |
+| Oxygen tank | Not accepted | Not accepted | The arm takes welding fuel only, so the steam cannon's oxygen tank explosion cannot happen |
+
+**Quality** changes nothing on the steam cannon, as on the Flamer Arm: neither the vanilla steam cannon nor the flamer has quality stats.
+
+The arm light's beam sits on the steam cannon, as on the flamer. A new item, so no save needs an upgrade. **Not run in game.**
 
 ## Known limits and testing status
 
@@ -85,4 +114,4 @@ Take the battery out of the arm's flashlight before you deconstruct or sell the 
 - These five arms and their weapons are overrides of the DLC items: copies of the current DLC items with this mod's changes. A DLC update that changes these arms needs a mod update before it shows up. Another mod that overrides any of them conflicts with this one, and the mod higher in the load order wins. If another mod's arm wins with only one tool slot, the mod's Lua leaves that arm alone and says so in the console.
 - Removing the mod puts the arms back to the DLC versions. The arm flashlight and the battery in it are lost, so take the battery out first.
 
-Source: ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Lua/core.lua, ProstheticsPlus/Lua/autohand.lua, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Items/steamcannonarm.xml, ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Lua/core.lua, ProstheticsPlus/Lua/autohand.lua, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Texts/English.xml

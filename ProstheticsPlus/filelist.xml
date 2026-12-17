@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<contentpackage name="Prosthetics Plus" corepackage="false" modversion="1.0.5" steamworkshopid="3853019943" gameversion="1.15.40.0" altnames="Prosthetic Arms Plus,Utility Arm Plus,Medic Arm">
+<contentpackage name="Prosthetics Plus" corepackage="false" modversion="1.0.6" steamworkshopid="3853019943" gameversion="1.15.40.0" altnames="Prosthetic Arms Plus,Utility Arm Plus,Medic Arm">
+  <Dependency identifier="homeandharbor" steamappids="3714450" isoptional="false" order="Above" />
   <Item file="%ModDir%/Items/utilityarm.xml" />
   <Item file="%ModDir%/Items/medicarm.xml" />
   <Item file="%ModDir%/Items/diverarm.xml" />
   <Item file="%ModDir%/Items/securityarm.xml" />
   <Item file="%ModDir%/Items/descendantarms.xml" />
+  <Item file="%ModDir%/Items/steamcannonarm.xml" />
   <Item file="%ModDir%/Items/armlight.xml" />
   <Item file="%ModDir%/Items/eyes.xml" />
   <Item file="%ModDir%/Items/legs.xml" />
   <Item file="%ModDir%/Items/chest.xml" />
+  <TechnologyRecipeUnlock file="%ModDir%/Research/recipeunlocks.xml" />
+  <RandomEvents file="%ModDir%/Events/research.xml" />
   <Text file="%ModDir%/Texts/English.xml" />
 </contentpackage>

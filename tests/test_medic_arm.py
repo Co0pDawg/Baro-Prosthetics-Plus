@@ -42,8 +42,8 @@ ARM_PRICE = (
 ADV_PRICE = '<Price baseprice="1000" sold="false"/>'
 SKILL = '<RequiredSkill identifier="medical" level="50"/>'
 ARM_FAB = (
-    f'<Fabricate requiredtime="20">{SKILL}<RequiredItem identifier="plastic"/>'
-    "</Fabricate>"
+    f'<Fabricate requiredtime="20" requiresrecipe="true">{SKILL}'
+    '<RequiredItem identifier="plastic"/></Fabricate>'
 )
 ADV_FAB = (
     f'<Fabricate suitablefabricators="medicalfabricator" requiredtime="20">{SKILL}'
@@ -1069,6 +1069,14 @@ class AdvancedArmTest(unittest.TestCase):
         assert has(problems_for(bad), want)
         bad = swap(ADV_ARM, ' sold="false"', ' CanBeBought="false"')
         assert has(problems_for(bad), 'its Price needs sold="false"')
+
+    def test_the_base_arm_is_behind_research(self) -> None:
+        """The Medic Arm needs requiresrecipe (research.py GATES); the clean fixture's
+        advanced arm has none, so the drift check leaves the attribute out."""
+        bad = swap(ARM, ' requiresrecipe="true"', "")
+        want = 'medicarmprosthetic: needs requiresrecipe="true"; the cyberneticenhancement'
+        problems = problems_for(bad)
+        assert has(problems, want), problems
 
     def test_recipe_at_a_medical_fabricator_from_arm_and_gun(self) -> None:
         """Fabricator, ingredients and amounts are pinned; no requiresrecipe."""

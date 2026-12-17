@@ -39,8 +39,10 @@ Carried over from the Medic Arm checker, on the shared engine:
   scanner (exactly one StatusHUD drawn while worn, with no power setting; the Medic
   Arm has none): everything else is compared element by element, so the two arms
   cannot drift apart;
-* neither medic arm carries a light of its own; their last tool, the shared flashlight, and
-  the beams on their tools are the arm light's (``checks/arm_light.py``).
+* the Medic Arm's Fabricate has ``requiresrecipe`` (``checks/research.py`` ``GATES``
+  gates it), and the advanced arm, which follows it through its ingredient, has none;
+* the arm light's parts (each medic arm's glow in its forearm sprites, the shared flashlight
+  as the last tool, the lights on the tools) are checked by ``checks/arm_light.py``.
 """
 
 import copy
@@ -73,6 +75,7 @@ from checks.engine import (
     store_ids,
 )
 from checks.quality import check_quality
+from checks.research import check_gated_recipe
 
 ARM_ID = "medicarmprosthetic"
 ADV_ARM_ID = "medicarmprosthetic_advanced"
@@ -679,9 +682,9 @@ def strip_intended(arm: ET.Element) -> ET.Element:
     """Return a copy of an arm without the parts the two arms are meant to differ in.
 
     Removed: the identifier and tint attributes, every Price and StatusHUD, the
-    Fabricate's fabricators and RequiredItems, the Deconstruct's Items and the
-    ItemContainer's ``spawnwithid``. check_advanced_arm and check_scanner pin each of
-    those on its own.
+    Fabricate's fabricators, ``requiresrecipe`` and RequiredItems, the Deconstruct's
+    Items and the ItemContainer's ``spawnwithid``. check_advanced_arm,
+    check_gated_recipe and check_scanner pin each of those on its own.
     """
     out = copy.deepcopy(arm)
     remove_attributes(out, "identifier", *TINT_ATTRIBUTES)
@@ -690,7 +693,7 @@ def strip_intended(arm: ET.Element) -> ET.Element:
         if tag in ("price", SCANNER):
             out.remove(child)
         elif tag == "fabricate":
-            remove_attributes(child, "suitablefabricators")
+            remove_attributes(child, "suitablefabricators", "requiresrecipe")
             for entry in children(child, "RequiredItem"):
                 child.remove(entry)
         elif tag == "deconstruct":
@@ -842,6 +845,8 @@ def check_part(
             source, arm, _ = defined[arm_id]
             yield from check_arm(arm, f"{source}: {arm_id}", tools)
             yield from check_scanner(arm, f"{source}: {arm_id}", arm_id == ADV_ARM_ID)
+            if arm_id == ARM_ID:
+                yield from check_gated_recipe(arm, arm_id, f"{source}: {arm_id}")
 
     try:
         advanced_gun = resolve_item(ADV_PARENT, index.items)

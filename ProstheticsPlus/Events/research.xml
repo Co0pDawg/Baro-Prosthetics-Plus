@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Prosthetics Plus research event (1.0.6). Lua/research.lua starts it once a round, in a campaign, where the game is
+  authoritative, so a campaign that finished one of the three gating researches before 1.0.6 learns its recipes
+  (Research/recipeunlocks.xml unlocks them only when the research finishes). It is in no event set and its
+  commonness is 0, so the game never picks it on its own. It shows nothing and logs nothing.
+  One side effect: at an outpost the game adds each finished event's id to that outpost's saved event history
+  (EventManager.cs:1019-1024), so this one takes one of its 20 places (:53, :551-553). The history only makes a past
+  event less likely to come again there (:572).
+  1. TagAction tags the Team1 player (players only; a downed one counts too). Criteria "player" tags through a
+     predicate (TagAction.cs:129-135, 409-424), so the action keeps looking each update until a player is there
+     (TagAction.cs:533-541) instead of giving up on an empty crew. One tagged player is enough: UnlockRecipe works
+     per team.
+  2. Three CheckTechnologyActions in a row (the Home & Harbor plugin's action, as in its OutpostEvents.xml), one per
+     research: Sterile Facilities, Cybernetic Enhancement, Combat Cybernetics. Each is an action of the event itself,
+     not nested in another's Success, and none has a Failure: a check that fails without one counts as finished
+     (BinaryOptionAction.DetermineFinished), so the event goes on to the next. A campaign with only one of the
+     researches still gets that one's recipes.
+  3. In each Success, a StatusEffect on the tagged player unlocks that research's recipes for the player's team
+     (StatusEffect unlockrecipe, a comma list, StatusEffect.cs:1139-1142, as the vanilla blueprints use it).
+     GameSession.UnlockRecipe adds to a set and notifies only when the recipe is new, so running it every round
+     unlocks nothing after the first time.
+  tests/checks/research.py checks it against GATES, the one table of the gates. Read from the source, not run in game.
+-->
+<Randomevents>
+  <EventPrefabs>
+    <ScriptedEvent identifier="prostheticsplus_research" commonness="0">
+      <TagAction criteria="player" team="Team1" tag="prostheticsplus_researchplayer" IgnoreIncapacitatedCharacters="false" />
+      <CheckTechnologyAction TechnologyIdentifier="sterilefacilities">
+        <Success>
+          <StatusEffectAction targettag="prostheticsplus_researchplayer">
+            <StatusEffect target="Character" unlockrecipe="chestimplant_regenerator,chestimplant_immunoenhancer" />
+          </StatusEffectAction>
+        </Success>
+      </CheckTechnologyAction>
+      <CheckTechnologyAction TechnologyIdentifier="cyberneticenhancement">
+        <Success>
+          <StatusEffectAction targettag="prostheticsplus_researchplayer">
+            <StatusEffect target="Character" unlockrecipe="medicarmprosthetic" />
+          </StatusEffectAction>
+        </Success>
+      </CheckTechnologyAction>
+      <CheckTechnologyAction TechnologyIdentifier="combatimplants">
+        <Success>
+          <StatusEffectAction targettag="prostheticsplus_researchplayer">
+            <StatusEffect target="Character" unlockrecipe="securityarmprosthetic" />
+          </StatusEffectAction>
+        </Success>
+      </CheckTechnologyAction>
+    </ScriptedEvent>
+  </EventPrefabs>
+</Randomevents>

@@ -28,6 +28,13 @@ update or retire.
   with the new `steamworkshopid` (`PublishTab.cs:590-596`), and sets `gameversion` to the running game
   (`ContentManagement/ContentPackage/ModProject.cs:225-255`). So copy back only the `steamworkshopid`
   attribute, never the whole file.
+- **The DLC dependency stays.** The repo's filelist declares Home & Harbor as a dependency
+  (`<Dependency identifier="homeandharbor" steamappids="3714450" isoptional="false" order="Above" />`), because
+  `Research/recipeunlocks.xml` is a content type of the DLC's plugin; without it the game refuses the whole
+  package (`DynamicallyLoadedFile.cs:56-80`). The publish button writes it back in its own form
+  (`ModProject.cs:110`, `:247`, `ContentPackage.cs:158-167`), and a Workshop install replaces only the
+  filelist's attributes, not its elements (`Steam/Workshop.cs:493-506`), so subscribers get it too.
+  `tests/check_xml.py` (check 9) fails when it is missing, optional, names another app id or has another order.
 
 ### The old names (`altnames`)
 
@@ -96,11 +103,14 @@ description says it is required.
    so it should already be listed. Subscribe on Steam only if it is missing (the owner can see Hidden
    items). Enable the Workshop copy.
 3. Start a round and check the console shows `[ProstheticsPlus] auto hand on`,
-   `[ProstheticsPlus] arm saw surgery on (v1.0.5): ...`, `[ProstheticsPlus] weapon mount on`,
+   `[ProstheticsPlus] arm saw surgery on (v1.0.6): ...`, `[ProstheticsPlus] weapon mount on`,
    `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v4): ...` and
-   `[ProstheticsPlus] loaded (v1.0.5)`, with no `arm light off` line; that a Utility Arm cycles through
-   seven modes and its description lists six tools, that a Medic Arm and a Diver's Arm each cycle
-   through five, and that a Security Arm with nothing mounted cycles through three. The mod list shows one entry, **Prosthetics Plus**.
+   `[ProstheticsPlus] research step on (v1.0.6): ...`,
+   `[ProstheticsPlus] loaded (v1.0.6)`, with no `arm light off`, `research step off` or `mount order off` line; that a Utility Arm cycles through
+   seven modes and its description lists six tools, that a Medic Arm cycles
+   through five and a Diver's Arm through six, that a Security Arm with nothing mounted cycles through three,
+   and with a revolver mounted through four, the revolver before the flashlight. The mod list shows one entry, **Prosthetics Plus**,
+   above **Home & Harbor**, and the console has no `Invalid content type` line and no error naming a dependency of Prosthetics Plus.
 4. Disable the Workshop copy and enable the LocalMods copy again for development.
 
 ## 6. Switch to Public
