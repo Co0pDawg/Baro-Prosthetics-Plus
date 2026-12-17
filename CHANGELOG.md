@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.5 (unreleased)
+
+For Barotrauma 1.15.40.0, which changed two items this mod builds on. **Not run in game.**
+
+- **The medic arms' bone saw amputates again** (`medicarm_bonesaw`, both arms). Game 1.15.40.0 moved the vanilla bone saw's treatment effects from its MeleeWeapon to an ItemComponent. The arm saw had an ItemComponent of its own, with the effect that removes the saw when it is outside an arm, and the game merged that into the vanilla one by index: the amputation effect stopped being a treatment, so strokes hurt the patient but never took the limb off. The effect now sits in the saw's MeleeWeapon.
+- **Kinetic Hammer:** bots may use the hammer with no phosphorus in it, as the DLC's own hammer now lets them (`usablewhenempty`).
+- **No upgrade step:** a saved arm's saw and hammer are built from the current item definition when the save loads.
+- **Needs Barotrauma 1.15.40.0 or newer.** On an older version the arm saw does not amputate, because there the vanilla saw's effects are still in the MeleeWeapon.
+- `tests/check_xml.py` now fails when any item's Remove effect merges into one of its parent's effects, or when the vanilla saw's effects do not all survive in the arm's saw.
+
 ## 1.0.4 (unreleased)
 
 For Barotrauma 1.15.38.1. Six new craft-only items: no store sells them, none spawns as loot, none needs research, only the Mag-Lock leg's hold on the deck needs LuaCs. One existing item change: the arm light's glow on the Utility Arm's screwdriver and wrench (below). **Not run in game**, but for the four medical implants' effects: on 2026-12-13 (single player, build 6d4a6d0, spawned) the Regenerator, the Immuno-Enhancer, the Infuser and the Panacea Weave treated the afflictions as described, with no fault found; not their crafting, deconstruction or throat port position, nor multiplayer. The same day the Omni-Peepers were worn in a single-player campaign and worked, and the glow showed on a Utility Arm's screwdriver and wrench. Every copied number is read from the installed game by `tests/check_xml.py` (`tests/checks/eyes.py`, `tests/checks/chest.py`, `tests/checks/legs.py`); TESTING.md rows E9-E13, C9-C20 and G8-G15.

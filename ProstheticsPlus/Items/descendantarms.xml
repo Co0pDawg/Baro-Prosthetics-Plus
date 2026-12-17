@@ -440,7 +440,7 @@
       <MeleeWeapon slots="RightHand,LeftHand" aimpos="40,20" handle1="-20,-5"
                    EquipRotationDegrees="-90" EquipRotationDuration="0.05"
                    reload="1.2" range="90" aimangle="45" holdangle="0" msg="ItemMsgPickUpSelect"
-                   CombatPriority="40" preferredcontaineditems="phosphorus">
+                   CombatPriority="40" preferredcontaineditems="phosphorus" usablewhenempty="true">
         <Attack targetimpulse="20" itemdamage="20" structuredamage="20" severlimbsprobability="0.1" structuresoundtype="StructureBlunt" penetration="0.5">
           <Affliction identifier="blunttrauma" strength="30" />
           <Affliction identifier="stun" strength="1.0" />

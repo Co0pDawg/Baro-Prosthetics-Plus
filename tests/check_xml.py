@@ -111,6 +111,7 @@ from checks.engine import (  # noqa: F401  (re-exported for the tests)
     attr,
     build_game_index,
     check_paths,
+    check_remove_collisions,
     children,
     diff_elements,
     grip_point,
@@ -356,6 +357,22 @@ def check_bundle(filelist: ET.Element) -> Iterator[str]:
             yield f'filelist.xml: does not register <{tag} file="{file}">'
 
 
+def check_variant_effects(
+    item: ET.Element, label: str, index: GameIndex
+) -> Iterator[str]:
+    """Yield a problem where a variant of a game item overwrites a parent's effect."""
+    parent = attr(item, "variantof")
+    if parent is None:
+        return
+    try:
+        base = resolve_item(parent, index.items)
+    except MergeError as err:
+        yield f"{label}: cannot reproduce the {parent} merge: {err}"
+        return
+    if base is not None:
+        yield from check_remove_collisions(base, item, label)
+
+
 def check_items(
     roots: Sequence[tuple[str, ET.Element]],
     game_dir: Path,
@@ -404,6 +421,7 @@ def check_items(
         base = attr(item, "variantof")
         if base is not None and base.lower() not in known:
             yield f"{source}: {identifier}: variantof base {base} does not exist"
+        yield from check_variant_effects(item, f"{source}: {identifier}", index)
         for container in children(item, "ItemContainer"):
             for spawn in split_list(attr(container, "spawnwithid")):
                 if spawn not in known:

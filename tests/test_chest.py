@@ -1018,10 +1018,10 @@ class PackageTest(unittest.TestCase):
                     assert phrase in text, (identifier, phrase)
 
     def test_filelist(self) -> None:
-        """chest.xml is registered, the Workshop id is unchanged, the version is 1.0.4."""
+        """chest.xml is registered, the Workshop id is unchanged, the version is 1.0.5."""
         filelist = engine.parse_xml(PACKAGE / "filelist.xml")
         assert filelist.get("steamworkshopid") == WORKSHOP_ID
-        assert filelist.get("modversion") == "1.0.4"
+        assert filelist.get("modversion") == "1.0.5"
         files = [(e.tag, e.get("file")) for e in filelist]
         assert ("Item", "%ModDir%/Items/chest.xml") in files
         assert ("Item", "%ModDir%/Items/chest.xml") in check_xml.REGISTERED_FILES

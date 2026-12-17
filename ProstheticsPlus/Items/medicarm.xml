@@ -184,9 +184,14 @@
   </Item>
 
   <!--
-    Mode 1: the arm's bone saw. A variant of the vanilla bonesaw (Content/Items/Jobgear/prosthetics.xml:120), so it
-    keeps UseInHealthInterface, RequireAmputableLimb, RequireAimToUse and the MeleeWeapon with its OnTreatment
-    amputation effects (a variant element with attributes merges into the parent's and keeps its children).
+    Mode 1: the arm's bone saw. A variant of the vanilla bonesaw (Content/Items/Jobgear/prosthetics.xml:135), so it
+    keeps UseInHealthInterface, RequireAmputableLimb, RequireAimToUse and the OnTreatment amputation effects (a
+    variant element with attributes merges into the parent's and keeps its children).
+    Its OnNotContained effect sits in the MeleeWeapon, not in an <ItemComponent> like the other tools': since game
+    1.15.40.0 the vanilla saw keeps its treatment effects in an <ItemComponent>, and a second one here would merge
+    into it by index and turn its first effect, the amputation, into this one. The vanilla MeleeWeapon has no
+    StatusEffect of its own, so this one is added. Which component holds it does not matter to the game
+    (Item.ApplyStatusEffects runs the effects of every component, Item.cs:2900).
     Only the MeleeWeapon's slots change: the vanilla "RightHand,LeftHand,Any" loses Any.
     Held like the arm blade's extended blade, armblade_blade (DLC Prosthetics.xml:283-300, merged onto divingknife):
     the same aimpos, holdangle, aimangle and pop-out (EquipRotationDegrees/Duration), and controlpose="false" (the
@@ -223,12 +228,10 @@
     <MeleeWeapon slots="RightHand,LeftHand" controlpose="false" aimpos="40,20" handle1="-6.88,-0.83" handle2="-6.88,-0.83" holdangle="0" aimangle="20" EquipRotationDegrees="-90" EquipRotationDuration="0.05">
       <!-- the arm light's glow (Items/armlight.xml) -->
       <LightComponent identifier="armlightbeam" range="200" lightcolor="0.5,0.5,0.5,1.0" directional="false" IsOn="false" InheritParentIsActive="false"/>
-    </MeleeWeapon>
-    <ItemComponent>
       <StatusEffect type="OnNotContained" targettype="This" delay="1">
         <Remove />
       </StatusEffect>
-    </ItemComponent>
+    </MeleeWeapon>
   </Item>
 
   <!--

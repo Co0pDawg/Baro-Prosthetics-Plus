@@ -577,16 +577,54 @@ def grip_point(item: ET.Element, component: ET.Element) -> tuple[float, float] |
 
 
 def has_remove_on_not_contained(item: ET.Element) -> bool:
-    """Tell whether an item removes itself when it is not in a container."""
-    for component in children(item, "ItemComponent"):
+    """Tell whether an item removes itself when it is not in a container.
+
+    Any component may hold the effect: Item.ApplyStatusEffects runs the effects of every
+    one (Item.cs:2900). An effect that also does something else does not count: a variant's
+    effect that merged into one of its parent's by index, which breaks the parent's.
+    """
+    for component in item:
         for effect in children(component, "StatusEffect"):
             if (attr(effect, "type") or "").lower() != "onnotcontained":
                 continue
             if (attr(effect, "targettype") or "").lower() != "this":
                 continue
-            if children(effect, "Remove"):
+            if [child.tag.lower() for child in effect] == ["remove"]:
                 return True
     return False
+
+
+def check_remove_collisions(
+    base: ET.Element, variant: ET.Element, label: str
+) -> Iterator[str]:
+    """Yield a problem for each Remove effect that merges into one of the parent's.
+
+    The game matches a variant's children to its parent's by name and index, so a
+    <Remove/> effect meant as an addition overwrites the trigger of a parent effect at
+    the same place (Barotrauma 1.15.40.0 did this to the medic arms' bone saw).
+
+    Args:
+        base: The parent item, its own variant chain merged.
+        variant: The variant item as the mod defines it.
+        label: How to name the variant in messages.
+    """
+    seen: dict[str, int] = {}
+    for component in variant:
+        tag = component.tag.lower()
+        position = seen.get(tag, 0)
+        seen[tag] = position + 1
+        parents = children(base, component.tag)
+        if position >= len(parents):
+            continue
+        parent_effects = children(parents[position], "StatusEffect")
+        for number, effect in enumerate(children(component, "StatusEffect")):
+            if children(effect, "Remove") and number < len(parent_effects):
+                yield (
+                    f"{label}: the <Remove/> StatusEffect in <{component.tag}> merges "
+                    f"into the parent's StatusEffect[{number}] "
+                    f"({attr(parent_effects[number], 'type')}) there and breaks it; "
+                    "put it in a component where the parent has no such effect"
+                )
 
 
 def check_grip(merged: ET.Element, holdable: ET.Element, label: str) -> Iterator[str]:
