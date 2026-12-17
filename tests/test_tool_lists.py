@@ -344,10 +344,20 @@ class WheelNameTest(unittest.TestCase):
     """Every arm's modes have wheel names; the preview draws the medic arms' tools."""
 
     def test_every_mode_is_named(self) -> None:
-        """Each arm has exactly mode1..modeN for its N tools, its flashlight's a Flashlight."""
+        """Each arm has exactly mode1..modeN for its N tools, its flashlight's a Flashlight.
+
+        But the Security Arm: its tools before the flashlight only. With a weapon mounted
+        its mode 2 is the weapon and mode 3 the flashlight (Lua/mount.lua), so those modes
+        keep the tool's own name on the wheel (checks/security_arm.py check_texts).
+        """
         arm_tools, _, _ = lua_lists(read_sources())
         names = wheel_names(ET.parse(TEXTS).getroot())
         for arm, tools in arm_tools.items():
+            if arm == "securityarmprosthetic":
+                keys = [key for key in names if key.startswith(f"armwheel.{arm}.mode")]
+                assert keys == [f"armwheel.{arm}.mode1"], (arm, keys)
+                assert tools.index("armflashlight") == 1, (arm, tools)
+                continue
             count = len(tools)
             modes = [names.get(f"armwheel.{arm}.mode{n}") for n in range(1, count + 1)]
             assert None not in modes, (arm, modes)

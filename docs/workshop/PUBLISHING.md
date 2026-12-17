@@ -106,9 +106,10 @@ description says it is required.
    `[ProstheticsPlus] arm saw surgery on (v1.0.6): ...`, `[ProstheticsPlus] weapon mount on`,
    `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v4): ...` and
    `[ProstheticsPlus] research step on (v1.0.6): ...`,
-   `[ProstheticsPlus] loaded (v1.0.6)`, with no `arm light off` or `research step off` line; that a Utility Arm cycles through
+   `[ProstheticsPlus] loaded (v1.0.6)`, with no `arm light off`, `research step off` or `mount order off` line; that a Utility Arm cycles through
    seven modes and its description lists six tools, that a Medic Arm cycles
-   through five and a Diver's Arm through six, and that a Security Arm with nothing mounted cycles through three. The mod list shows one entry, **Prosthetics Plus**,
+   through five and a Diver's Arm through six, that a Security Arm with nothing mounted cycles through three,
+   and with a revolver mounted through four, the revolver before the flashlight. The mod list shows one entry, **Prosthetics Plus**,
    above **Home & Harbor**, and the console has no `Invalid content type` line and no error naming a dependency of Prosthetics Plus.
 4. Disable the Workshop copy and enable the LocalMods copy again for development.
 

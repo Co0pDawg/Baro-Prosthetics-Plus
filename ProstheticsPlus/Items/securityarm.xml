@@ -3,8 +3,10 @@
   <!--
     Security Arm. A new item (no override), built as medicarmprosthetic is (Items/medicarm.xml): the arm blade's item
     sprite, icon, forearm and hand sprites (DLC Prosthetics.xml:233-282), tinted pale red so the arms tell apart.
-    Modes: 0 bare hand, 1 stun baton (securityarm_stunbaton below), 2 flashlight (the shared armflashlight,
-    Items/armlight.xml), and 3 the mounted weapon while one is mounted. With LuaCs a saved arm without the flashlight
+    Modes: 0 bare hand, 1 stun baton (securityarm_stunbaton below), then the mounted weapon while one is mounted, then
+    the flashlight (the shared armflashlight, Items/armlight.xml): 2 flashlight with no weapon, 2 weapon and 3
+    flashlight with one. The slots keep their order (baton, flashlight, mount); with LuaCs, Lua/mount.lua puts the
+    arm's tool list in this order. Without LuaCs the game lists the tools in slot order. With LuaCs a saved arm without the flashlight
     gets it from the upgrade step (Lua/core.lua) in its own slot. The hand shows in every mode and holds the
     tool. No PreferredContainer has a spawnprobability, so it never spawns as loot. Base price: the Medic Arm's 700
     plus the stun baton's 200.
@@ -16,16 +18,20 @@
     store entry (DLC Prosthetics.xml:621-625, the same base price 900): from reputation 40, two in stock, so a
     campaign without the research or without Lua can still buy one.
     The arm light (Lua/armlight.lua): the stun baton carries a glow, and each Wearable's forearm sprite holds the
-    arm's own glow, lit in the bare hand, fed by the flashlight's battery. A mounted weapon gets no light: with it
-    out in the hand, the arm stays dark too.
+    arm's own glow, lit in the bare hand, fed by the flashlight's battery. A mounted gun out in the hand lights the
+    arm's gun beam (the LightComponent "armlightgunbeam" after the Wearables, the aimed tools' beam), which Lua
+    places on the gun's body (its ParentBody), so it follows the aim. A mounted melee weapon swings, so the arm's
+    glow is lit instead. The gun beam comes after both Wearables because a saved arm's lights are matched to the
+    item's LightComponents by name in component order (Item.cs:4759-4805): a save that holds only the two glows
+    then loads them into the glows, and the beam keeps its XML values.
 
     The weapon mount: the container's SubContainer slot (index 2, after the two built-in slots), which takes one
     of the listed one-handed weapons by identifier (allowvariants="false": a variant such as the arm blade's blade
     or the Diver's Arm's knife is refused, RelatedItem.cs:172-194). It is a slot of the same ItemContainer, because
     the arm stows and takes its tools only through its first container's inventory (SwappableProsthetic.cs:383, 425)
     while it lists every contained item (Item.cs:1153-1177). A mounted weapon is contained, so the arm lists it after
-    the built-in tools (slot order) as mode 3. Its own ammo or battery is inside the weapon, not the arm, and never a
-    mode (ContainedItems is not recursive).
+    the built-in tools (slot order), and Lua/mount.lua then moves the flashlight after it. Its own ammo or battery is
+    inside the weapon, not the arm, and never a mode (ContainedItems is not recursive).
     Without LuaCs the container is unreachable (drawinventory and allowdraganddrop false, as every arm of the
     package), so nothing can be mounted and the arm is a two-tool arm. With LuaCs, Lua/mount.lua opens it at runtime,
     hides the two built-in slots, and does what the game does not on its own when a weapon goes in or comes out.
@@ -107,6 +113,10 @@
     <SwappableProsthetic>
       <SwapSound file="%ModDir:Home &amp; Harbor Expansion%/Content/Items/Prosthetics/OTHER_prostheticToolSwitch.ogg" range="500"/>
     </SwappableProsthetic>
+    <!-- the arm light's beam on a mounted gun (Lua/armlight.lua sets its ParentBody to the gun's body); after the Wearables -->
+    <LightComponent identifier="armlightgunbeam" range="480" lightcolor="0.5,0.5,0.5,1.0" directional="true" IsOn="false" InheritParentIsActive="false" allowingameediting="false">
+      <LightTexture texture="Content/Lights/lightcone.png" origin="0.0, 0.5" size="1.0,1.0"/>
+    </LightComponent>
   </Item>
 
   <!--

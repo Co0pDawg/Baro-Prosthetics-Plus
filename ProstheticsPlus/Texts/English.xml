@@ -58,7 +58,6 @@
   <entityname.securityarm_stunbaton>Security Arm (Stun Baton)</entityname.securityarm_stunbaton>
   <entitydescription.securityarm_stunbaton>The built-in stun baton of a security arm prosthetic. Runs on a battery cell.</entitydescription.securityarm_stunbaton>
   <armwheel.securityarmprosthetic.mode1>Stun Baton</armwheel.securityarmprosthetic.mode1>
-  <armwheel.securityarmprosthetic.mode2>Flashlight</armwheel.securityarmprosthetic.mode2>
   <armwheel.flamerarmprosthetic.mode1>Flamer</armwheel.flamerarmprosthetic.mode1>
   <armwheel.flamerarmprosthetic.mode2>Flashlight</armwheel.flamerarmprosthetic.mode2>
   <armwheel.prosthetichmgarm.mode1>HMG</armwheel.prosthetichmgarm.mode1>

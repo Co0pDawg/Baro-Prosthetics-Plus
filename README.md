@@ -41,7 +41,7 @@ The full feature list is in [docs/reference.md](docs/reference.md).
 | **Medic Arm** (new) | 0 bare hand, 1 **bone saw**, 2 **syringe gun**, 3 **medicine pouch**, 4 **flashlight** |
 | **Advanced Medic Arm** (new) | 0 bare hand, 1 **bone saw**, 2 **advanced syringe gun**, 3 **medicine pouch**, 4 **flashlight** |
 | **Diver's Arm** (new) | 0 bare hand, 1 **harpoon gun**, 2 **diving knife**, 3 **wrist sonar**, 4 **flashlight**, 5 **flare launcher** |
-| **Security Arm** (new) | 0 bare hand, 1 **stun baton**, 2 **flashlight**, 3 **a mounted one-handed weapon** (with LuaCs, while one is mounted) |
+| **Security Arm** (new) | 0 bare hand, 1 **stun baton**, 2 **flashlight**; with LuaCs and a one-handed weapon mounted: 2 **the weapon**, 3 **flashlight** |
 | **Flamer Arm**, **HMG Arm**, **Kinetic Hammer** (the DLC's, changed by this mod) | 0 **bare hand**, 1 the arm's weapon, 2 **flashlight** (see [Descendant arms](docs/reference.md#descendant-arms)) |
 | **Armblade**, **Propulsion Arm** (the DLC's, changed by this mod) | 0 bare hand, 1 armblade or propulsor, 2 **flashlight** |
 | **Steam Cannon Arm Prosthetic** (new) | 0 **bare hand**, 1 **steam cannon**, 2 **flashlight** |
@@ -51,7 +51,7 @@ The full feature list is in [docs/reference.md](docs/reference.md).
 
 - The Lua logic has offline tests (plain Lua against stub game globals), and Python checks compare the XML with your game install.
 - In game (single player, Barotrauma 1.15.38.1, version 1.0.3, 2026-12-10): the changed Flamer, HMG, Kinetic Hammer, Armblade and Propulsion arms, the three armor and harness chest implants, the flare launcher, the tool wheel, the automatic hand and the arm light were run with no fault found. On 2026-12-13 the four medical implants' effects were run in single player with no fault found.
-- Not yet run in game: the Ocular Omni-Peepers, the Mag-Lock Cybernetic Leg, the 1.0.4 health key shortcut, the 1.0.6 Steam Cannon Arm Prosthetic, the 1.0.6 research gates (Medic Arm, Security Arm, Regenerator, Immuno-Enhancer), their store sales and the Lua research step, and several other parts listed in [docs/reference.md](docs/reference.md#tested-in-game).
+- Not yet run in game: the Ocular Omni-Peepers, the Mag-Lock Cybernetic Leg, the 1.0.4 health key shortcut, the 1.0.6 Steam Cannon Arm Prosthetic, the 1.0.6 research gates (Medic Arm, Security Arm, Regenerator, Immuno-Enhancer), their store sales and the Lua research step, the 1.0.6 Security Arm weapon order and gun beam, and several other parts listed in [docs/reference.md](docs/reference.md#tested-in-game).
 - Multiplayer has not been played.
 - The in-game check list is [TESTING.md](TESTING.md).
 

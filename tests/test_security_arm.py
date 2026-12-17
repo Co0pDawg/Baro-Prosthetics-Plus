@@ -200,15 +200,19 @@ class OwnRuleTest(unittest.TestCase):
         assert has(problems, "SwappableProsthetic sets ForceMode")
 
     def test_texts(self) -> None:
-        """Names, descriptions and modes 1 and 2; no mode 3 name."""
+        """Names, descriptions and mode 1; no mode 2 or 3 name (the weapon or the flashlight)."""
+        assert f"armwheel.{ARM}.mode2" not in TEXT_KEYS
         keys = set(TEXT_KEYS)
-        keys.discard(f"armwheel.{ARM}.mode2")
+        keys.discard(f"armwheel.{ARM}.mode1")
         keys.discard(f"entitydescription.{BATON}")
         problems = own_problems(item(ARM), keys)
-        assert has(problems, f"no armwheel.{ARM}.mode2 text")
+        assert has(problems, f"no armwheel.{ARM}.mode1 text")
         assert has(problems, f"no entitydescription.{BATON} text")
-        keys = set(TEXT_KEYS) | {f"armwheel.{ARM}.mode3"}
-        assert has(own_problems(item(ARM), keys), "instead of the weapon's own name")
+        for mode in (2, 3):
+            keys = set(TEXT_KEYS) | {f"armwheel.{ARM}.mode{mode}"}
+            problems = own_problems(item(ARM), keys)
+            assert has(problems, f"armwheel.{ARM}.mode{mode} is set"), problems
+            assert has(problems, "the wheel must show the tool's own name"), problems
 
 
 @unittest.skipUnless((GAME_DIR / "Content").is_dir(), "Barotrauma is not installed")
@@ -265,6 +269,26 @@ class InstalledGameTest(unittest.TestCase):
         ids = ("handcuffs",)
         problems = list(security_arm.check_mount_list(self.index, label, ids))
         assert problems, problems
+
+    def test_the_gun_list_is_the_mount_guns(self) -> None:
+        """AL.MOUNT_GUNS holds exactly the mount's RangedWeapons; the rest are melee."""
+        source = (PACKAGE / "Lua" / "armlight.lua").read_text(encoding="utf-8")
+        assert not list(security_arm.check_gun_list(self.index, LABEL, source))
+        listed = security_arm.lua_table_keys(source, security_arm.GUN_TABLE)
+        assert listed == [
+            "revolver", "stungun", "machinepistol", "alienpistol", "glooplobber"
+        ], listed
+        missing = source.replace("glooplobber = true,", "")
+        problems = list(security_arm.check_gun_list(self.index, LABEL, missing))
+        assert has(problems, "want the mount's guns"), problems
+        knife = source.replace("revolver = true,", "revolver = true, divingknife = true,")
+        problems = list(security_arm.check_gun_list(self.index, LABEL, knife))
+        assert has(problems, "want the mount's guns"), problems
+        gone = source.replace("AL.MOUNT_GUNS = {", "AL.GUNS = {")
+        problems = list(security_arm.check_gun_list(self.index, LABEL, gone))
+        assert has(problems, "has no AL.MOUNT_GUNS table"), problems
+        problems = list(security_arm.check_gun_list(self.index, LABEL, source, ("handcuffs",)))
+        assert has(problems, "neither a RangedWeapon nor a MeleeWeapon"), problems
 
     def test_look(self) -> None:
         """Sprite, icon, body and worn sprites are the DLC arm blade's; tint pinned."""

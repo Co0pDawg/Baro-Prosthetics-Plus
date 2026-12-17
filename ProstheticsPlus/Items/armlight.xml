@@ -6,7 +6,8 @@
 
     The flashlight mode: armflashlight below is a tool of every arm, the last own tool of all but the Diver's Arm
     (utility arm mode 6, the medic arms' and the Diver's Arm's mode 4, the Security Arm's and the five DLC weapon arms' mode 2; the Diver's Arm's
-    flare launcher comes after it, as mode 5, and a weapon in the Security Arm's mount, as mode 3, with no light). It is the vanilla flashlight (Content/Items/Tools/tools.xml, flashlight)
+    flare launcher comes after it, as mode 5; a weapon in the Security Arm's mount comes before it, so with one the
+    flashlight is that arm's mode 3, Lua/mount.lua). It is the vanilla flashlight (Content/Items/Tools/tools.xml, flashlight)
     held in the arm's hand: a variant keeps the flashlight's Holdable with its two LightComponents (lit only
     while the Holdable is active, i.e. held, and switched by the battery's condition through their IsActive
     conditionals), the Holdable's OnActive drain of 0.2 condition per second from the contained mobilebattery
@@ -77,9 +78,10 @@
         sets it back to null (:342-344). The game equips only the Wearable of the slot the arm is worn in
         (:548-559), so only the worn side's glow has a body and can shine (LightComponent.cs:445).
       * Lua/armlight.lua lights the worn side's glow while the light is switched on, the battery has charge and
-        none of the arm's tools is in its hand (nothing, or a picked-up item). A tool out, the flashlight mode or a
-        mounted weapon out puts it out. Same battery and drain as the tool light; it is put out at round start and
-        end like every beam. Without LuaCs it stays off.
+        none of the arm's tools is in its hand (nothing, or a picked-up item), and on a Security Arm also while a
+        mounted melee weapon is out. A tool out, the flashlight mode or a mounted gun out puts it out (the gun lights
+        the Security Arm's gun beam, Items/securityarm.xml). Same battery and drain as the tool light; it is put out
+        at round start and end like every beam. Without LuaCs it stays off.
   -->
   <Item identifier="armflashlight" variantof="flashlight" hideinmenus="true">
     <ClearAll>

@@ -10,10 +10,16 @@
 -- (identifier "armlightbeam") that is
 -- lit only when this script sets its IsOn: a beam along the aim on the aimed tools, a round glow on the
 -- tools that swing or hang. "Beam" below means either. A weapon mounted on a Security Arm
--- (Lua/mount.lua) is no tool of the arm here: no light is looked for on it, lit or drained for it.
+-- (Lua/mount.lua) is no tool of the arm here: no light is looked for on the weapon itself.
 -- Every arm also carries its own glow, the glow tools' light, in the forearm sprite of each of its two
 -- Wearables (the diving suit helmet's way): the game gives only the worn side's one a body to shine
 -- from (its ParentBody, Wearable.cs:311-313, 342-344), so that one is the one lit here.
+-- The Security Arm also carries a gun beam (identifier "armlightgunbeam", the aimed tools' beam, directly
+-- under the item): lit while a mounted gun (AL.MOUNT_GUNS) is out in the arm's hand. A light shines from
+-- its ParentBody when one is set, taking its place, angle and flip from that body each frame
+-- (LightComponent.cs:445; client LightComponent.cs:63-107), so this script sets it to the gun's body
+-- while the beam is lit and back to nil otherwise. ParentBody is not sent over the network, so a
+-- multiplayer client sets it itself (AL.client_aim); IsOn comes from the server as for every light here.
 --
 -- "Light wanted": per worn arm, on or off, switched from the tool wheel's light slice (Lua/armwheel.lua
 -- light provider). Off by default and kept only in this script's memory, by arm, for the round: it is
@@ -26,7 +32,9 @@
 --     the arm is off, and so is the arm's glow. Bare hand (none of the arm's tools in its hand: nothing,
 --     or an item that is not the arm's, such as a crate or a gun picked up while auto hand stowed the
 --     tool): the arm's worn-side glow is on exactly when the battery has charge; the other side's glow
---     and every beam are off. A weapon mounted on a Security Arm out in the hand: everything dark.
+--     and every beam are off. A weapon mounted on a Security Arm out in the hand: a gun lights the arm's
+--     gun beam, a melee weapon (it swings) the worn-side glow as in the bare hand, each while the battery
+--     has charge; everything else of the arm is off.
 --     Flashlight mode: the flashlight lights itself as vanilla does (its Holdable drains its battery);
 --     every beam and glow is off and nothing is drained here.
 --   * while a beam or a glow was lit, the battery that fed it loses the vanilla flashlight's 0.2 condition per
@@ -52,6 +60,8 @@
 -- or off, and forgets it by the server's rule (arm off, wearer dead, removed).
 -- Single player: the slice calls this script directly.
 --
+-- A failure in the gun beam alone logs "[ProstheticsPlus] arm light gun beam off: <error>" once, puts the
+-- gun beams out where it can and stops them for the session; the rest of the arm light goes on.
 -- Every engine call is wrapped: a failure logs "[ProstheticsPlus] arm light off: <error>" once,
 -- switches the beams and glows it lit off where it can and turns the feature off for the session; the upgrade
 -- step, auto hand, saw surgery and the wheel do not depend on it. The wheel's slice then stays, off,
@@ -64,6 +74,14 @@ UAP.ArmLight = AL
 
 AL.FLASHLIGHT = "armflashlight"
 AL.BEAM = "armlightbeam"
+AL.GUN_BEAM = "armlightgunbeam"
+AL.SECURITY_ARM = "securityarmprosthetic"
+-- The weapons of the Security Arm's mount that get the gun beam: the guns (a RangedWeapon in the game's
+-- item XML). The others (the diving knives, the ceremonial sword) swing, so they get the glow.
+-- tests/checks/security_arm.py pins this table against the mount's Containable list and the game.
+AL.MOUNT_GUNS = {
+    revolver = true, stungun = true, machinepistol = true, alienpistol = true, glooplobber = true,
+}
 AL.DRAIN_PER_SECOND = 0.2 -- the vanilla flashlight's (tools.xml, flashlight)
 AL.TICK = 0.25 -- seconds between passes while an arm's light is wanted
 AL.NET_SET = "ProstheticsPlus.armLight.set"
@@ -94,7 +112,9 @@ end
 function AL.reset()
     AL.wanted = {} -- authoritative: arm ID -> { arm, id, character_id, lit_battery }
     AL.mirror = {} -- multiplayer client: arm ID -> { on, character_id }
+    AL.aimed = {}  -- multiplayer client: arm ID -> the gun beam it gave a ParentBody
     AL.timer = 0
+    AL.aim_timer = 0
     AL.elapsed = 0
 end
 
@@ -124,6 +144,7 @@ function AL.fail(err)
         for arm_id, seen in pairs(AL.mirror or {}) do
             if seen.on == true then pcall(send_set, arm_id, false) end
         end
+        AL.unaim_all()
     end
     AL.wanted = {}
     AL.mirror = {}
@@ -152,6 +173,23 @@ function AL.glows_of(arm)
         end
     end
     return out
+end
+
+-- A Security Arm's gun beam: its LightComponent "armlightgunbeam" (Items/securityarm.xml), or nil (for
+-- any other item, whose components are not read).
+function AL.gun_beam_of(arm)
+    if UAP.identifier_of(arm) ~= AL.SECURITY_ARM then return nil end
+    for _, component in ipairs(UAP.to_array(arm.Components)) do
+        if tostring(component.Name) == "LightComponent" and string.lower(tostring(component.Identifier)) == AL.GUN_BEAM then
+            return component
+        end
+    end
+    return nil
+end
+
+-- True for a gun of the mount's list (AL.MOUNT_GUNS), by identifier.
+function AL.is_gun(item)
+    return AL.MOUNT_GUNS[UAP.identifier_of(item) or ""] == true
 end
 
 -- The position in `glows` of the worn side's glow: the one with a ParentBody. The game sets it to the
@@ -239,10 +277,59 @@ local function set_beam(tool, on)
     set_light(AL.beam_of(tool), on)
 end
 
--- Every light of the arm off: its own glows, the beams of the tools inside it and of its own tool in
--- its own hand.
+-- Turns the gun beams off for the session, logging the reason once; the rest of the arm light goes on.
+-- The gun beams lit or aimed here are put out, best effort, one at a time.
+function AL.gun_fail(err)
+    if AL.gun_on == false then return end
+    AL.gun_on = false
+    UAP.Log("arm light gun beam off: " .. tostring(err))
+    for _, rec in pairs(AL.wanted or {}) do pcall(AL.gun_off, rec.arm) end
+    AL.unaim_all()
+end
+
+-- Runs fn(...) for the gun beam: an error turns the gun beams off, not the arm light. Returns fn's result.
+local function gun_call(fn, ...)
+    local ok, result = pcall(fn, ...)
+    if ok then return result end
+    AL.gun_fail(result)
+    return nil
+end
+
+-- A Security Arm's gun beam out: off, and no ParentBody. Nothing on an arm without one.
+function AL.gun_off(arm)
+    local beam = AL.gun_beam_of(arm)
+    if beam == nil then return end
+    set_light(beam, false)
+    if beam.ParentBody ~= nil then beam.ParentBody = nil end
+end
+
+-- Lights the arm's gun beam from `gun`'s body, or puts it out when `gun` is nil or removed. Returns true
+-- when it is lit. The body is set before the light goes on, so its first Update has it.
+local function aim_gun(arm, gun)
+    local beam = AL.gun_beam_of(arm)
+    if beam == nil then return false end
+    if gun == nil or gun.Removed == true then
+        AL.gun_off(arm)
+        return false
+    end
+    beam.ParentBody = gun.body
+    set_light(beam, true)
+    return true
+end
+
+-- Multiplayer client: takes the ParentBody back from every gun beam it aimed, best effort.
+function AL.unaim_all()
+    for _, beam in pairs(AL.aimed or {}) do
+        pcall(function() if beam.ParentBody ~= nil then beam.ParentBody = nil end end)
+    end
+    AL.aimed = {}
+end
+
+-- Every light of the arm off: its own glows and gun beam, the beams of the tools inside it and of its
+-- own tool in its own hand.
 function AL.arm_off(arm)
     for _, glow in ipairs(AL.glows_of(arm)) do set_light(glow, false) end
+    gun_call(AL.gun_off, arm)
     for _, tool in ipairs(stowed_tools(arm)) do set_beam(tool, false) end
     local worn = AL.worn(arm)
     if worn ~= nil then set_beam(held_tool(arm, worn), false) end
@@ -290,10 +377,13 @@ function AL.apply(rec, elapsed)
     local own = item ~= nil and UAP.AutoHand.is_own_tool(arm, item)
     local held = own and item or nil
     if held ~= nil and AL.is_flashlight(held) then held = nil end -- flashlight mode: vanilla lights it
+    -- A weapon mounted on a Security Arm (AutoHand.is_arm_tool asks the mount) out in the hand: a gun
+    -- gets the arm's gun beam; a melee weapon swings, so it gets the glow, as the bare hand does.
+    local mounted = not own and item ~= nil and UAP.AutoHand.is_arm_tool(arm, item)
+    local gun = mounted and AL.is_gun(item) and item or nil
     -- Bare hand: none of the arm's tools in its hand. Nothing, or an item that is not the arm's (a
-    -- crate, a gun picked up while auto hand stowed the tool); a weapon mounted on a Security Arm is
-    -- the arm's (AutoHand.is_arm_tool asks the mount), so it stays dark.
-    local bare = not own and (item == nil or not UAP.AutoHand.is_arm_tool(arm, item))
+    -- crate, a gun picked up while auto hand stowed the tool), or a mounted melee weapon.
+    local bare = not own and gun == nil
     local battery = UAP.Battery.of(arm)
     local charged = AL.has_charge(battery)
     local lit = held ~= nil and AL.beam_of(held) ~= nil and charged
@@ -302,7 +392,8 @@ function AL.apply(rec, elapsed)
     for _, tool in ipairs(stowed_tools(arm)) do set_beam(tool, false) end
     if held ~= nil then set_beam(held, lit) end
     for i, other in ipairs(glows) do set_light(other, i == glow) end
-    if lit or glow ~= nil then rec.lit_battery = battery end
+    local aimed = AL.gun_on == true and gun_call(aim_gun, arm, charged and gun or nil) == true
+    if lit or glow ~= nil or aimed then rec.lit_battery = battery end
 end
 
 -- Hooks (authoritative) ----------------------------------------------------------------------------
@@ -337,7 +428,8 @@ end
 -- Every beam and glow in the world off (round start and end, a script load mid-round, and when the
 -- feature turns itself off): a light's IsOn is saved, and "light wanted" is not. Only the package's
 -- tools (AL.PACKAGE_TOOLS) and arms (AutoHand.ARM_TOOLS) are looked at: a tool's beam and every glow
--- of an arm are put out (an arm's from the build with a forearm light may have been saved lit).
+-- of an arm are put out (an arm's from the build with a forearm light may have been saved lit), and a
+-- Security Arm's gun beam with its ParentBody.
 -- Each item is handled on its own, so one that raises does not keep the others lit. Returns the
 -- first error, or nil.
 function AL.all_off()
@@ -354,6 +446,7 @@ function AL.all_off()
                 for _, glow in ipairs(AL.glows_of(item)) do
                     if glow.IsOn == true then glow.IsOn = false end
                 end
+                gun_call(AL.gun_off, item)
             end
         end)
         if not ok and first == nil then first = err end
@@ -361,12 +454,13 @@ function AL.all_off()
     return first
 end
 
--- One arm's lights out, best effort: its glows, the tool in its hand, then each tool inside it, each
--- on its own.
+-- One arm's lights out, best effort: its glows, its gun beam, the tool in its hand, then each tool
+-- inside it, each on its own.
 function AL.put_out(arm)
     pcall(function()
         for _, glow in ipairs(AL.glows_of(arm)) do pcall(set_light, glow, false) end
     end)
+    pcall(AL.gun_off, arm)
     pcall(function() set_beam(held_tool(arm, AL.worn(arm)), false) end)
     pcall(function()
         for _, tool in ipairs(stowed_tools(arm)) do pcall(set_beam, tool, false) end
@@ -532,11 +626,52 @@ function AL.on_state_message(message)
     if not ok then AL.fail(err) end
 end
 
--- Client think: forgets an answer by the server's own rule, so a slice never shows a light the server
--- has dropped (about twice a second, and only while the client remembers one).
+-- Multiplayer client: gives each Security Arm's lit gun beam the body of the mounted gun out in the arm's
+-- hand, and takes it back from every other (the server lit the beam; the body is this process's own).
+-- One look at each character's two prosthetic slots, so a pass costs little when nobody wears a Security
+-- Arm. The mounted weapon is read from the arm's tool list, which the server sends (Mount.is_mounted).
+function AL.client_aim()
+    local seen = {}
+    for _, character in ipairs(UAP.to_array(Character.CharacterList)) do
+        local inventory = character.Inventory
+        if inventory ~= nil then
+            for _, side in ipairs(UAP.SIDES) do
+                local arm = inventory.GetItemInLimbSlot(InvSlotType[side.prosthetic])
+                local beam = arm ~= nil and AL.gun_beam_of(arm) or nil
+                if beam ~= nil then
+                    local held = inventory.GetItemInLimbSlot(InvSlotType[side.hand])
+                    if beam.IsOn == true and held ~= nil and held.Removed ~= true and AL.is_gun(held)
+                        and UAP.AutoHand.is_arm_tool(arm, held) then
+                        beam.ParentBody = held.body
+                        seen[arm.ID] = beam
+                    elseif beam.ParentBody ~= nil then
+                        beam.ParentBody = nil
+                    end
+                end
+            end
+        end
+    end
+    for id, beam in pairs(AL.aimed) do
+        if seen[id] == nil then pcall(function() if beam.ParentBody ~= nil then beam.ParentBody = nil end end) end
+    end
+    AL.aimed = seen
+end
+
+-- Client think: every AL.TICK seconds the gun beams' bodies (AL.client_aim); and forgets an answer by the
+-- server's own rule, so a slice never shows a light the server has dropped (about twice a second, and
+-- only while the client remembers one).
 function AL.client_update(delta)
-    if AL.enabled ~= true or next(AL.mirror) == nil then return end
-    AL.timer = AL.timer - (tonumber(delta) or 0)
+    if AL.enabled ~= true then return end
+    local step = tonumber(delta) or 0
+    if AL.gun_on == true then
+        AL.aim_timer = AL.aim_timer - step
+        if AL.aim_timer <= 0 then
+            AL.aim_timer = AL.TICK
+            gun_call(AL.client_aim)
+        end
+    end
+    if next(AL.mirror) == nil then return end
+    AL.timer = AL.timer - step
     if AL.timer > 0 then return end
     AL.timer = 2 * AL.TICK
     local ok, err = pcall(function()
@@ -557,6 +692,7 @@ end
 
 local function client_round_change()
     AL.mirror = {}
+    AL.unaim_all()
 end
 
 -- Install --------------------------------------------------------------------------------------------
@@ -582,6 +718,7 @@ end
 function AL.install(authoritative, client)
     AL.reset()
     AL.enabled = true
+    AL.gun_on = true
     AL.registered = false
     AL.mp_client = client and not authoritative
     local ok, err = pcall(function()

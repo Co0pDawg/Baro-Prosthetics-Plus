@@ -12,7 +12,7 @@
 --   * auto hand (Lua/autohand.lua): picking up something that needs the hand of one of the package's
 --     arms stows the arm's tool, and the tool comes back when that hand is free;
 --   * the weapon mount (Lua/mount.lua): opens the Security Arm's mount slot and makes a mounted
---     one-handed weapon the arm's last mode, and an unmounted one a plain weapon again;
+--     one-handed weapon a mode of the arm (before the flashlight), and an unmounted one a plain weapon again;
 --   * arm quality (Lua/quality.lua): each arm's quality level goes to its built-in tools, and the Diver's
 --     Arm gun's gun slot gives the gun a stored Harpoon Gun's or Harpoon Coil-Rifle's quality (and the
 --     coil-rifle's firing values and look, on the arm's battery); its console command pp_armquality sets

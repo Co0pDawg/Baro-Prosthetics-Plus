@@ -6,8 +6,9 @@ built-in tool, the baton's glow) is checked by ``checks/arm_light.py``:
 
 * the arm (``securityarmprosthetic``) has two Wearables (left forearm, then right),
   each going on its side's prosthetic slot, with the forearm sprite and exactly one
-  hand sprite for each mode 0..3 (bare hand, stun baton, flashlight, the mounted
-  weapon), each on that Wearable's own hand, conditional on the SwappableProsthetic
+  hand sprite for each mode 0..3 (bare hand, stun baton, then with a weapon mounted
+  the weapon and the flashlight, Lua/mount.lua ordering the tool list; with none the
+  flashlight in mode 2), each on that Wearable's own hand, conditional on the SwappableProsthetic
   and a copy of the mode 0 hand (the hand shows and holds the tool); one plain
   SwappableProsthetic (no ``ForceMode``);
 * it looks like the installed DLC arm blade (``armbladeprosthetic``) as the Medic Arm
@@ -39,9 +40,13 @@ built-in tool, the baton's glow) is checked by ``checks/arm_light.py``:
   ``GATES`` gates it), with one RequiredSkill (weapons 50), from exactly
   ``INGREDIENTS`` by identifier; it deconstructs into exactly ``DECONSTRUCT`` in the
   Medic Arm's time;
-* its texts: name and description of the arm and the baton, the wheel's names of
-  modes 1 and 2, and none for mode 3 (the frozen wheel then shows the weapon's own
-  name, Lua/armwheel.lua: ``text(...) or tostring(tool.Name)``);
+* its texts: name and description of the arm and the baton, the wheel's name of
+  mode 1, and none for modes 2 and 3 (mode 2 is the mounted weapon, or the flashlight
+  with none mounted, so the wheel shows the tool's own name, Lua/armwheel.lua:
+  ``text(...) or tostring(tool.Name)``);
+* Lua/armlight.lua's ``AL.MOUNT_GUNS`` (the weapons that get the arm's gun beam) is
+  exactly the mount identifiers whose installed item has a RangedWeapon; every other
+  mount identifier has a MeleeWeapon (it gets the arm's glow);
 * the baton, merged onto the installed ``stunbaton``, is a variant of it, hidden in
   menus, passes the medic arms' tool check (the Remove effect, one Body without a
   radius, one MeleeWeapon with slots exactly ``RightHand,LeftHand`` and its grip on
@@ -52,6 +57,7 @@ built-in tool, the baton's glow) is checked by ``checks/arm_light.py``:
 """
 
 import copy
+import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -93,7 +99,8 @@ BATON_ID = "securityarm_stunbaton"
 VANILLA_BATON = "stunbaton"
 # The built-in tools in mode order: the baton, then the package's shared flashlight.
 TOOLS = (BATON_ID, "armflashlight")
-# Modes 0..3: the bare hand, the two built-in tools, the mounted weapon.
+# Modes 0..3: the bare hand, the baton, then the mounted weapon and the flashlight (in
+# that order once Lua/mount.lua orders the tool list; the flashlight is mode 2 without one).
 MODES = tuple(range(len(TOOLS) + 2))
 # The one-handed weapons the mount takes, by identifier.
 MOUNT_IDS = (
@@ -106,6 +113,8 @@ MOUNT_IDS = (
     "divingknifeunique",
     "ceremonialsword",
 )
+# The Lua table of the mount's guns, which get the arm's gun beam (Lua/armlight.lua).
+GUN_TABLE = "AL.MOUNT_GUNS"
 TINT = "235,195,190,255"
 DLC_ARM_ID = "armbladeprosthetic"
 # The installed DLC arm whose store entry (Price) the arm copies.
@@ -505,19 +514,63 @@ def check_trade(
 
 
 def check_texts(mod_keys: set[str], label: str) -> Iterator[str]:
-    """Yield a text problem: names, descriptions, wheel modes 1 and 2, none for 3."""
+    """Yield a text problem: names, descriptions, wheel mode 1, none for 2 and 3."""
     for identifier in (ARM_ID, BATON_ID):
         for kind in ("entityname", "entitydescription"):
             if f"{kind}.{identifier}" not in mod_keys:
                 yield f"{label}: no {kind}.{identifier} text"
-    for mode in range(1, len(TOOLS) + 1):
-        if f"armwheel.{ARM_ID}.mode{mode}" not in mod_keys:
-            yield f"{label}: no armwheel.{ARM_ID}.mode{mode} text"
-    weapon_key = f"armwheel.{ARM_ID}.mode{len(TOOLS) + 1}"
-    if weapon_key in mod_keys:
+    if f"armwheel.{ARM_ID}.mode1" not in mod_keys:
+        yield f"{label}: no armwheel.{ARM_ID}.mode1 text"
+    for mode in range(2, len(MODES)):
+        key = f"armwheel.{ARM_ID}.mode{mode}"
+        if key in mod_keys:
+            yield (
+                f"{label}: {key} is set; mode {mode} is the mounted weapon or the "
+                "flashlight (Lua/mount.lua puts the weapon first), so the wheel must show "
+                "the tool's own name"
+            )
+
+
+def lua_table_keys(source: str, name: str) -> list[str] | None:
+    """Return the keys of a one-level Lua table ``name = { a = true, ... }``, or None."""
+    match = re.search(re.escape(name) + r"\s*=\s*\{([^}]*)\}", source)
+    if match is None:
+        return None
+    return re.findall(r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*true", match.group(1))
+
+
+def check_gun_list(
+    index: GameIndex, label: str, lua_source: str, ids: tuple[str, ...] = MOUNT_IDS
+) -> Iterator[str]:
+    """Yield a problem when Lua/armlight.lua's ``AL.MOUNT_GUNS`` is not the mount's guns.
+
+    The guns get the arm's gun beam, the others (melee weapons) the glow: the table must
+    hold exactly the mount identifiers whose installed item has a RangedWeapon, and every
+    other mount identifier must have a MeleeWeapon.
+    """
+    listed = lua_table_keys(lua_source, GUN_TABLE)
+    if listed is None:
+        yield f"{label}: Lua/armlight.lua has no {GUN_TABLE} table"
+        return
+    guns, melee = [], []
+    for identifier in ids:
+        try:
+            item = resolve_item(identifier, index.items)
+        except MergeError:
+            continue  # check_mount_list names it
+        if item is None:
+            continue
+        kinds = {c.tag.lower() for c in item}
+        if "rangedweapon" in kinds:
+            guns.append(identifier)
+        elif "meleeweapon" in kinds:
+            melee.append(identifier)
+        else:
+            yield f"{label}: mount {identifier} is neither a RangedWeapon nor a MeleeWeapon"
+    if sorted(listed) != sorted(guns) or len(set(listed)) != len(listed):
         yield (
-            f"{label}: {weapon_key} is set, so the wheel would show it for every "
-            "mounted weapon instead of the weapon's own name"
+            f"{label}: Lua/armlight.lua {GUN_TABLE} is {sorted(listed)}, want the mount's "
+            f"guns {sorted(guns)} (the melee weapons {sorted(melee)} get the glow)"
         )
 
 
@@ -573,6 +626,13 @@ def check_part(
             yield from check_look(arm, dlc_arm, medic, label)
         yield from check_container(arm, label)
         yield from check_mount_list(index, label)
+        light_lua = mod_dir / "Lua" / "armlight.lua"
+        try:
+            lua_source = light_lua.read_text(encoding="utf-8")
+        except OSError as err:
+            yield f"{label}: cannot read Lua/armlight.lua: {err}"
+        else:
+            yield from check_gun_list(index, label, lua_source)
         yield from check_trade(arm, medic, index, label)
         yield from check_texts(mod_keys, label)
 

@@ -1063,6 +1063,42 @@ test("after a failure the slice does nothing: no glow lit, no battery used", fun
     eq("nil for an arm the controlled character does not wear", provider.state(arm), nil)
 end)
 
+test("a Security Arm's gun beam: the slice never lights it in the bare hand; the provider answers after failures",
+    function()
+    install_stubs()
+    local AL = load_light("sp")
+    local player = new_character()
+    world.controlled = player
+    local components = { { Name = "Wearable" }, { Name = "Wearable" } }
+    local arm = new_item("securityarmprosthetic", components)
+    add_glows(arm, components)
+    local beam, beam_raw = new_light("armlightgunbeam") -- directly under the item (Items/securityarm.xml)
+    components[#components + 1] = beam
+    arm.OwnInventory = new_inventory(3, arm)
+    arm.flashlight = new_flashlight(100)
+    arm.OwnInventory.slots[2] = arm.flashlight
+    arm.flashlight.ParentInventory = arm.OwnInventory
+    wear(player, arm, "Left")
+    local provider = world.providers.ProstheticsPlus
+    eq("two glows only", #AL.glows_of(arm), 2)
+    eq("its gun beam found", AL.gun_beam_of(arm), beam)
+    check("answers for the worn arm (the wheel's fallback is never used)", provider.state(arm) ~= nil)
+    provider.toggle(arm)
+    think(1)
+    eq("bare hand: the worn glow, no gun beam", lit_glows(arm) .. "|" .. tostring(beam_raw.IsOn), "Left|false")
+    AL.gun_fail("test")
+    eq("one gun beam line", logs_matching("arm light gun beam off: test"), 1)
+    check("still answers after a gun beam failure", provider.state(arm) ~= nil)
+    think(1)
+    eq("the glow goes on", lit_glows(arm), "Left")
+    AL.fail("test")
+    check("still answers after an arm light failure", provider.state(arm) ~= nil)
+    provider.toggle(arm)
+    think(1)
+    eq("the gun beam never lit", beam_raw.IsOn, false)
+    eq("its body never set", beam_raw.ParentBody, nil)
+end)
+
 test("a provider state that raises answers off with the hint and turns the light off, once", function()
     local AL, arm = sp_world(nil)
     local provider = world.providers.ProstheticsPlus

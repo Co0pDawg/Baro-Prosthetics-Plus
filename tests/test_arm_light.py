@@ -194,6 +194,58 @@ class ArmTest(unittest.TestCase):
                 assert "a: Wearable[1] forearm light is not the pinned glow" in problems[0], problems
                 assert want in problems[0], problems
 
+    def test_the_security_arm_gun_beam_is_pinned_once_after_the_wearables(self) -> None:
+        """The Security Arm's gun beam: missing, twice, not pinned, before a Wearable, nested,
+        or on another arm, fails."""
+        arm = element("securityarmprosthetic")
+        beams = [e for e in arm if arm_light.is_gun_beam(e)]
+        assert len(beams) == 1 and arm_light.diff_elements(beams[0], arm_light.GUN_BEAM) is None
+        assert arm_light.GUN_BEAM.get("allowingameediting") == "false"
+        assert arm_light.diff_elements(
+            arm_light.GUN_BEAM, arm_light.BEAM
+        ) is not None  # its own identifier and no panel
+
+        arm.remove(beams[0])
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert problems == [
+            "a: has 0 gun beams (LightComponent identifier=armlightgunbeam), want 1"
+        ], problems
+
+        arm = element("securityarmprosthetic")
+        arm.append(copy.deepcopy(arm_light.GUN_BEAM))
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert has(problems, "has 2 gun beams"), problems
+
+        arm = element("securityarmprosthetic")
+        beam = [e for e in arm if arm_light.is_gun_beam(e)][0]
+        beam.set("range", "200")
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert len(problems) == 1 and "not the pinned gun beam" in problems[0], problems
+        assert "@range" in problems[0], problems
+
+        arm = element("securityarmprosthetic")
+        beam = [e for e in arm if arm_light.is_gun_beam(e)][0]
+        arm.remove(beam)
+        arm.insert(list(arm).index(arm.find("Wearable")), beam)
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert len(problems) == 1 and "comes before a Wearable" in problems[0], problems
+
+        arm = element("securityarmprosthetic")
+        beam = [e for e in arm if arm_light.is_gun_beam(e)][0]
+        arm.remove(beam)
+        arm.find("SwappableProsthetic").append(beam)
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert has(problems, "not directly under the item"), problems
+        assert has(problems, "1 LightComponent(s) outside"), problems
+
+        arm = element("medicarmprosthetic")
+        arm.append(copy.deepcopy(arm_light.GUN_BEAM))
+        problems = list(arm_light.check_arm_glow(arm, "a"))
+        assert problems == [
+            "a: 1 LightComponent(s) outside the Wearables' forearm sprites; the arm's own "
+            "lights are its glows, one per Wearable"
+        ], problems
+
     def test_undo_takes_out_only_the_two_pinned_glows(self) -> None:
         """The comparisons with the DLC arms undo the two glows, and nothing else."""
         arm = element("flamerarmprosthetic")

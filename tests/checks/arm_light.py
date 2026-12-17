@@ -10,7 +10,8 @@ The light of every arm of the package (Items/armlight.xml, Lua/armlight.lua):
   first sprite on its own limb shown in every mode, ``medic_arm.forearm_sprites``),
   equal to ``ARM_GLOW`` (``GLOW`` with ``allowingameediting="false"``: off,
   ``InheritParentIsActive="false"``, no beam, no in-game editing panel), and no other
-  LightComponent anywhere in the arm. The game puts a light nested in a Wearable sprite on
+  LightComponent anywhere in the arm but the Security Arm's gun beam (``GUN_BEAM_ARMS``:
+  exactly one, equal to ``GUN_BEAM``, directly under the item after both Wearables). The game puts a light nested in a Wearable sprite on
   the limb the Wearable is worn on (Wearable.cs:484-495, 311-313, 342-344), so only the
   worn side's light has a body to shine from; one per sprite, because the loader adds the
   sprite's earlier lights to the item again for each further one (Wearable.cs:487-493);
@@ -112,6 +113,16 @@ PINNED_LIGHTS = {"beam": BEAM, "glow": GLOW}
 # vanilla suits' lights and the chest implants' glows have. The tools' lights stay GLOW.
 ARM_GLOW = copy.deepcopy(GLOW)
 ARM_GLOW.set("allowingameediting", "false")
+# The Security Arm's gun beam (Lua/armlight.lua lights it while a mounted gun is out in the
+# arm's hand, with the gun's body as its ParentBody): BEAM by its own identifier, with no
+# in-game editing panel, directly under the item after both Wearables. A saved arm's lights
+# are matched to the item's LightComponents by name, in component order (Item.cs:4759-4805),
+# so an arm saved before it keeps its two glows and gets this one with its XML defaults.
+GUN_BEAM_ID = "armlightgunbeam"
+GUN_BEAM = copy.deepcopy(BEAM)
+GUN_BEAM.set("identifier", GUN_BEAM_ID)
+GUN_BEAM.set("allowingameediting", "false")
+GUN_BEAM_ARMS = ("securityarmprosthetic",)
 BEAM_RANGE_SHARE = 0.6
 DEFAULT_LIGHT_RANGE = "100"  # LightComponent.cs:43
 # Every arm and the item files' arm definitions it is checked on.
@@ -276,6 +287,9 @@ def check_arm_glow(arm: ET.Element, label: str) -> Iterator[str]:
                 f"{label}: Wearable[{position}] forearm light is not the pinned glow: "
                 f"{difference}"
             )
+    if (attr(arm, "identifier") or "").lower() in GUN_BEAM_ARMS:
+        yield from check_gun_beam(arm, label)
+        placed += sum(1 for child in arm if is_gun_beam(child))
     total = sum(1 for e in arm.iter() if e.tag.lower() == "lightcomponent")
     if total != placed:
         yield (
@@ -288,6 +302,39 @@ def check_arm_glow(arm: ET.Element, label: str) -> Iterator[str]:
             f"{label}: has {len(interfaces)} CustomInterface(s); the arm shows no "
             "always-visible panel (the tool wheel switches the light)"
         )
+
+
+def is_gun_beam(element: ET.Element) -> bool:
+    """Tell whether an element is the Security Arm's gun beam (by its identifier)."""
+    return (
+        element.tag.lower() == "lightcomponent"
+        and (attr(element, "identifier") or "").lower() == GUN_BEAM_ID
+    )
+
+
+def check_gun_beam(arm: ET.Element, label: str) -> Iterator[str]:
+    """Yield the problems of the gun beam of an arm of ``GUN_BEAM_ARMS``."""
+    found = [e for e in arm.iter() if is_gun_beam(e)]
+    if len(found) != 1:
+        yield (
+            f"{label}: has {len(found)} gun beams (LightComponent identifier={GUN_BEAM_ID}), "
+            "want 1"
+        )
+        return
+    beam = found[0]
+    direct = list(arm)
+    if beam not in direct:
+        yield f"{label}: the gun beam is not directly under the item"
+        return
+    wearables = [i for i, child in enumerate(direct) if child.tag.lower() == "wearable"]
+    if wearables and direct.index(beam) < max(wearables):
+        yield (
+            f"{label}: the gun beam comes before a Wearable; it must come after both, so a "
+            "saved arm keeps its two glows (lights matched by name in order, Item.cs:4759-4805)"
+        )
+    difference = diff_elements(beam, GUN_BEAM)
+    if difference is not None:
+        yield f"{label}: the gun beam is not the pinned gun beam: {difference}"
 
 
 def check_last_tool(
