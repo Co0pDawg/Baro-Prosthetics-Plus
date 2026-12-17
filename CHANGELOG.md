@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.6 (unreleased)
+## 1.0.6 (published 2026-12-16)
 
 For Barotrauma 1.15.40.0. **Run in game by the owner on 2026-12-16** (build 7a32e6b) with no fault found: the Security Arm's gun slot, gun order and gun beam, taking the gun out with the flashlight in the hand, and the recipes of finished research unlocking at a round start. Reported as a whole, not step by step. The rest was not reported, such as the Steam Cannon Arm, the glow in the bare hand, the hammer's blast, the merchants and multiplayer.
 
@@ -17,7 +17,7 @@ For Barotrauma 1.15.40.0. **Run in game by the owner on 2026-12-16** (build 7a32
 - **Security Arm: the arm light on a mounted weapon** (needs LuaCs, `Lua/armlight.lua`, `Items/securityarm.xml`). With the light switched on, a mounted gun out in the arm's hand (revolver, stun gun, machine pistol, alien pistol, Gloop Lobber) shines the aimed tools' beam (range 480) along the gun's aim. A mounted diving knife, Europan Handshake or ceremonial sword gets the arm's round glow, as the bare hand. Same switch, battery and drain (0.2 per second). An unmounted gun in the hand keeps the bare hand's glow. How: a new LightComponent `armlightgunbeam` directly under the arm item, after both Wearables, off by default, with no in-game editing panel. A light shines from its `ParentBody` when one is set (`LightComponent.cs:445`), so the script sets it to the gun's body while the gun is out, and back to nil on every way out (put away, unmounted, dropped, removed, arm taken off, light off, round change, failure). The body is not sent over the network, so each player's game sets it every 0.25 s from its own copy of the arm's tool list. A failure of the beam alone logs `arm light gun beam off: <reason>` once and puts out only the gun beams. Saved arms get the new light with its defaults when the save loads, with no upgrade step: a saved item's components are matched by name in order (`Item.cs:4759-4805`), so the two glows keep their own. The guns are one Lua table (`AL.MOUNT_GUNS`); `tests/check_xml.py` pins it against the mount's list and the installed items (a RangedWeapon is a gun, a MeleeWeapon gets the glow), and pins the beam's values and place. Read from the game's source, not run in game. tests/lua/security_arm.lua; TESTING.md rows S18, S30-S32, L19.
 - The Medic Arm's item file comment about research gates was wrong; it now describes the arm's own gate.
 
-## 1.0.5 (unreleased)
+## 1.0.5 (not published on its own; part of 1.0.6)
 
 For Barotrauma 1.15.40.0, which changed two items this mod builds on. **Not run in game.**
 
