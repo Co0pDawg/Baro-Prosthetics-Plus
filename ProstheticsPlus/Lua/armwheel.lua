@@ -119,7 +119,7 @@
 -- line, else two, else in the small font, measured with the font's own MeasureString. Primitives
 -- (GUI.DrawLine, in those colours) only where a sprite did not load.
 --
--- Engine facts it relies on (Barotrauma 1.15.34.1 source):
+-- Engine facts it relies on (Barotrauma 1.15.40.0 source):
 --   * The arm cycles on the frame InputType.PreviousFireMode (left-hand arm) or NextFireMode
 --     (right-hand arm) is hit, in SwappableProsthetic.UpdateLocalControls(Character, InvSlotType)
 --     (client SwappableProsthetic.cs:88-135), after its gates: the wearer is the controlled
@@ -128,7 +128,15 @@
 --   * Hit and down come from the binding in one call (Key.SetState, shared PlayerInput.cs:40-47). A
 --     keyboard key is hit on the frame it goes down; a mouse button is hit on the frame it is
 --     released, when it is already up; the mouse wheel is hit and down on the frame it turns (client
---     PlayerInput.cs:55-105, 356-414, 441-444; 1.15.40.0 source).
+--     PlayerInput.cs:55-105, 356-414, 441-444). With the game window out of focus both read false
+--     (PlayerInput.AllowInput).
+--   * One game step runs the screen update, where the controlled character's keys are set (client
+--     Character.cs:295-316, from Character.UpdateAll, shared GameScreen.cs:206) and then the arms run
+--     UpdateLocalControls (MapEntity.UpdateAll, :275), then CoroutineManager.Update (client
+--     GameMain.cs:726-1052: :999, :1044); LuaCs runs the think hooks as a postfix of
+--     CoroutineManager.Update (LuaCs HarmonyEventPatchesService.cs:53-58, think is its alias,
+--     LuaScriptManagementService.cs:270). So think runs once per step, after the arms, and reads the
+--     same hit and down the arm's patch read that step.
 --   * A Before-patch skips that method only on the frame this arm's key is hit and vanilla would
 --     cycle, or on the release of a mouse press the wheel took; on every other frame vanilla runs.
 --     Skipping one frame only delays its tooltip refresh (:105-122) by a frame, since the flag stays
@@ -141,9 +149,9 @@
 --     as vanilla does (:133). Multiplayer: vanilla sets the private requestedMode and raises the
 --     component's client event (:126-130, written by ClientEventWrite :153-162). Item.CreateClientEvent
 --     is generic, so this calls Networking.CreateEntityEvent(item, Item.ComponentStateEventData(
---     component, nil)) (LuaCs NetworkingService.cs:378-381, GameClient.cs:2867-2879; the data is what
+--     component, nil)) (LuaCs NetworkingService.cs:378-381, GameClient.cs:2931-2944; the data is what
 --     CreateClientEvent builds, client Item.cs:2367-2386, and Item.ClientEventWrite reads, :2205-2215).
---   * Character.IsKeyHit / IsKeyDown read the player's own bindings (Character.cs:1955, 1997); menus
+--   * Character.IsKeyHit / IsKeyDown read the player's own bindings (Character.cs:1982, 2024); menus
 --     and text boxes reset them, which looks like a release, so "when not to act" is checked first.
 --   * The wheel is drawn from an After-patch on GUI.Draw(Camera, SpriteBatch) (GUI.cs:279), inside the
 --     screen's SpriteBatch.Begin with the default premultiplied alpha blending (GameScreen.cs:184), so
@@ -308,7 +316,7 @@ end
 -- input-blocking menu, GUI.cs:228-236: the pause and settings menus, the console, the tab menu, the
 -- social overlay, a paused game mode, the campaign interface or slideshow; or an event dialog,
 -- ConversationAction.IsDialogOpen); a text box focused; the health window open; or the character
--- dead, unconscious or paralysed (IsIncapacitated, Character.cs:1131), stunned or with locked hands.
+-- dead, unconscious or paralysed (IsIncapacitated, Character.cs:1156), stunned or with locked hands.
 -- A reset key reads as released, so a press is checked here before its release counts.
 function AW.can_act(character)
     if character == nil then return false end
@@ -421,7 +429,10 @@ end
 -- Before-patch body: takes this arm's key when a press starts, on the frame it is hit (vanilla would
 -- cycle) or on the frame a mouse button goes down, and skips vanilla on the release of a mouse press
 -- it took. Per slot it keeps the key's last down state, its kind (mouse: true for a mouse button,
--- false for a key that is hit while down, nil until seen) and whether a mouse press was taken.
+-- false for a key that is hit while down, nil until seen), whether a mouse press was taken, and the
+-- arm and think step of its last read: when the slot was not read on the previous step (the arm was
+-- off, or another character was controlled) or holds another arm, the down and taken states are
+-- stale and dropped; the kind is kept.
 function AW.take_key(component, ptable)
     local wearer = ptable["wearer"]
     local controlled = Character.Controlled
@@ -436,12 +447,17 @@ function AW.take_key(component, ptable)
         keys = {}
         AW.keys[side.slot] = keys
     end
+    local arm_id = component.Item.ID
+    if keys.arm ~= arm_id or keys.tick == nil or AW.tick - keys.tick > 1 then
+        keys.down, keys.taken = false, false
+    end
+    keys.arm, keys.tick = arm_id, AW.tick
     local was_down = keys.down == true
     keys.down = down
     if hit then keys.mouse = not down end
     if hit and not down and keys.taken then
-        -- The release of a mouse press taken on its way down: the press is a tap or a wheel in
-        -- AW.update (this frame or the last), so vanilla must not cycle on this hit as well.
+        -- The release of a mouse press taken on its way down (a tap or a wheel in AW.update, a press
+        -- cancelled since, or Shift's bare hand): vanilla must not cycle on this hit.
         keys.taken = false
         ptable.PreventExecution = true
         return
@@ -450,7 +466,13 @@ function AW.take_key(component, ptable)
         keys.taken = false -- a release whose hit never came (the keys were reset meanwhile)
         return
     end
-    if AW.press ~= nil then return end
+    if AW.press ~= nil then
+        -- A hit for the press in progress: only a binding that is hit and down on consecutive steps
+        -- (the mouse wheel turning) gets here, since a key must go up between hits and the think
+        -- that sees it up ends the press. Vanilla cycles on it; the press stays a tap, never a wheel.
+        if hit and AW.press.side == side then AW.press.no_wheel = true end
+        return
+    end
     -- A mouse button's down edge (a key of unknown kind counts as one), or any hit.
     local edge = down and not was_down and not hit and keys.mouse ~= false
     if not hit and not edge then return end
@@ -474,6 +496,7 @@ function AW.take_key(component, ptable)
         input = input,
         held = 0,
         open = false,
+        edge = not hit, -- started on a mouse button's way down: only its release hit releases it
     }
 end
 
@@ -700,7 +723,7 @@ function AW.step(delta)
     local held = controlled.IsKeyDown(press.input) == true
     if held then
         press.held = press.held + delta
-        if not press.open and press.held >= AW.HOLD_TIME then AW.open(press) end
+        if not press.open and not press.no_wheel and press.held >= AW.HOLD_TIME then AW.open(press) end
     end
     if press.open then
         local mouse = PlayerInput.MousePosition
@@ -708,12 +731,17 @@ function AW.step(delta)
     end
     if held then return end
     AW.press = nil
+    -- A mouse press ends with its release hit, read in the same call as the up state. Up with no hit
+    -- (the window lost focus, so the game reads the button neither held nor hit) is a cancel.
+    if press.edge and controlled.IsKeyHit(press.input) ~= true then return end
     release(press)
 end
 
--- think: follows the press. Does nothing (and reads nothing) without one.
+-- think: counts the steps (AW.tick, for take_key) and follows the press. Reads nothing without one.
 function AW.update(delta)
-    if AW.active ~= true or AW.press == nil then return end
+    if AW.active ~= true then return end
+    AW.tick = AW.tick + 1
+    if AW.press == nil then return end
     local ok, err = pcall(AW.step, tonumber(delta) or 1 / 60)
     if not ok then AW.fail(err) end
 end
@@ -962,7 +990,7 @@ end
 -- Registers the types, patches and think hook on a client (single player or multiplayer: CLIENT is
 -- true in both); a dedicated server registers nothing.
 function AW.install()
-    AW.active, AW.failed, AW.press, AW.event_data, AW.keys = false, false, nil, nil, {}
+    AW.active, AW.failed, AW.press, AW.event_data, AW.keys, AW.tick = false, false, nil, nil, {}, 0
     if CLIENT ~= true then
         AW.log("the tool wheel is client-side; nothing to do on a dedicated server")
         return

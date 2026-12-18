@@ -25,7 +25,7 @@ With LuaCs (in multiplayer, on both the server and your own game), you can switc
 ### Switching the light
 
 1. Hold the arm's mode key to open the [Tool Wheel](Tool-Wheel.md).
-2. Pick the **Light** slice (the round indicator light icon at the end of the wheel: lit when on, unlit when off).
+2. Pick the **Light** slice (the round indicator light icon at the end of the wheel: lit when on, unlit when off or when there is no battery).
 3. The center hub shows **Light: on** or **Light: off** (or **no battery** when the arm has no charged cell).
 
 Each arm has its own switch. The switch stays on across tool switches and bare hand mode, but resets to off when you take the arm off, die, end the round, or load a save.

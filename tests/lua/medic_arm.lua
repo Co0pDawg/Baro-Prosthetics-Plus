@@ -2629,6 +2629,281 @@ test("two arms: each slot's key has its own state", function()
     end)
 end)
 
+-- The window loses focus: the game reads the button neither down nor hit (PlayerInput.AllowInput).
+local function focus_lost(side)
+    world.down[KEYS[side]] = false
+    frame()
+end
+
+test("a mouse press that ends with no release hit (focus lost) changes nothing", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_down("left")
+        hold(0.1)
+        focus_lost("left")
+        eq(o .. "short press: no cycle", cycles(), 0)
+        eq(o .. "short press: dropped", ArmWheel.press, nil)
+        hold(0.2)
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        eq(o .. "the wheel open", ArmWheel.press and ArmWheel.press.open, true)
+        aim(2, 4)
+        frame()
+        focus_lost("left")
+        hold(0.2)
+        eq(o .. "open wheel: nothing picked", cycles(), 0)
+        eq(o .. "open wheel: closed", ArmWheel.press, nil)
+        -- A stray release hit later (none was taken): vanilla does not cycle on it; it is a
+        -- version-4 tap.
+        world.hit[KEYS.left] = true
+        frame()
+        frame()
+        eq(o .. "stray release: vanilla did not cycle", #world.vanilla_sets, 0)
+        eq(o .. "stray release: one tap", modes_set(), "1")
+        -- With the release hit, as before.
+        mouse_click("left")
+        eq(o .. "a click with its release hit", modes_set(), "1,2")
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        aim(1, 4)
+        frame()
+        mouse_up("left")
+        eq(o .. "a wheel with its release hit", modes_set(), "1,2,1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "arm", arm.component.Mode, 1)
+    end)
+end)
+
+test("a held mouse button cut off by a character switch is a new press when control comes back", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_down("left")
+        check(o .. "taken", ArmWheel.press ~= nil)
+        Character.Controlled = world.patient
+        frame()
+        eq(o .. "the press dropped", ArmWheel.press, nil)
+        -- Released and pressed again while the other character is controlled: the slot is not read.
+        mouse_up("left")
+        mouse_down("left")
+        Character.Controlled = world.player
+        frame()
+        check(o .. "a new press on the way down", ArmWheel.press ~= nil and not ArmWheel.press.open)
+        mouse_up("left")
+        frame()
+        eq(o .. "one cycle", modes_set(), "1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "arm", arm.component.Mode, 1)
+    end)
+end)
+
+test("a held mouse button cut off by the arm coming off is a new press when it is worn again", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_click("left")
+        eq(o .. "a click", modes_set(), "1")
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        eq(o .. "the wheel open", ArmWheel.press and ArmWheel.press.open, true)
+        -- Off for one step only, the button held throughout.
+        world.player.slots = {}
+        frame()
+        eq(o .. "the press dropped", ArmWheel.press, nil)
+        wear(world.player, arm, "left")
+        frame()
+        check(o .. "a gap of one step: a new press", ArmWheel.press ~= nil and not ArmWheel.press.open)
+        mouse_up("left")
+        frame()
+        eq(o .. "one tap", modes_set(), "1,2")
+        -- Off for longer, released and pressed again meanwhile.
+        mouse_down("left")
+        world.player.slots = {}
+        frame()
+        mouse_up("left")
+        mouse_down("left")
+        hold(0.2)
+        wear(world.player, arm, "left")
+        frame()
+        check(o .. "worn again: a new press", ArmWheel.press ~= nil)
+        mouse_up("left")
+        frame()
+        eq(o .. "one tap again", modes_set(), "1,2,3")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("another arm put on the slot in one step does not inherit the old arm's press", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local first = wheel_world()
+        world.think_first = order.think_first
+        local second = new_arm("utilityarmprosthetic", { "Welder", "Cutter", "Wrench" })
+        mouse_down("left")
+        check(o .. "taken on the first arm", ArmWheel.press ~= nil and ArmWheel.press.arm == first)
+        wear(world.player, second, "left")
+        frame()
+        hold(0.1)
+        mouse_up("left")
+        frame()
+        eq(o .. "the second arm: one cycle", second.component.Mode, 1)
+        eq(o .. "the first arm untouched", first.component.Mode, 0)
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("key state over steps: consecutive steps are no gap, and a gap keeps the key's kind", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        -- Shift + a mouse button: the bare hand, and holding on with Shift let go starts nothing.
+        arm.fields.Mode = 2
+        world.shift = true
+        mouse_down("left")
+        world.shift = false
+        hold(0.5)
+        eq(o .. "held on: no press", ArmWheel.press, nil)
+        eq(o .. "held on: no wheel", #world.art_made, 0)
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "only the bare hand", modes_set(), "0")
+        -- A keyboard key (learned on its tap) held through a one-step gap still starts nothing.
+        tap("left")
+        eq(o .. "a tap", modes_set(), "0,1")
+        world.player.slots = {}
+        frame()
+        wear(world.player, arm, "left")
+        world.down[KEYS.left] = true
+        frame()
+        eq(o .. "keyboard after a gap: no press", ArmWheel.press, nil)
+        hold(0.5)
+        eq(o .. "keyboard after a gap: no wheel", #world.art_made, 0)
+        release("left")
+        hold(0.1)
+        eq(o .. "keyboard after a gap: no cycle", modes_set(), "0,1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("the mouse wheel turned on every step for 0.5 s: one mode per step, never the tool wheel", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world({ tools = { "Tool 1", "Tool 2", "Tool 3", "Tool 4", "Tool 5", "Tool 6", "Tool 7", "Tool 8",
+            "Tool 9", "Tool 10", "Tool 11", "Tool 12" } })
+        world.think_first = order.think_first
+        mouse(500, 400)
+        local opened = false
+        for _ = 1, 10 do
+            world.down[KEYS.left] = true
+            world.hit[KEYS.left] = true
+            frame()
+            opened = opened or (ArmWheel.press ~= nil and ArmWheel.press.open)
+        end
+        world.down[KEYS.left] = false
+        frame()
+        frame()
+        eq(o .. "never open", opened, false)
+        eq(o .. "no wheel art drawn", #world.art_made + #world.draws, 0)
+        eq(o .. "one mode per hit step", cycles(), 10)
+        eq(o .. "the arm at mode 10", world.arm.component.Mode, 10)
+        eq(o .. "the first step's tap by the wheel, the rest by vanilla", #world.sets .. "," .. #world.vanilla_sets, "1,9")
+    end)
+end)
+
+test("a mouse button still held when a key-resetting menu closes is a new press", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world()
+        world.think_first = order.think_first
+        mouse_click("left")
+        eq(o .. "a click", modes_set(), "1")
+        local function through_console()
+            mouse_down("left")
+            GUI.GUI.InputBlockingMenuOpen = true
+            world.down = {} -- the game resets the keys while the console is open
+            frame()
+            frame()
+            eq(o .. "dropped while the console is open", ArmWheel.press, nil)
+            GUI.GUI.InputBlockingMenuOpen = false
+            world.down[KEYS.left] = true
+            frame()
+        end
+        through_console()
+        check(o .. "a new press as the console closes", ArmWheel.press ~= nil)
+        mouse_up("left")
+        frame()
+        eq(o .. "a quick release: one tap", modes_set(), "1,2")
+        mouse(500, 400)
+        through_console()
+        hold(0.3)
+        eq(o .. "a hold: the wheel", ArmWheel.press and ArmWheel.press.open, true)
+        aim(1, 4)
+        frame()
+        mouse_up("left")
+        eq(o .. "and its pick", modes_set(), "1,2,1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("a keyboard key already held at its first read: letting go changes nothing until its first normal press", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        local function slot_keys() -- the one slot read here, the left arm's
+            local _, keys = next(ArmWheel.keys)
+            return keys
+        end
+        -- Held while the wheel loads: down at the first read, its hit long gone; its kind unknown.
+        world.down[KEYS.left] = true
+        frame()
+        check(o .. "taken as a mouse button's down edge", ArmWheel.press ~= nil and ArmWheel.press.edge == true)
+        eq(o .. "kind unknown", slot_keys().mouse, nil)
+        hold(0.1)
+        release("left")
+        hold(0.1)
+        eq(o .. "a short hold: no mode set", cycles(), 0)
+        eq(o .. "a short hold: dropped", ArmWheel.press, nil)
+        eq(o .. "a short hold: taken cleared", slot_keys().taken, false)
+        -- Held again with no hit: the wheel opens once held long enough, and letting go picks nothing.
+        mouse(500, 400)
+        world.down[KEYS.left] = true
+        frame()
+        hold(0.3)
+        eq(o .. "a long hold: the wheel", ArmWheel.press and ArmWheel.press.open, true)
+        aim(2, 4)
+        frame()
+        check(o .. "a slice highlighted", ArmWheel.press.highlighted ~= nil)
+        release("left")
+        hold(0.1)
+        eq(o .. "a long hold: nothing picked", cycles(), 0)
+        eq(o .. "a long hold: closed", ArmWheel.press, nil)
+        -- One normal press (hit on the way down): one cycle, and the key is known as a keyboard key.
+        tap("left")
+        hold(0.1)
+        eq(o .. "a normal tap: one cycle", modes_set(), "1")
+        eq(o .. "known as a keyboard key", slot_keys().mouse, false)
+        -- Down with no hit now starts nothing.
+        world.down[KEYS.left] = true
+        frame()
+        eq(o .. "known keyboard, no hit: no press", ArmWheel.press, nil)
+        hold(0.5)
+        release("left")
+        hold(0.1)
+        eq(o .. "known keyboard, no hit: no cycle", modes_set(), "1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "arm", arm.component.Mode, 1)
+    end)
+end)
+
 -- Version 4, byte for byte (tests/lua/armwheel_v4.lua: armwheel.lua at version 4).
 local WHEEL_V4_PATH = mod_dir .. "/../tests/lua/armwheel_v4.lua"
 
