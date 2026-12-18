@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.7 (unreleased)
+
+For Barotrauma 1.15.40.0. **Not run in game.** From Steam comments on 1.0.6: the wheel did not open on a mouse button, and the wheel showed the flashlight's icon twice.
+
+- **The tool wheel opens on a mouse button** (needs LuaCs, `Lua/armwheel.lua` version 5). The game reports a mouse button as hit only on the frame it is released (client `PlayerInput.cs:356-404`), so a press was always a tap. The wheel now starts the press on the frame the button goes down, and skips the game's own cycle on its release, so a click is one step and a hold opens the wheel. A key that has been hit while down once (a keyboard key, or the mouse wheel, which is hit and down on the one frame it turns) starts only on its hit, as before, so keyboard keys work as in 1.0.6. The key's kind is learned per arm slot from what it does; until then a press with no hit counts as a mouse button. Shift + a mouse button gives the bare hand as the button goes down. A press begun with the health window open is one tap on release, as before, and holding on after the window closes opens nothing. A menu that resets the keys (pause, console, tab menu; client `Character.cs:297-303`) ends a press, and a button still held when it closes counts as a new press. Right after a key is rebound from the keyboard to a mouse button, its first press only cycles. tests/lua/medic_arm.lua (each release case in both frame orders); TESTING.md rows W40 and W49-W53.
+- **The light slice has its own icon**: the game's power indicator bulb (`Content/UI/UIAtlasDevices.png`, `IndicatorLightPower_Selected` lit and `_None` unlit, `style.xml:1116-1118`) in place of the flashlight's icon, which the flashlight mode's slice already shows. Lit while the light is on, unlit while it is off, unlit and dimmer while it cannot shine (**no battery**). No green tint any more. Labels, hint and the light provider contract are unchanged. `tools/preview_wheel.ps1` follows. TESTING.md rows W38 and W54.
+- **Version 4 of the wheel kept for the tests** as `tests/lua/armwheel_v4.lua`, byte for byte: a version-4 copy in another mod is replaced by version 5 and its light providers are kept; a version-4 copy loaded later steps aside.
+- **Workshop page**: names the default mode keys, N (left arm) and M (right arm).
+- No item, recipe, text key or saved state changes, so there is no upgrade step.
+
 ## 1.0.6 (published 2026-12-16)
 
 For Barotrauma 1.15.40.0. **Run in game by the owner on 2026-12-16** (build 7a32e6b) with no fault found: the Security Arm's gun slot, gun order and gun beam, taking the gun out with the flashlight in the hand, and the recipes of finished research unlocking at a round start. Reported as a whole, not step by step. The rest was not reported, such as the Steam Cannon Arm, the glow in the bare hand, the hammer's blast, the merchants and multiplayer.

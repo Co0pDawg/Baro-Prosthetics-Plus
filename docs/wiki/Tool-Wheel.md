@@ -12,6 +12,7 @@ It runs on your own game only; multiplayer servers do not need LuaCs for mode sw
 
 | Input | Action |
 |---|---|
+| Arm mode keys | **N** for the left arm (Previous Fire Mode) and **M** for the right arm (Next Fire Mode) by default. Change them in Settings, Controls. |
 | Tap arm mode key | Cycles to the next mode when you release the key. |
 | Hold arm mode key (`0.25` s or longer) | Opens the radial Tool Wheel around your mouse cursor. Move toward a slice and release to switch directly. |
 | **Shift** + arm mode key | Immediately stows the arm's tool back to bare hand (mode 0) on key press. |
@@ -19,12 +20,13 @@ It runs on your own game only; multiplayer servers do not need LuaCs for mode sw
 
 The left arm uses Previous Fire Mode and the right arm uses Next Fire Mode.
 Because **Shift** is also the default Run key, pressing a mode key while running puts your arm tool away instead of cycling modes.
-If you bind a mode key to a mouse button, tapping still cycles modes, but holding does not open the wheel because the game reports mouse buttons only on release.
+Since 1.0.7 a mode key bound to a mouse button (such as Mouse 4 or Mouse 5) is meant to work the same way: a click cycles on release, and a hold opens the wheel. This is not run in game yet. Right after you rebind a key from the keyboard to a mouse button, its first press only cycles; the wheel opens from the second press on.
+A mode key bound to the mouse wheel only cycles, one mode per scroll step, because a scroll cannot be held.
 
 ### Wheel layout
 
 - Compact ring about 300 pixels across at normal HUD scale (scales up with HUD scale), with a center cancel hub about 124 pixels across.
-- Bare hand icon sits at the top, each tool's inventory icon runs clockwise, and the **Light** slice sits last (flashlight icon: green when on, dimmed when off or without a battery).
+- Bare hand icon sits at the top, each tool's inventory icon runs clockwise, and the **Light** slice sits last (a round indicator light icon: lit when on, unlit when off, and unlit and dimmer without a battery).
 - A green dot on the rim marks your current mode.
 - Moving toward a slice highlights it in green and shows its short name in the center hub with `release to select` underneath (`Cancel` and `release to keep mode` in the center).
 - After installing or updating the mod, restart the game so short names (such as `Bone Saw`) load instead of full item names (`Medic Arm (Bone Saw)`).
@@ -72,7 +74,7 @@ With **Arm in Front** (client-only LuaCs; server needs nothing):
 
 ## Known limits and testing status
 
-- **Tool Wheel:** Version 1 was run once in single player on a Medic Arm. The updated visual layout, Shift + mode key, the Light slice on the current tool lights, and multiplayer mode requests have not been tested in game. If multiplayer mode requests fail with a red console error about the arm's network event, disable LuaCs to restore vanilla mode cycling.
+- **Tool Wheel:** Version 1 was run once in single player on a Medic Arm. The updated visual layout, Shift + mode key, the Light slice on the current tool lights, and multiplayer mode requests have not been tested in game. The 1.0.7 changes (the wheel on a mouse button, the indicator light icon) are not run in game. If multiplayer mode requests fail with a red console error about the arm's network event, disable LuaCs to restore vanilla mode cycling.
 - **Automatic Hand:** Floor pickups were played through on the Utility Arm in single player. Taking items from containers, medic/diver/security arms, the five Descendant Arms, the Steam Cannon Arm, and multiplayer have not been tested in game.
 - **Arm in Front:** The first build (swapping while facing left) was run once in single player on 2026-12-07. This flipped version (swapping while facing right) and held-item depth have not been tested in game. Known visual limits read from game code:
   - Back-worn items inheriting LeftArm depth (such as Grenade Launcher, HMG, and some talent items) draw in front of the body while facing right.

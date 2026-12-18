@@ -1382,8 +1382,8 @@ class WheelPreviewTest(unittest.TestCase):
         assert lua_layout == numbers(block(ps1, "$Layout = [ordered]@{"))
         lua_art = art(block(lua, "AW.ART = {"))
         assert set(lua_art) == {
-            "disc", "ring", "line", "glow", "left_hand", "right_hand", "light",
-            "placeholder",
+            "disc", "ring", "line", "glow", "left_hand", "right_hand", "light_on",
+            "light_off", "placeholder",
         }
         assert lua_art == art(block(ps1, "$Art = [ordered]@{"))
         lua_alpha = numbers(re.search(r"AW\.ALPHA = \{[^}]*\}", lua).group(0))

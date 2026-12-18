@@ -71,7 +71,8 @@ $Art = [ordered]@{
     glow = @{ file = 'Content/UI/UIAtlasGeneral.png'; rect = @(508, 898, 121, 120) }
     left_hand = @{ file = 'Content/UI/InventoryUIAtlas.png'; rect = @(634, 0, 128, 128) }
     right_hand = @{ file = 'Content/UI/InventoryUIAtlas.png'; rect = @(762, 0, 128, 128) }
-    light = @{ file = 'Content/Items/InventoryIconAtlas.png'; rect = @(704, 320, 64, 64) }
+    light_on = @{ file = 'Content/UI/UIAtlasDevices.png'; rect = @(614, 5, 57, 57) }
+    light_off = @{ file = 'Content/UI/UIAtlasDevices.png'; rect = @(557, 5, 57, 57) }
     placeholder = @{ file = 'Content/UI/CommandUIAtlas.png'; rect = @(639, 926, 128, 80) }
 }
 # Opacity of each translucent piece. Must match AW.ALPHA in armwheel.lua.
@@ -356,7 +357,8 @@ function Add-Wheel {
         if ($null -eq $icon) { $icon = $Art.placeholder }
         $s = $slot / [Math]::Max($icon.rect[2], $icon.rect[3])
         if ($entry.ContainsKey('light')) {
-            $tint = if ($entry.on) { $View.green } else { @(255, 255, 255, (255 * $Alpha.light_off)) }
+            # The lit bulb in white while on, the unlit bulb at the idle opacity while off.
+            $tint = if ($entry.on) { @(255, 255, 255, 255) } else { @(255, 255, 255, (255 * $Alpha.idle)) }
         }
         else {
             $tint = if ($i -eq $Highlighted) { @(255, 255, 255, 255) } else { @(255, 255, 255, (255 * $Alpha.idle)) }
@@ -412,7 +414,7 @@ $medic = @(
     @{ label = 'Syringe Gun'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_syringegun' }
     @{ label = 'Medicine Pouch'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_pouch' }
     @{ label = 'Flashlight'; icon = Get-WheelIcon -Index $index -Identifier 'armflashlight' }
-    @{ label = 'Light: off'; icon = @{ file = $Art.light.file; rect = $Art.light.rect }; light = $true; on = $false }
+    @{ label = 'Light: off'; icon = @{ file = $Art.light_off.file; rect = $Art.light_off.rect }; light = $true; on = $false }
 )
 $advanced = @(
     @{ label = 'Hand'; icon = $hand }
@@ -420,7 +422,7 @@ $advanced = @(
     @{ label = 'Advanced Syringe Gun'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_advancedsyringegun' }
     @{ label = 'Medicine Pouch'; icon = Get-WheelIcon -Index $index -Identifier 'medicarm_pouch' }
     @{ label = 'Flashlight'; icon = Get-WheelIcon -Index $index -Identifier 'armflashlight' }
-    @{ label = 'Light: off'; icon = @{ file = $Art.light.file; rect = $Art.light.rect }; light = $true; on = $false }
+    @{ label = 'Light: off'; icon = @{ file = $Art.light_off.file; rect = $Art.light_off.rect }; light = $true; on = $false }
 )
 $big = @(@{ label = 'Hand'; icon = $hand })
 foreach ($tool in @(
@@ -429,7 +431,7 @@ foreach ($tool in @(
         @('flashlight', 'Flashlight'))) {
     $big += @{ label = $tool[1]; icon = Get-WheelIcon -Index $index -Identifier $tool[0] }
 }
-$big += @{ label = 'Light: off'; icon = @{ file = $Art.light.file; rect = $Art.light.rect }; light = $true; on = $false }
+$big += @{ label = 'Light: on'; icon = @{ file = $Art.light_on.file; rect = $Art.light_on.rect }; light = $true; on = $true }
 
 $out = [System.IO.Path]::GetFullPath($OutDir)
 [void][System.IO.Directory]::CreateDirectory($out)

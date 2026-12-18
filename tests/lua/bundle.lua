@@ -211,7 +211,7 @@ for _, mode in ipairs(MODES) do
         eq("the research step: where authoritative only", ProstheticsPlus.Research.enabled,
             (not (mode.client and mode.multiplayer)) or nil)
         check("its on line where authoritative only",
-            logged("[ProstheticsPlus] research step on (v1.0.6)") == not (mode.client and mode.multiplayer))
+            logged("[ProstheticsPlus] research step on (v1.0.7)") == not (mode.client and mode.multiplayer))
         check("no research step off line", not logged("research step off"))
         check("no research command failure line", not logged("no pp_research command"))
         check("no type registered at load", not ProstheticsPlus.Research.types)
@@ -236,16 +236,16 @@ for _, mode in ipairs(MODES) do
         check("its on line on a client only", logged("[ProstheticsPlus] arm depth on") == mode.client)
         check("no arm depth off line", not logged("arm depth off"))
         eq("one global table", type(ProstheticsPlus), "table")
-        eq("one version", ProstheticsPlus.VERSION, "1.0.6")
-        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.6)"
+        eq("one version", ProstheticsPlus.VERSION, "1.0.7")
+        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.7)"
             or "[ProstheticsPlus] arm saw surgery is client-side"))
         eq("the health key shortcut: on a client only", ProstheticsPlus.HealthKey.enabled, mode.client or nil)
-        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.6)"
+        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.7)"
             or "[ProstheticsPlus] health key shortcut is client-side"))
         check("no health key shortcut off line", not logged("health key shortcut off"))
         check("auto hand line", logged("[ProstheticsPlus] auto hand on"))
         check("loaded line", logged(mode.client and mode.multiplayer
-            and "[ProstheticsPlus] loaded (v1.0.6, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.6)"))
+            and "[ProstheticsPlus] loaded (v1.0.7, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.7)"))
     end)
 end
 
@@ -257,7 +257,7 @@ test("the upgrade step's think failing to register leaves the saw, the wheel and
         tostring(err))
     local think = world.hooks.think or {}
     check("saw surgery installed", think["ProstheticsPlus.sawThink"] ~= nil)
-    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.6)"))
+    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.7)"))
     check("the wheel installed", think["ArmWheel.think"] ~= nil and ArmWheel ~= nil and ArmWheel.active == true)
     check("the arm light installed", think["ProstheticsPlus.armLightThink"] ~= nil
         and ProstheticsPlus.ArmLight.enabled == true and ArmWheel.light_providers.ProstheticsPlus ~= nil)
