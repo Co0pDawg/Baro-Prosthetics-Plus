@@ -103,10 +103,10 @@ description says it is required.
    so it should already be listed. Subscribe on Steam only if it is missing (the owner can see Hidden
    items). Enable the Workshop copy.
 3. Start a round and check the console shows `[ProstheticsPlus] auto hand on`,
-   `[ProstheticsPlus] arm saw surgery on (v1.0.6): ...`, `[ProstheticsPlus] weapon mount on`,
-   `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v4): ...` and
-   `[ProstheticsPlus] research step on (v1.0.6): ...`,
-   `[ProstheticsPlus] loaded (v1.0.6)`, with no `arm light off`, `research step off` or `mount order off` line; that a Utility Arm cycles through
+   `[ProstheticsPlus] arm saw surgery on (v1.0.7): ...`, `[ProstheticsPlus] weapon mount on`,
+   `[ProstheticsPlus] arm depth on`, `[ArmWheel] tool wheel on (v5): ...` and
+   `[ProstheticsPlus] research step on (v1.0.7): ...`,
+   `[ProstheticsPlus] loaded (v1.0.7)`, with no `arm light off`, `research step off` or `mount order off` line; that a Utility Arm cycles through
    seven modes and its description lists six tools, that a Medic Arm cycles
    through five and a Diver's Arm through six, that a Security Arm with nothing mounted cycles through three,
    and with a revolver mounted through four, the revolver before the flashlight. The mod list shows one entry, **Prosthetics Plus**,

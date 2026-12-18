@@ -443,7 +443,7 @@ test("load on a client registers one think and says it is on", function()
     eq("think hooks", hook_count("think"), 2)
     check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
-    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.6): "), 1)
+    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.7): "), 1)
     -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), and arm quality its
     -- three types (Lua/quality.lua), before the wheel does.
     eq("types registered", table.concat(world.registered, " "),
@@ -714,7 +714,11 @@ end)
 --   * One frame (frame()) runs what one game update does for the wheel: for each worn arm with tools
 --     (SwappableProsthetic.Update calls UpdateLocalControls only then, SwappableProsthetic.cs:121-139,
 --     197), the wheel's Before-patch and then, unless it set PreventExecution, vanilla_controls; then
---     every think hook; then the wheel's After-patch on GUI.Draw; then the key-hit edges clear.
+--     every think hook (with world.think_first, the think hooks run before the arms instead: the game
+--     runs the arms first, client GameMain.cs:999 and :1044, and the wheel must not depend on it);
+--     then the wheel's After-patch on GUI.Draw; then the key-hit
+--     edges clear. A mouse button bound to the key reads down from its press with no hit, and hit only
+--     on the frame it is released, when it is already up (client PlayerInput.cs:356-404).
 --   * vanilla_controls is a documented mirror of client SwappableProsthetic.cs:88-135: it returns
 --     unless the wearer is the controlled character, not incapacitated, hands not locked, ForceMode -1
 --     and tools known; with no other item taking the keys, the left arm's PreviousFireMode hit or the
@@ -744,7 +748,7 @@ local ART = {
     line = "Content/Items/Command/NavUI.png",
     ui = "Content/UI/UIAtlasGeneral.png",
     hands = "Content/UI/InventoryUIAtlas.png",
-    icons = "Content/Items/InventoryIconAtlas.png",
+    devices = "Content/UI/UIAtlasDevices.png",
     bag = "Content/UI/CommandUIAtlas.png",
 }
 
@@ -823,24 +827,35 @@ local function vanilla_controls(component, wearer, side)
 end
 
 local function frame(delta)
-    local characters = { world.player, world.patient }
-    for _, extra in ipairs(world.characters or {}) do characters[#characters + 1] = extra end
-    for _, character in ipairs(characters) do
-        for _, side in ipairs({ "left", "right" }) do
-            local arm = character.slots[SLOTS[side]]
-            if arm ~= nil and #arm.component.linkedItems > 0 then
-                local ptable = { wearer = character, currSlotType = side }
-                local patch = world.patches["ArmWheel.updateLocalControls"]
-                if patch then patch.fn(arm.component, ptable) end
-                if ptable.PreventExecution == true then
-                    world.prevented[#world.prevented + 1] = character
-                else
-                    vanilla_controls(arm.component, character, side)
+    local function controls()
+        local characters = { world.player, world.patient }
+        for _, extra in ipairs(world.characters or {}) do characters[#characters + 1] = extra end
+        for _, character in ipairs(characters) do
+            for _, side in ipairs({ "left", "right" }) do
+                local arm = character.slots[SLOTS[side]]
+                if arm ~= nil and #arm.component.linkedItems > 0 then
+                    local ptable = { wearer = character, currSlotType = side }
+                    local patch = world.patches["ArmWheel.updateLocalControls"]
+                    if patch then patch.fn(arm.component, ptable) end
+                    if ptable.PreventExecution == true then
+                        world.prevented[#world.prevented + 1] = character
+                    else
+                        vanilla_controls(arm.component, character, side)
+                    end
                 end
             end
         end
     end
-    for _, fn in pairs(world.hooks.think or {}) do fn(delta or DT) end
+    local function thinks()
+        for _, fn in pairs(world.hooks.think or {}) do fn(delta or DT) end
+    end
+    if world.think_first then
+        thinks()
+        controls()
+    else
+        controls()
+        thinks()
+    end
     local draw = world.patches["ArmWheel.guiDraw"]
     if draw then draw.fn(nil, { cam = "camera", spriteBatch = "spriteBatch" }) end
     world.hit = {}
@@ -969,7 +984,7 @@ local function load_wheel(version)
     local source = file:read("*a")
     file:close()
     if version then
-        local replaced, count = source:gsub("local VERSION = 4\n", "local VERSION = " .. version .. "\n")
+        local replaced, count = source:gsub("local VERSION = 5\n", "local VERSION = " .. version .. "\n")
         assert(count == 1, "VERSION line not found")
         source = replaced
     end
@@ -995,8 +1010,8 @@ test("the tool wheel loads on a client: patches, think, opened members, on line"
     eq("opened", table.concat(world.accessible, ","), "linkedItems,lastSlotType,RestrictLinkedItemHandSlots,"
         .. "MaxChargeTime,WeaponDamageModifier,linkedItems,requestedMode,IsAnotherItemTakingFireModeInput")
     eq("active", ArmWheel.active, true)
-    eq("version 4", ArmWheel.VERSION, 4)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v4): "), 1)
+    eq("version 5", ArmWheel.VERSION, 5)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
     eq("it names the keys", logs_matching("hold it for a wheel, Shift + the key for the bare hand"), 1)
     eq("no art loaded at start", #world.art_made, 0)
 end)
@@ -1280,16 +1295,17 @@ test("the game's art: loaded once by path, cached, nothing while closed", functi
         ART.line .. " 181,141,109,4",
         ART.disc .. " whole",
         ART.ring .. " whole",
-        ART.icons .. " 704,320,64,64",
         ART.bag .. " 639,926,128,80",
         ART.hands .. " 634,0,128,128",
         ART.hands .. " 762,0,128,128",
+        ART.devices .. " 557,5,57,57",
+        ART.devices .. " 614,5,57,57",
         ART.ui .. " 508,898,121,120",
     }, "; "))
     release("left")
     open_wheel("left")
     release("left")
-    eq("not loaded again", #world.art_made, 8)
+    eq("not loaded again", #world.art_made, 9)
     world.draws, world.drawn = {}, {}
     hold(0.5)
     eq("nothing drawn while closed", #world.draws + #world.drawn, 0)
@@ -1470,11 +1486,11 @@ test("art that does not load is drawn plainly; the wheel works", function()
     wheel_world()
     for _, file in pairs(ART) do world.missing_art[file] = true end
     open_wheel("left")
-    eq("a line for each piece that did not load", logs_matching("did not load, drawing that part plainly"), 8)
+    eq("a line for each piece that did not load", logs_matching("did not load, drawing that part plainly"), 9)
     eq("no art drawn", #world.draws - #icon_draws(), 0)
     check("band, ring, hub and the hand's ring drawn with lines", world.lines >= 4 * 48 + 4)
     eq("no text in the hand's slice: only the hub's", drawn_texts(), "Cancel|release to|keep mode")
-    eq("the textureless sprites were removed", world.art_removed, 8)
+    eq("the textureless sprites were removed", world.art_removed, 9)
     aim(2, 4)
     release("left")
     eq("picks", modes_set(), "2")
@@ -1601,8 +1617,8 @@ test("the light slice flips the arm's lights in single player", function()
     local arm = wheel_world({ lights = true })
     open_wheel("left")
     eq("light slice last", labels(), MEDIC_LABELS .. "|Light: off")
-    local icon = art_draws(ART.icons, 704)[1] or {}
-    check("the flashlight's icon, dimmed while off", icon.tint ~= nil and icon.tint.A < 255 and icon.tint.R == icon.tint.G)
+    local icon = art_draws(ART.devices, 557)[1] or {}
+    check("the unlit bulb, dimmed while off", icon.tint ~= nil and icon.tint.A < 255 and icon.tint.R == icon.tint.G)
     check("its name not in its slice", drawn_with("Light: off") == nil)
     aim(4, 5)
     frame()
@@ -1614,8 +1630,8 @@ test("the light slice flips the arm's lights in single player", function()
     world.texts["armwheel.light.on"] = "Lamp lit"
     open_wheel("left")
     eq("shows on, from its text key", labels(), MEDIC_LABELS .. "|Lamp lit")
-    icon = art_draws(ART.icons, 704)[1] or {}
-    eq("in the game's green while on", icon.tint and (icon.tint.R .. "," .. icon.tint.G .. "," .. icon.tint.B), "154,213,163")
+    icon = art_draws(ART.devices, 614)[1] or {}
+    eq("the lit bulb in white while on", icon.tint and (icon.tint.R .. "," .. icon.tint.G .. "," .. icon.tint.B), "255,255,255")
     aim(4, 5)
     release("left")
     eq("both off", tostring(arm.lights[1].IsOn) .. tostring(arm.lights[2].IsOn), "falsefalse")
@@ -1664,8 +1680,8 @@ test("a light provider gets the slice and the toggle, and the arm's own lights a
     eq("no mode change", #world.sets, 0)
     open_wheel("left")
     eq("now on", labels(), MEDIC_LABELS .. "|Light: on")
-    local icon = art_draws(ART.icons, 704)[1] or {}
-    eq("in the game's green while on", icon.tint and (icon.tint.R .. "," .. icon.tint.G .. "," .. icon.tint.B), "154,213,163")
+    local icon = art_draws(ART.devices, 614)[1] or {}
+    eq("the lit bulb in white while on", icon.tint and (icon.tint.R .. "," .. icon.tint.G .. "," .. icon.tint.B), "255,255,255")
     release("left")
 end)
 
@@ -1674,7 +1690,7 @@ test("a provider's hint dims the slice and replaces the pick hint in the hub", f
     ArmWheel.add_light_provider("test", test_provider(arm, { on = true, hint = "no battery" }))
     open_wheel("left")
     eq("on, with its slice", labels(), MEDIC_LABELS .. "|Light: on")
-    local icon = art_draws(ART.icons, 704)[1] or {}
+    local icon = art_draws(ART.devices, 557)[1] or {}
     check("dimmed although on", icon.tint ~= nil and icon.tint.A < 255 and icon.tint.R == icon.tint.G)
     aim(4, 5)
     world.drawn = {}
@@ -1784,13 +1800,13 @@ test("add_light_provider refuses what is not a name and a provider with both fun
     eq("nothing registered", ArmWheel.light_providers.x, nil)
 end)
 
-test("load order: version 2 loaded after version 4 steps aside; the provider stays", function()
+test("load order: version 2 loaded after version 5 steps aside; the provider stays", function()
     local arm = wheel_world()
-    local v4 = ArmWheel
+    local v5 = ArmWheel
     local provider = test_provider(arm, { on = false })
     ArmWheel.add_light_provider("test", provider)
     load_wheel_v2()
-    check("still version 4", ArmWheel == v4 and ArmWheel.VERSION == 4)
+    check("still version 5", ArmWheel == v5 and ArmWheel.VERSION == 5)
     open_wheel("left")
     eq("the provider's slice", labels(), MEDIC_LABELS .. "|Light: off")
     aim(4, 5)
@@ -1798,7 +1814,7 @@ test("load order: version 2 loaded after version 4 steps aside; the provider sta
     eq("toggled", provider.toggles, 1)
 end)
 
-test("load order: version 4 loaded after version 2 replaces it; a provider then works", function()
+test("load order: version 5 loaded after version 2 replaces it; a provider then works", function()
     reset_world()
     CharacterHealth.OpenHealthWindow = nil
     world.prevented = {}
@@ -1808,8 +1824,8 @@ test("load order: version 4 loaded after version 2 replaces it; a provider then 
     eq("version 2 has no providers", v2.add_light_provider, nil)
     world.arm = new_arm("medicarmprosthetic", MEDIC_TOOLS, { lights = true })
     wear(world.player, world.arm, "left")
-    load_mod() -- this mod: version 4 replaces it, then the arm light registers its provider
-    check("replaced", ArmWheel ~= v2 and ArmWheel.VERSION == 4)
+    load_mod() -- this mod: version 5 replaces it, then the arm light registers its provider
+    check("replaced", ArmWheel ~= v2 and ArmWheel.VERSION == 5)
     eq("the old copy is off", v2.active, false)
     check("the arm light's provider registered", ArmWheel.light_providers.ProstheticsPlus ~= nil)
     local provider = test_provider(world.arm, { on = false })
@@ -1844,17 +1860,17 @@ local function load_wheel_v3()
     assert(loadfile(WHEEL_V3_PATH))()
 end
 
-test("load order: version 3 loaded after version 4 steps aside; the providers and Shift stay", function()
+test("load order: version 3 loaded after version 5 steps aside; the providers and Shift stay", function()
     local arm = wheel_world()
-    local v4 = ArmWheel
+    local v5 = ArmWheel
     local patches = {}
     for id, patch in pairs(world.patches) do patches[id] = patch.fn end
     local wheel_think = world.hooks.think["ArmWheel.think"]
     local provider = test_provider(arm, { on = false })
     ArmWheel.add_light_provider("test", provider)
     load_wheel_v3()
-    check("still version 4", ArmWheel == v4 and ArmWheel.VERSION == 4)
-    eq("still active", v4.active, true)
+    check("still version 5", ArmWheel == v5 and ArmWheel.VERSION == 5)
+    eq("still active", v5.active, true)
     for id, fn in pairs(patches) do check("patch " .. id .. " kept", world.patches[id].fn == fn) end
     check("think kept", world.hooks.think["ArmWheel.think"] == wheel_think)
     eq("no second on line", logs_matching("tool wheel on"), 0)
@@ -1872,7 +1888,7 @@ test("load order: version 3 loaded after version 4 steps aside; the providers an
     eq("toggled", provider.toggles, 1)
 end)
 
-test("load order: version 4 loaded after version 3 replaces it; the providers carry over", function()
+test("load order: version 5 loaded after version 3 replaces it; the providers carry over", function()
     reset_world()
     CharacterHealth.OpenHealthWindow = nil
     world.prevented = {}
@@ -1888,14 +1904,14 @@ test("load order: version 4 loaded after version 3 replaces it; the providers ca
     local old_think = world.hooks.think["ArmWheel.think"]
     press("left") -- the old copy holds a press when the new one arrives
     check("the old copy took the press", v3.press ~= nil)
-    load_mod() -- this mod: version 4 replaces it, then the arm light registers its provider
-    check("replaced", ArmWheel ~= v3 and ArmWheel.VERSION == 4)
+    load_mod() -- this mod: version 5 replaces it, then the arm light registers its provider
+    check("replaced", ArmWheel ~= v3 and ArmWheel.VERSION == 5)
     eq("the old copy is off", v3.active, false)
     eq("its press dropped", v3.press, nil)
     check("controls patch replaced", world.patches["ArmWheel.updateLocalControls"].fn ~= old_controls)
     check("draw patch replaced", world.patches["ArmWheel.guiDraw"].fn ~= old_draw)
     check("think replaced", world.hooks.think["ArmWheel.think"] ~= old_think)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v4): "), 1)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
     check("the old copy's providers kept", ArmWheel.light_providers == v3.light_providers
         and ArmWheel.light_providers["other-mod"] == provider)
     release("left")
@@ -2096,41 +2112,41 @@ test("version guard: same version does nothing, higher replaces, lower is ignore
     check("same version: same patch", world.patches["ArmWheel.updateLocalControls"].fn == patch)
     eq("same version: nothing registered", #world.registered, registered)
     eq("same version: no second on line", logs_matching("tool wheel on"), 0)
-    load_wheel(5)
+    load_wheel(6)
     check("higher: a new table", ArmWheel ~= first)
-    eq("higher: its version", ArmWheel.VERSION, 5)
+    eq("higher: its version", ArmWheel.VERSION, 6)
     check("higher: replaced the patch", world.patches["ArmWheel.updateLocalControls"].fn ~= patch)
-    eq("higher: on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
+    eq("higher: on line", logs_matching("[ArmWheel] tool wheel on (v6): "), 1)
     eq("higher: the old copy is off", first.active, false)
     check("higher: keeps the light providers", ArmWheel.light_providers == first.light_providers)
     local second = ArmWheel
     load_wheel()
     check("lower: ignored", ArmWheel == second)
-    eq("lower: still 5", ArmWheel.VERSION, 5)
+    eq("lower: still 6", ArmWheel.VERSION, 6)
     tap("left")
     eq("the newer copy works", modes_set(), "1")
 end)
 
-test("a version-1 copy loaded after version 4 steps aside", function()
+test("a version-1 copy loaded after version 5 steps aside", function()
     wheel_world()
-    local v4 = ArmWheel
+    local v5 = ArmWheel
     local patches = {}
     for id, patch in pairs(world.patches) do patches[id] = patch.fn end
     local think = world.hooks.think["ArmWheel.think"]
     load_wheel(1)
-    check("still version 4", ArmWheel == v4 and ArmWheel.VERSION == 4)
+    check("still version 5", ArmWheel == v5 and ArmWheel.VERSION == 5)
     for id, fn in pairs(patches) do check("patch " .. id .. " kept", world.patches[id].fn == fn) end
     check("draw patch kept", world.patches["ArmWheel.guiDraw"].fn == patches["ArmWheel.guiDraw"])
     check("think kept", world.hooks.think["ArmWheel.think"] == think)
     eq("no second on line", logs_matching("tool wheel on"), 0)
     open_wheel("left")
-    eq("version 4 draws its art", #art_draws(ART.ring), 1)
+    eq("version 5 draws its art", #art_draws(ART.ring), 1)
     aim(1, 4)
     release("left")
     eq("and picks", modes_set(), "1")
 end)
 
-test("version 4 loaded after a version-1 copy replaces it cleanly", function()
+test("version 5 loaded after a version-1 copy replaces it cleanly", function()
     reset_world()
     CharacterHealth.OpenHealthWindow = nil
     world.prevented = {}
@@ -2145,13 +2161,13 @@ test("version 4 loaded after a version-1 copy replaces it cleanly", function()
     press("left") -- the old copy holds a press when the new one arrives
     check("the old copy took the press", v1.press ~= nil)
     load_wheel()
-    check("replaced", ArmWheel ~= v1 and ArmWheel.VERSION == 4)
+    check("replaced", ArmWheel ~= v1 and ArmWheel.VERSION == 5)
     eq("the old copy is off", v1.active, false)
     eq("its press dropped", v1.press, nil)
     check("draw patch replaced", world.patches["ArmWheel.guiDraw"].fn ~= old_draw)
     check("controls patch replaced", world.patches["ArmWheel.updateLocalControls"].fn ~= old_controls)
     check("think replaced", world.hooks.think["ArmWheel.think"] ~= old_think)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v4): "), 1)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
     release("left")
     open_wheel("left")
     eq("the new copy draws", #art_draws(ART.ring), 1)
@@ -2164,18 +2180,18 @@ test("a newer copy releases the sprites the copy it replaces holds", function()
     wheel_world()
     open_wheel("left")
     release("left")
-    eq("eight sprites cached", #world.art_made, 8)
+    eq("nine sprites cached", #world.art_made, 9)
     local old = ArmWheel
-    load_wheel(5)
-    eq("all eight removed", world.art_removed, 8)
+    load_wheel(6)
+    eq("all nine removed", world.art_removed, 9)
     eq("the old cache is gone", old.art, nil)
     open_wheel("left")
-    eq("the new copy loads its own", #world.art_made, 16)
+    eq("the new copy loads its own", #world.art_made, 18)
     release("left")
     ArmWheel.release()
-    eq("release() removes them", world.art_removed, 16)
+    eq("release() removes them", world.art_removed, 18)
     ArmWheel.release()
-    eq("a second release() does nothing", world.art_removed, 16)
+    eq("a second release() does nothing", world.art_removed, 18)
 end)
 
 test("a dedicated server registers nothing for the wheel", function()
@@ -2313,6 +2329,782 @@ test("an error in the patch or the draw turns the wheel off once", function()
     eq("draw: off", ArmWheel.active, false)
     release("left")
     eq("draw: nothing picked", #world.sets, 0)
+end)
+
+-- Mouse buttons (version 5) -------------------------------------------------------------------------
+
+-- The key bound to a mouse button: down from the press with no hit; on the release frame hit and up.
+local function mouse_down(side)
+    world.down[KEYS[side]] = true
+    frame()
+end
+
+local function mouse_up(side)
+    world.down[KEYS[side]] = false
+    world.hit[KEYS[side]] = true
+    frame()
+end
+
+local function mouse_click(side)
+    mouse_down(side)
+    mouse_up(side)
+end
+
+-- The key bound to the mouse wheel: hit and down on the one frame it turns, then neither.
+local function scroll(side)
+    world.down[KEYS[side]] = true
+    world.hit[KEYS[side]] = true
+    frame()
+    world.down[KEYS[side]] = false
+    frame()
+end
+
+-- Runs `body(order)` once with the arms' patch before the think hooks and once after them.
+local function in_both_orders(body)
+    for _, order in ipairs({ { name = "patch first", think_first = false }, { name = "think first", think_first = true } }) do
+        body(order)
+    end
+end
+
+local function cycles()
+    return #world.sets + #world.vanilla_sets
+end
+
+test("a mouse button: a click cycles exactly one mode, in both frame orders", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_down("left")
+        eq(o .. "nothing on the press", cycles(), 0)
+        check(o .. "a press is taken on the way down", ArmWheel.press ~= nil)
+        hold(0.1)
+        mouse_up("left")
+        eq(o .. "mode 1 on the release", modes_set(), "1")
+        eq(o .. "vanilla did not cycle as well", #world.vanilla_sets, 0)
+        eq(o .. "vanilla skipped on the release frame only", prevented_for(world.player), 1)
+        hold(0.5)
+        eq(o .. "still once", cycles(), 1)
+        mouse_click("left")
+        mouse_click("left")
+        mouse_click("left")
+        eq(o .. "1, 2, 3, then back to the hand", modes_set(), "1,2,3,0")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "a click draws nothing and loads no art", #world.art_made + #world.drawn + #world.draws, 0)
+        eq(o .. "arm", arm.component.Mode, 0)
+    end)
+end)
+
+test("a mouse button: the first press of a session opens the wheel on a hold; the release picks once", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        eq(o .. "the key's kind is not known yet", (ArmWheel.keys.LeftHandProsthetic or {}).mouse, nil)
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        eq(o .. "open after the threshold", ArmWheel.press and ArmWheel.press.open, true)
+        eq(o .. "one slice per mode", labels(), MEDIC_LABELS)
+        aim(2, 4)
+        frame()
+        eq(o .. "syringe gun highlighted", ArmWheel.press.highlighted, 3)
+        mouse_up("left")
+        eq(o .. "mode 2, no extra cycle", modes_set(), "2")
+        eq(o .. "vanilla did not cycle", #world.vanilla_sets, 0)
+        eq(o .. "vanilla skipped on the release frame", prevented_for(world.player), 1)
+        hold(0.5)
+        eq(o .. "once", cycles(), 1)
+        eq(o .. "Mode", arm.component.Mode, 2)
+        -- A release in the hub changes nothing.
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        aim(1, 4)
+        frame()
+        mouse(495, 405)
+        frame()
+        mouse_up("left")
+        hold(0.5)
+        eq(o .. "hub: nothing", cycles(), 1)
+        eq(o .. "hub: still mode 2", arm.component.Mode, 2)
+        eq(o .. "the wheel closed", ArmWheel.press, nil)
+    end)
+end)
+
+test("Shift + a mouse button: the bare hand on the way down, nothing on the release", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_click("left") -- the key's kind is learned: a mouse button
+        eq(o .. "a click first", modes_set(), "1")
+        eq(o .. "its release skipped vanilla", prevented_for(world.player), 1)
+        arm.fields.Mode = 2
+        world.shift = true
+        mouse_down("left")
+        eq(o .. "the bare hand on the down edge", modes_set(), "1,0")
+        eq(o .. "no press", ArmWheel.press, nil)
+        hold(0.5)
+        eq(o .. "holding opens no wheel", #world.art_made + #world.drawn + #world.draws, 0)
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "the release neither cycles nor picks", modes_set(), "1,0")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "vanilla skipped on the release frame", prevented_for(world.player), 2)
+        world.shift = false
+        mouse_click("left")
+        eq(o .. "without Shift a click cycles once", modes_set(), "1,0,1")
+    end)
+end)
+
+test("Shift + a key of unknown kind going down starts nothing; a mouse button's release gives the bare hand", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        arm.fields.Mode = 2
+        world.shift = true
+        -- A keyboard key already held with Shift at its first read: nothing, as version 4.
+        world.down[KEYS.left] = true
+        frame()
+        eq(o .. "held key: no press", ArmWheel.press, nil)
+        hold(0.5)
+        eq(o .. "held key: no wheel", #world.art_made + #world.drawn + #world.draws, 0)
+        release("left")
+        hold(0.1)
+        eq(o .. "held key: no mode set", cycles(), 0)
+        eq(o .. "held key: still mode 2", arm.component.Mode, 2)
+        -- A mouse button's first press with Shift: nothing on the way down, the bare hand on its
+        -- release hit (the version 4 path).
+        mouse_down("left")
+        eq(o .. "mouse: nothing on the way down", cycles(), 0)
+        eq(o .. "mouse: no press", ArmWheel.press, nil)
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "mouse: the bare hand on the release", modes_set(), "0")
+        eq(o .. "mouse: vanilla never cycled", #world.vanilla_sets, 0)
+        -- Its kind is known now: the bare hand on the way down, nothing on the release.
+        arm.fields.Mode = 2
+        mouse_down("left")
+        eq(o .. "known mouse button: the bare hand on the down edge", modes_set(), "0,0")
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "known mouse button: nothing on the release", modes_set(), "0,0")
+        eq(o .. "vanilla never cycled at all", #world.vanilla_sets, 0)
+        world.shift = false
+    end)
+end)
+
+test("a mouse press begun while the wheel stays out and released after: one tap, as version 4", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world()
+        world.think_first = order.think_first
+        -- The health window does not reset the keys (client Character.cs:297-309), so its down edge is seen.
+        CharacterHealth.OpenHealthWindow = new_health(world.patient)
+        mouse_down("left")
+        hold(0.3)
+        eq(o .. "no press while the window is open", ArmWheel.press, nil)
+        CharacterHealth.OpenHealthWindow = nil
+        mouse_up("left")
+        frame()
+        eq(o .. "one tap on the release", modes_set(), "1")
+        eq(o .. "vanilla did not cycle as well", #world.vanilla_sets, 0)
+        eq(o .. "no wheel", #world.art_made, 0)
+    end)
+end)
+
+test("a mouse press begun while the wheel stays out and held on after: no press mid-hold, one tap", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world()
+        world.think_first = order.think_first
+        CharacterHealth.OpenHealthWindow = new_health(world.patient)
+        mouse_down("left")
+        hold(0.1)
+        eq(o .. "no press while the window is open", ArmWheel.press, nil)
+        -- The window closes with the button still down: no down edge, so nothing starts mid-hold.
+        CharacterHealth.OpenHealthWindow = nil
+        hold(0.5)
+        eq(o .. "no press after the window closes", ArmWheel.press, nil)
+        eq(o .. "no wheel", #world.art_made, 0)
+        eq(o .. "no mode change while held", modes_set(), "")
+        mouse_up("left")
+        frame()
+        eq(o .. "one tap on the release", modes_set(), "1")
+        eq(o .. "vanilla did not cycle as well", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("a taken mouse press whose release never comes: the next presses still cycle once each", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world()
+        world.think_first = order.think_first
+        mouse_down("left")
+        check(o .. "taken", ArmWheel.press ~= nil)
+        -- The console opens: the game resets the keys (up, no hit) and the wheel stays out.
+        GUI.GUI.InputBlockingMenuOpen = true
+        world.down = {}
+        frame()
+        eq(o .. "the press dropped", ArmWheel.press, nil)
+        GUI.GUI.InputBlockingMenuOpen = false
+        frame()
+        eq(o .. "nothing changed", cycles(), 0)
+        -- A press begun with the health window open and released after it closes is a tap.
+        CharacterHealth.OpenHealthWindow = new_health(world.patient)
+        mouse_down("left")
+        hold(0.1)
+        CharacterHealth.OpenHealthWindow = nil
+        mouse_up("left")
+        frame()
+        eq(o .. "one cycle, the release not skipped as a stale one", modes_set(), "1")
+        eq(o .. "vanilla did not cycle as well", #world.vanilla_sets, 0)
+        mouse_click("left")
+        eq(o .. "the next click: one cycle", modes_set(), "1,2")
+    end)
+end)
+
+test("a keyboard key: once hit, a down with no hit (held while a menu closes) starts nothing", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world()
+        world.think_first = order.think_first
+        tap("left")
+        eq(o .. "a normal tap", modes_set(), "1")
+        world.down[KEYS.left] = true -- the key still held as the keys come back: down, no hit
+        frame()
+        eq(o .. "no press", ArmWheel.press, nil)
+        hold(0.5)
+        eq(o .. "no wheel", #world.art_made + #world.drawn + #world.draws, 0)
+        release("left")
+        hold(0.1)
+        eq(o .. "still one cycle", modes_set(), "1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        open_wheel("left")
+        eq(o .. "a held key still opens the wheel", ArmWheel.press and ArmWheel.press.open, true)
+        release("left")
+    end)
+end)
+
+test("the mouse wheel as the key: hit and down on one frame, one cycle, never a wheel", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world()
+        world.think_first = order.think_first
+        scroll("left")
+        frame()
+        eq(o .. "one cycle", modes_set(), "1")
+        eq(o .. "vanilla skipped once", prevented_for(world.player), 1)
+        scroll("left")
+        scroll("left")
+        frame()
+        eq(o .. "one cycle each", modes_set(), "1,2,3")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "never a wheel", #world.art_made, 0)
+        eq(o .. "learned as not a mouse button", ArmWheel.keys.LeftHandProsthetic.mouse, false)
+    end)
+end)
+
+test("a key rebound in one session: its kind is learned again on the next hit", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_click("left")
+        eq(o .. "a mouse button first", modes_set(), "1")
+        -- Rebound to a keyboard key: a tap, and from then on a down with no hit starts nothing.
+        tap("left")
+        eq(o .. "the keyboard key's tap", modes_set(), "1,2")
+        world.down[KEYS.left] = true
+        frame()
+        eq(o .. "keyboard: a down with no hit starts nothing", ArmWheel.press, nil)
+        release("left")
+        -- Back to a mouse button: its first press is not seen on the way down, its release is a tap.
+        mouse_down("left")
+        eq(o .. "not taken on the way down yet", ArmWheel.press, nil)
+        mouse_up("left")
+        frame()
+        eq(o .. "a tap on the release", modes_set(), "1,2,3")
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        eq(o .. "then a hold opens the wheel", ArmWheel.press and ArmWheel.press.open, true)
+        aim(1, 4)
+        frame()
+        mouse_up("left")
+        eq(o .. "and picks", modes_set(), "1,2,3,1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "arm", arm.component.Mode, 1)
+    end)
+end)
+
+test("two arms: each slot's key has its own state", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local left = wheel_world()
+        world.think_first = order.think_first
+        local right = new_arm("utilityarmprosthetic", { "Welder", "Cutter", "Wrench" })
+        wear(world.player, right, "right")
+        tap("right")
+        eq(o .. "right arm tapped", right.component.Mode, 1)
+        -- The left key is a mouse button: the right key's kind does not stop its wheel.
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        check(o .. "the left arm's wheel", ArmWheel.press and ArmWheel.press.open and ArmWheel.press.arm == left)
+        aim(2, 4)
+        frame()
+        mouse_up("left")
+        eq(o .. "left arm picked 2", left.component.Mode, 2)
+        eq(o .. "right arm still 1", right.component.Mode, 1)
+        -- The right key is still a keyboard key: a down with no hit starts nothing there.
+        world.down[KEYS.right] = true
+        frame()
+        eq(o .. "right: no press", ArmWheel.press, nil)
+        release("right")
+        mouse_click("left")
+        eq(o .. "left: one cycle", left.component.Mode, 3)
+        eq(o .. "right untouched", right.component.Mode, 1)
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+-- The window loses focus: the game reads the button neither down nor hit (PlayerInput.AllowInput).
+local function focus_lost(side)
+    world.down[KEYS[side]] = false
+    frame()
+end
+
+test("a mouse press that ends with no release hit (focus lost) changes nothing", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_down("left")
+        hold(0.1)
+        focus_lost("left")
+        eq(o .. "short press: no cycle", cycles(), 0)
+        eq(o .. "short press: dropped", ArmWheel.press, nil)
+        hold(0.2)
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        eq(o .. "the wheel open", ArmWheel.press and ArmWheel.press.open, true)
+        aim(2, 4)
+        frame()
+        focus_lost("left")
+        hold(0.2)
+        eq(o .. "open wheel: nothing picked", cycles(), 0)
+        eq(o .. "open wheel: closed", ArmWheel.press, nil)
+        -- A stray release hit later (none was taken): vanilla does not cycle on it; it is a
+        -- version-4 tap.
+        world.hit[KEYS.left] = true
+        frame()
+        frame()
+        eq(o .. "stray release: vanilla did not cycle", #world.vanilla_sets, 0)
+        eq(o .. "stray release: one tap", modes_set(), "1")
+        -- With the release hit, as before.
+        mouse_click("left")
+        eq(o .. "a click with its release hit", modes_set(), "1,2")
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        aim(1, 4)
+        frame()
+        mouse_up("left")
+        eq(o .. "a wheel with its release hit", modes_set(), "1,2,1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "arm", arm.component.Mode, 1)
+    end)
+end)
+
+test("a held mouse button cut off by a character switch is a new press when control comes back", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_down("left")
+        check(o .. "taken", ArmWheel.press ~= nil)
+        Character.Controlled = world.patient
+        frame()
+        eq(o .. "the press dropped", ArmWheel.press, nil)
+        -- Released and pressed again while the other character is controlled: the slot is not read.
+        mouse_up("left")
+        mouse_down("left")
+        Character.Controlled = world.player
+        frame()
+        check(o .. "a new press on the way down", ArmWheel.press ~= nil and not ArmWheel.press.open)
+        mouse_up("left")
+        frame()
+        eq(o .. "one cycle", modes_set(), "1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "arm", arm.component.Mode, 1)
+    end)
+end)
+
+test("two characters with an arm each: a button held through a switch is a new press on the arm now controlled", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        local other = new_arm("medicarmprosthetic", MEDIC_TOOLS, {})
+        wear(world.patient, other, "left")
+        mouse_click("left") -- the key's kind is learned: a mouse button
+        eq(o .. "a click", arm.component.Mode, 1)
+        mouse(500, 400)
+        mouse_down("left")
+        check(o .. "taken on the first arm", ArmWheel.press ~= nil and ArmWheel.press.component == arm.component)
+        -- Control moves to the other character with the button held: the old press must not eat the
+        -- new arm's down edge, whichever of the patch and the think runs first.
+        Character.Controlled = world.patient
+        frame()
+        check(o .. "a new press on the other arm", ArmWheel.press ~= nil and ArmWheel.press.component == other.component)
+        mouse_up("left")
+        frame()
+        eq(o .. "the other arm: one tap", other.component.Mode, 1)
+        eq(o .. "the first arm: untouched", arm.component.Mode, 1)
+        -- Pressed again there, then back to the first character while holding: its wheel opens, and
+        -- the release picks the aimed slice.
+        mouse_down("left")
+        Character.Controlled = world.player
+        frame()
+        check(o .. "back: a new press on the first arm", ArmWheel.press ~= nil and ArmWheel.press.component == arm.component)
+        hold(0.4)
+        eq(o .. "back: the wheel opens", ArmWheel.press and ArmWheel.press.open, true)
+        aim(2, 4)
+        frame()
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "back: the aimed slice is picked", arm.component.Mode, 2)
+        eq(o .. "the other arm: still one tap", other.component.Mode, 1)
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("a held mouse button cut off by the arm coming off is a new press when it is worn again", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_click("left")
+        eq(o .. "a click", modes_set(), "1")
+        mouse(500, 400)
+        mouse_down("left")
+        hold(0.3)
+        eq(o .. "the wheel open", ArmWheel.press and ArmWheel.press.open, true)
+        -- Off for one step only, the button held throughout.
+        world.player.slots = {}
+        frame()
+        eq(o .. "the press dropped", ArmWheel.press, nil)
+        wear(world.player, arm, "left")
+        frame()
+        check(o .. "a gap of one step: a new press", ArmWheel.press ~= nil and not ArmWheel.press.open)
+        mouse_up("left")
+        frame()
+        eq(o .. "one tap", modes_set(), "1,2")
+        -- Off for longer, released and pressed again meanwhile.
+        mouse_down("left")
+        world.player.slots = {}
+        frame()
+        mouse_up("left")
+        mouse_down("left")
+        hold(0.2)
+        wear(world.player, arm, "left")
+        frame()
+        check(o .. "worn again: a new press", ArmWheel.press ~= nil)
+        mouse_up("left")
+        frame()
+        eq(o .. "one tap again", modes_set(), "1,2,3")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("another arm put on the slot in one step does not inherit the old arm's press", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local first = wheel_world()
+        world.think_first = order.think_first
+        local second = new_arm("utilityarmprosthetic", { "Welder", "Cutter", "Wrench" })
+        mouse_down("left")
+        check(o .. "taken on the first arm", ArmWheel.press ~= nil and ArmWheel.press.arm == first)
+        wear(world.player, second, "left")
+        frame()
+        hold(0.1)
+        mouse_up("left")
+        frame()
+        eq(o .. "the second arm: one cycle", second.component.Mode, 1)
+        eq(o .. "the first arm untouched", first.component.Mode, 0)
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("key state over steps: consecutive steps are no gap, and a gap keeps the key's kind", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        mouse_click("left") -- the key's kind is learned: a mouse button
+        eq(o .. "a click first", modes_set(), "1")
+        -- Shift + a mouse button: the bare hand, and holding on with Shift let go starts nothing.
+        arm.fields.Mode = 2
+        world.shift = true
+        mouse_down("left")
+        world.shift = false
+        hold(0.5)
+        eq(o .. "held on: no press", ArmWheel.press, nil)
+        eq(o .. "held on: no wheel", #world.art_made, 0)
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "only the bare hand", modes_set(), "1,0")
+        -- A keyboard key (learned on its tap) held through a one-step gap still starts nothing.
+        tap("left")
+        eq(o .. "a tap", modes_set(), "1,0,1")
+        world.player.slots = {}
+        frame()
+        wear(world.player, arm, "left")
+        world.down[KEYS.left] = true
+        frame()
+        eq(o .. "keyboard after a gap: no press", ArmWheel.press, nil)
+        hold(0.5)
+        eq(o .. "keyboard after a gap: no wheel", #world.art_made, 0)
+        release("left")
+        hold(0.1)
+        eq(o .. "keyboard after a gap: no cycle", modes_set(), "1,0,1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("the mouse wheel turned on every step for 0.5 s: one mode per step, never the tool wheel", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world({ tools = { "Tool 1", "Tool 2", "Tool 3", "Tool 4", "Tool 5", "Tool 6", "Tool 7", "Tool 8",
+            "Tool 9", "Tool 10", "Tool 11", "Tool 12" } })
+        world.think_first = order.think_first
+        mouse(500, 400)
+        local opened = false
+        for _ = 1, 10 do
+            world.down[KEYS.left] = true
+            world.hit[KEYS.left] = true
+            frame()
+            opened = opened or (ArmWheel.press ~= nil and ArmWheel.press.open)
+        end
+        world.down[KEYS.left] = false
+        frame()
+        frame()
+        eq(o .. "never open", opened, false)
+        eq(o .. "no wheel art drawn", #world.art_made + #world.draws, 0)
+        eq(o .. "one mode per hit step", cycles(), 10)
+        eq(o .. "the arm at mode 10", world.arm.component.Mode, 10)
+        eq(o .. "the first step's tap by the wheel, the rest by vanilla", #world.sets .. "," .. #world.vanilla_sets, "1,9")
+    end)
+end)
+
+test("a mouse button still held when a key-resetting menu closes is a new press", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world()
+        world.think_first = order.think_first
+        mouse_click("left")
+        eq(o .. "a click", modes_set(), "1")
+        local function through_console()
+            mouse_down("left")
+            GUI.GUI.InputBlockingMenuOpen = true
+            world.down = {} -- the game resets the keys while the console is open
+            frame()
+            frame()
+            eq(o .. "dropped while the console is open", ArmWheel.press, nil)
+            GUI.GUI.InputBlockingMenuOpen = false
+            world.down[KEYS.left] = true
+            frame()
+        end
+        through_console()
+        check(o .. "a new press as the console closes", ArmWheel.press ~= nil)
+        mouse_up("left")
+        frame()
+        eq(o .. "a quick release: one tap", modes_set(), "1,2")
+        mouse(500, 400)
+        through_console()
+        hold(0.3)
+        eq(o .. "a hold: the wheel", ArmWheel.press and ArmWheel.press.open, true)
+        aim(1, 4)
+        frame()
+        mouse_up("left")
+        eq(o .. "and its pick", modes_set(), "1,2,1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
+test("a keyboard key already held at its first read: letting go changes nothing until its first normal press", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        local function slot_keys() -- the one slot read here, the left arm's
+            local _, keys = next(ArmWheel.keys)
+            return keys
+        end
+        -- Held while the wheel loads: down at the first read, its hit long gone; its kind unknown.
+        world.down[KEYS.left] = true
+        frame()
+        check(o .. "taken as a mouse button's down edge", ArmWheel.press ~= nil and ArmWheel.press.edge == true)
+        eq(o .. "kind unknown", slot_keys().mouse, nil)
+        hold(0.1)
+        release("left")
+        hold(0.1)
+        eq(o .. "a short hold: no mode set", cycles(), 0)
+        eq(o .. "a short hold: dropped", ArmWheel.press, nil)
+        eq(o .. "a short hold: taken cleared", slot_keys().taken, false)
+        -- Held again with no hit: the wheel opens once held long enough, and letting go picks nothing.
+        mouse(500, 400)
+        world.down[KEYS.left] = true
+        frame()
+        hold(0.3)
+        eq(o .. "a long hold: the wheel", ArmWheel.press and ArmWheel.press.open, true)
+        aim(2, 4)
+        frame()
+        check(o .. "a slice highlighted", ArmWheel.press.highlighted ~= nil)
+        release("left")
+        hold(0.1)
+        eq(o .. "a long hold: nothing picked", cycles(), 0)
+        eq(o .. "a long hold: closed", ArmWheel.press, nil)
+        -- One normal press (hit on the way down): one cycle, and the key is known as a keyboard key.
+        tap("left")
+        hold(0.1)
+        eq(o .. "a normal tap: one cycle", modes_set(), "1")
+        eq(o .. "known as a keyboard key", slot_keys().mouse, false)
+        -- Down with no hit now starts nothing.
+        world.down[KEYS.left] = true
+        frame()
+        eq(o .. "known keyboard, no hit: no press", ArmWheel.press, nil)
+        hold(0.5)
+        release("left")
+        hold(0.1)
+        eq(o .. "known keyboard, no hit: no cycle", modes_set(), "1")
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+        eq(o .. "arm", arm.component.Mode, 1)
+    end)
+end)
+
+-- Version 4, byte for byte (tests/lua/armwheel_v4.lua: armwheel.lua at version 4).
+local WHEEL_V4_PATH = mod_dir .. "/../tests/lua/armwheel_v4.lua"
+
+local function load_wheel_v4()
+    assert(loadfile(WHEEL_V4_PATH))()
+end
+
+test("load order: version 4 loaded after version 5 steps aside; the providers and mouse buttons stay", function()
+    local arm = wheel_world()
+    local v5 = ArmWheel
+    local patches = {}
+    for id, patch in pairs(world.patches) do patches[id] = patch.fn end
+    local wheel_think = world.hooks.think["ArmWheel.think"]
+    local provider = test_provider(arm, { on = false })
+    ArmWheel.add_light_provider("test", provider)
+    load_wheel_v4()
+    check("still version 5", ArmWheel == v5 and ArmWheel.VERSION == 5)
+    eq("still active", v5.active, true)
+    for id, fn in pairs(patches) do check("patch " .. id .. " kept", world.patches[id].fn == fn) end
+    check("think kept", world.hooks.think["ArmWheel.think"] == wheel_think)
+    eq("no second on line", logs_matching("tool wheel on"), 0)
+    check("the provider kept", ArmWheel.light_providers.test == provider)
+    mouse(500, 400)
+    mouse_down("left")
+    hold(0.3)
+    eq("a mouse button still opens the wheel", ArmWheel.press and ArmWheel.press.open, true)
+    eq("the provider's slice", labels(), MEDIC_LABELS .. "|Light: off")
+    aim(4, 5)
+    frame()
+    mouse_up("left")
+    eq("toggled", provider.toggles, 1)
+    eq("no mode change", cycles(), 0)
+end)
+
+test("load order: version 5 loaded after version 4 replaces it; the providers carry over", function()
+    reset_world()
+    CharacterHealth.OpenHealthWindow = nil
+    world.prevented = {}
+    load_wheel_v4() -- another mod's copy, loaded first
+    local v4 = ArmWheel
+    eq("version 4 first", v4.VERSION, 4)
+    world.arm = new_arm("medicarmprosthetic", MEDIC_TOOLS)
+    wear(world.player, world.arm, "left")
+    local provider = test_provider(world.arm, { on = false })
+    eq("version 4 takes a provider", v4.add_light_provider("other-mod", provider), true)
+    local old_controls = world.patches["ArmWheel.updateLocalControls"].fn
+    local old_draw = world.patches["ArmWheel.guiDraw"].fn
+    local old_think = world.hooks.think["ArmWheel.think"]
+    mouse(500, 400)
+    mouse_down("left")
+    hold(0.3)
+    eq("version 4 opens no wheel on a mouse button", v4.press, nil)
+    mouse_up("left")
+    eq("version 4: a tap on the release", modes_set(), "1")
+    press("left") -- the old copy holds a press when the new one arrives
+    check("the old copy took the press", v4.press ~= nil)
+    load_mod() -- this mod: version 5 replaces it, then the arm light registers its provider
+    check("replaced", ArmWheel ~= v4 and ArmWheel.VERSION == 5)
+    eq("the old copy is off", v4.active, false)
+    eq("its press dropped", v4.press, nil)
+    check("controls patch replaced", world.patches["ArmWheel.updateLocalControls"].fn ~= old_controls)
+    check("draw patch replaced", world.patches["ArmWheel.guiDraw"].fn ~= old_draw)
+    check("think replaced", world.hooks.think["ArmWheel.think"] ~= old_think)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
+    check("the old copy's providers kept", ArmWheel.light_providers == v4.light_providers
+        and ArmWheel.light_providers["other-mod"] == provider)
+    eq("empty key state", next(ArmWheel.keys), nil)
+    release("left")
+    hold(0.1)
+    eq("the dropped press set nothing", modes_set(), "1")
+    mouse(500, 400)
+    mouse_down("left")
+    hold(0.3)
+    eq("version 5 opens the wheel on the mouse button", ArmWheel.press and ArmWheel.press.open, true)
+    eq("the provider's slice", labels(), MEDIC_LABELS .. "|Light: off")
+    aim(4, 5)
+    frame()
+    mouse_up("left")
+    eq("toggled", provider.toggles, 1)
+    eq("no mode change", modes_set(), "1")
+    eq("vanilla never cycled", #world.vanilla_sets, 0)
+end)
+
+test("the light slice: the lit bulb while on, the unlit bulb while off, dimmed with a hint", function()
+    local arm = wheel_world()
+    local state = { on = true }
+    ArmWheel.add_light_provider("test", test_provider(arm, state))
+    local function bulb()
+        local lit, unlit = art_draws(ART.devices, 614), art_draws(ART.devices, 557)
+        local draw = lit[1] or unlit[1] or {}
+        local tint = draw.tint and (draw.tint.R .. "," .. draw.tint.G .. "," .. draw.tint.B .. "," .. draw.tint.A) or "none"
+        return #lit .. " lit, " .. #unlit .. " unlit, " .. tint
+    end
+    open_wheel("left")
+    eq("on: the lit bulb in white", bulb(), "1 lit, 0 unlit, 255,255,255,255")
+    release("left")
+    state.on = false
+    open_wheel("left")
+    eq("off: the unlit bulb at the idle opacity", bulb(), "0 lit, 1 unlit, 217,217,217,217")
+    release("left")
+    state.on, state.hint = true, "no battery"
+    open_wheel("left")
+    eq("on but cannot shine: the unlit bulb, dimmed", bulb(), "0 lit, 1 unlit, 115,115,115,115")
+    release("left")
+    -- The bulbs did not load: the placeholder, as for any icon.
+    arm = wheel_world()
+    world.missing_art[ART.devices] = true
+    ArmWheel.add_light_provider("test", test_provider(arm, { on = true }))
+    open_wheel("left")
+    eq("no bulb drawn", bulb(), "0 lit, 0 unlit, none")
+    eq("the placeholder in the light slice", #art_draws(ART.bag), 1)
+    eq("still on", ArmWheel.active, true)
+    release("left")
+    -- The flashlight mode's own icon is not the light slice's any more.
+    eq("no light entry", ArmWheel.ART.light, nil)
+    for key, spec in pairs(ArmWheel.ART) do
+        check(key .. ": not the flashlight's icon", spec.file ~= "Content/Items/InventoryIconAtlas.png")
+    end
 end)
 
 test("the shared wheel file names no Medic Arm id", function()

@@ -3,7 +3,7 @@
 -- no item ids and no fixed mode counts: the modes are the bare hand (0) plus one per tool in the
 -- arm's own tool list. A tap of the arm's mode key cycles as vanilla does (on release); holding the
 -- key opens a wheel around the cursor, and releasing it picks the highlighted mode (nothing when the
--- cursor is back in the centre); the key hit while Shift is held puts the arm's tool away (the bare
+-- cursor is back in the centre); the key pressed while Shift is held puts the arm's tool away (the bare
 -- hand, mode 0) at once. Client-side only.
 --
 -- This file is shared: each mod that wants the wheel ships an unchanged copy and runs it on clients
@@ -56,6 +56,14 @@
 --   after the tool, "Hand", "Light: on" or "Light: off". A slice shows only an icon; its name appears
 --   in the hub while it is highlighted.
 --
+-- Version 5: the wheel opens on a mouse button too. The game reports a mouse button as hit only on the
+-- frame it is released, so a press now also starts on the frame the key goes down without a hit, and
+-- the release hit of a press taken that way is skipped (vanilla would cycle on it). A key that has
+-- once been hit while down (a keyboard key or the mouse wheel) starts only on its hit, as in version 4.
+-- The light slice draws the game's power indicator bulb, lit or unlit, in place of the flashlight's
+-- icon, which the flashlight mode's slice already shows. Everything in the contract of versions 2 to
+-- 4 is unchanged.
+--
 -- Version 4: Shift + an arm's mode key asks for the bare hand (mode 0, as request_mode) on the frame the
 -- key is hit, with no tap and no wheel; without Shift the keys work as in version 3. Everything in the
 -- version-3 contract is unchanged.
@@ -97,9 +105,10 @@
 --   hands  Content/UI/InventoryUIAtlas.png 634,0,128,128 and 762,0,128,128: the left and right hand
 --          inventory slot icons, InventorySlot.LeftHand / RightHand (style.xml:1810-1815). The bare
 --          hand's slice, on the side the arm is worn.
---   light  Content/Items/InventoryIconAtlas.png 704,320,64,64: the flashlight's InventoryIcon
---          (Content/Items/Tools/tools.xml:786). The light slice, in GUIStyle.Green while the light is
---          on and dimmed while it is off or its provider gives a hint (it cannot shine).
+--   light_on, light_off  Content/UI/UIAtlasDevices.png 614,5,57,57 and 557,5,57,57: the power
+--          indicator bulb, lit and unlit, IndicatorLightPower_Selected and _None (style.xml:1116-1118).
+--          The light slice: the lit bulb while the light is on, the unlit one while it is off, dimmed
+--          further while its provider gives a hint (it cannot shine).
 --   placeholder  Content/UI/CommandUIAtlas.png 639,926,128,80: the bag slot icon, InventorySlot.Bag
 --          (style.xml:1806-1808). A slice whose tool has no usable icon (or whose icons fail to draw).
 --   icons  each tool's own InventoryIcon (client ItemPrefab.cs), else its Sprite; a sprite under 4 px
@@ -110,15 +119,28 @@
 -- line, else two, else in the small font, measured with the font's own MeasureString. Primitives
 -- (GUI.DrawLine, in those colours) only where a sprite did not load.
 --
--- Engine facts it relies on (Barotrauma 1.15.34.1 source):
---   * The arm cycles on the key-down edge of InputType.PreviousFireMode (left-hand arm) or
---     NextFireMode (right-hand arm) in SwappableProsthetic.UpdateLocalControls(Character, InvSlotType)
+-- Engine facts it relies on (Barotrauma 1.15.40.0 source):
+--   * The arm cycles on the frame InputType.PreviousFireMode (left-hand arm) or NextFireMode
+--     (right-hand arm) is hit, in SwappableProsthetic.UpdateLocalControls(Character, InvSlotType)
 --     (client SwappableProsthetic.cs:88-135), after its gates: the wearer is the controlled
 --     character, not incapacitated, hands not locked, ForceMode -1, tools known (:90-93), and no other
 --     item taking the fire-mode keys (:78-86, :97-98). Next mode = (Mode + 1) mod (tools + 1).
+--   * Hit and down come from the binding in one call (Key.SetState, shared PlayerInput.cs:40-47). A
+--     keyboard key is hit on the frame it goes down; a mouse button is hit on the frame it is
+--     released, when it is already up; the mouse wheel is hit and down on the frame it turns (client
+--     PlayerInput.cs:55-105, 356-414, 441-444). With the game window out of focus both read false
+--     (PlayerInput.AllowInput).
+--   * One game step runs the screen update, where the controlled character's keys are set (client
+--     Character.cs:295-316, from Character.UpdateAll, shared GameScreen.cs:206) and then the arms run
+--     UpdateLocalControls (MapEntity.UpdateAll, :275), then CoroutineManager.Update (client
+--     GameMain.cs:726-1052: :999, :1044); LuaCs runs the think hooks as a postfix of
+--     CoroutineManager.Update (LuaCs HarmonyEventPatchesService.cs:53-58, think is its alias,
+--     LuaScriptManagementService.cs:270). So think runs once per step, after the arms, and reads the
+--     same hit and down the arm's patch read that step.
 --   * A Before-patch skips that method only on the frame this arm's key is hit and vanilla would
---     cycle; on every other frame vanilla runs. Skipping one frame only delays its tooltip refresh
---     (:105-122) by a frame, since the flag stays set.
+--     cycle, or on the release of a mouse press the wheel took; on every other frame vanilla runs.
+--     Skipping one frame only delays its tooltip refresh (:105-122) by a frame, since the flag stays
+--     set.
 --   * Shift is the game's own shift state, PlayerInput.IsShiftDown() (client PlayerInput.cs:462-465:
 --     either Shift key held, read from the keyboard, not from a binding). The game binds Run to left
 --     Shift by default (GameSettings.cs:326), so the mode key hit while running also asks for the bare
@@ -127,9 +149,9 @@
 --     as vanilla does (:133). Multiplayer: vanilla sets the private requestedMode and raises the
 --     component's client event (:126-130, written by ClientEventWrite :153-162). Item.CreateClientEvent
 --     is generic, so this calls Networking.CreateEntityEvent(item, Item.ComponentStateEventData(
---     component, nil)) (LuaCs NetworkingService.cs:378-381, GameClient.cs:2867-2879; the data is what
+--     component, nil)) (LuaCs NetworkingService.cs:378-381, GameClient.cs:2931-2944; the data is what
 --     CreateClientEvent builds, client Item.cs:2367-2386, and Item.ClientEventWrite reads, :2205-2215).
---   * Character.IsKeyHit / IsKeyDown read the player's own bindings (Character.cs:1955, 1997); menus
+--   * Character.IsKeyHit / IsKeyDown read the player's own bindings (Character.cs:1982, 2024); menus
 --     and text boxes reset them, which looks like a release, so "when not to act" is checked first.
 --   * The wheel is drawn from an After-patch on GUI.Draw(Camera, SpriteBatch) (GUI.cs:279), inside the
 --     screen's SpriteBatch.Begin with the default premultiplied alpha blending (GameScreen.cs:184), so
@@ -137,7 +159,7 @@
 -- Every registration and engine call is wrapped: an error logs "[ArmWheel] tool wheel off: <error>"
 -- once and the wheel stops acting for the session, so vanilla cycling is back.
 
-local VERSION = 4
+local VERSION = 5
 
 if type(ArmWheel) == "table" and type(ArmWheel.VERSION) == "number" and ArmWheel.VERSION >= VERSION then
     return
@@ -213,7 +235,8 @@ AW.ART = {
     glow = { file = "Content/UI/UIAtlasGeneral.png", rect = { 508, 898, 121, 120 } },
     left_hand = { file = "Content/UI/InventoryUIAtlas.png", rect = { 634, 0, 128, 128 } },
     right_hand = { file = "Content/UI/InventoryUIAtlas.png", rect = { 762, 0, 128, 128 } },
-    light = { file = "Content/Items/InventoryIconAtlas.png", rect = { 704, 320, 64, 64 } },
+    light_on = { file = "Content/UI/UIAtlasDevices.png", rect = { 614, 5, 57, 57 } },
+    light_off = { file = "Content/UI/UIAtlasDevices.png", rect = { 557, 5, 57, 57 } },
     placeholder = { file = "Content/UI/CommandUIAtlas.png", rect = { 639, 926, 128, 80 } },
 }
 -- Opacity of each translucent piece (premultiplied when drawn).
@@ -293,7 +316,7 @@ end
 -- input-blocking menu, GUI.cs:228-236: the pause and settings menus, the console, the tab menu, the
 -- social overlay, a paused game mode, the campaign interface or slideshow; or an event dialog,
 -- ConversationAction.IsDialogOpen); a text box focused; the health window open; or the character
--- dead, unconscious or paralysed (IsIncapacitated, Character.cs:1131), stunned or with locked hands.
+-- dead, unconscious or paralysed (IsIncapacitated, Character.cs:1156), stunned or with locked hands.
 -- A reset key reads as released, so a press is checked here before its release counts.
 function AW.can_act(character)
     if character == nil then return false end
@@ -403,17 +426,71 @@ function AW.release()
     end
 end
 
--- Before-patch body: takes this arm's key on the frame it is hit, when vanilla would cycle.
+-- Before-patch body: takes this arm's key when a press starts, on the frame it is hit (vanilla would
+-- cycle) or on the frame a mouse button goes down, and skips vanilla on the release of a mouse press
+-- it took. Per slot it keeps the key's last down state, its kind (mouse: true for a mouse button,
+-- false for a key that is hit while down, nil until seen), whether a mouse press was taken, and the
+-- arm and think step of its last read: when the slot was not read on the previous step (the arm was
+-- off, or another character was controlled) or holds another arm, the down and taken states are
+-- stale and dropped; the kind is kept.
 function AW.take_key(component, ptable)
-    if AW.press ~= nil then return end
     local wearer = ptable["wearer"]
     local controlled = Character.Controlled
     if wearer == nil or controlled == nil or wearer.ID ~= controlled.ID then return end
     local side = AW.worn_side(component.Item, wearer)
-    if side == nil or wearer.IsKeyHit(InputType[side.input]) ~= true then return end
+    if side == nil then return end
+    local input = InputType[side.input]
+    local hit = wearer.IsKeyHit(input) == true
+    local down = wearer.IsKeyDown(input) == true
+    local keys = AW.keys[side.slot]
+    if keys == nil then
+        keys = {}
+        AW.keys[side.slot] = keys
+    end
+    local arm_id = component.Item.ID
+    if keys.arm ~= arm_id or keys.tick == nil or AW.tick - keys.tick > 1 then
+        keys.down, keys.taken = false, false
+    end
+    keys.arm, keys.tick = arm_id, AW.tick
+    local was_down = keys.down == true
+    keys.down = down
+    if hit then keys.mouse = not down end
+    if hit and not down and keys.taken then
+        -- The release of a mouse press taken on its way down (a tap or a wheel in AW.update, a press
+        -- cancelled since, or Shift's bare hand): vanilla must not cycle on this hit.
+        keys.taken = false
+        ptable.PreventExecution = true
+        return
+    end
+    if not hit and not down then
+        keys.taken = false -- a release whose hit never came (the keys were reset meanwhile)
+        return
+    end
+    if AW.press ~= nil and AW.worn_side(AW.press.arm, controlled) ~= AW.press.side then
+        -- A press left by another character or by an arm no longer worn, which AW.update has not
+        -- dropped yet this step: dropped here, so this arm's key is not lost to it.
+        AW.press = nil
+    end
+    if AW.press ~= nil then
+        -- A hit for the press in progress: only a binding that is hit and down on consecutive steps
+        -- (the mouse wheel turning) gets here, since a key must go up between hits and the think
+        -- that sees it up ends the press. Vanilla cycles on it; the press stays a tap, never a wheel.
+        if hit and AW.press.side == side then AW.press.no_wheel = true end
+        return
+    end
+    -- A mouse button's down edge (a key of unknown kind counts as one), or any hit.
+    local edge = down and not was_down and not hit and keys.mouse ~= false
+    -- With Shift, a key of unknown kind going down starts nothing: a keyboard key already held does
+    -- nothing, as in version 4, and a mouse button asks for the bare hand on its release hit.
+    if edge and keys.mouse == nil and PlayerInput.IsShiftDown() == true then edge = false end
+    if not hit and not edge then return end
     if not AW.can_act(wearer) or not AW.vanilla_gates(component) then return end
-    -- Skip vanilla's cycle on this one frame: the press becomes a tap or a wheel in AW.update.
-    ptable.PreventExecution = true
+    if hit then
+        -- Skip vanilla's cycle on this one frame: the press becomes a tap or a wheel in AW.update.
+        ptable.PreventExecution = true
+    else
+        keys.taken = true -- vanilla sees no hit now; its release hit is skipped above
+    end
     -- With Shift: the bare hand now (nothing when already there) and no press, so the release neither
     -- cycles nor opens the wheel.
     if PlayerInput.IsShiftDown() == true then
@@ -424,9 +501,10 @@ function AW.take_key(component, ptable)
         arm = component.Item,
         component = component,
         side = side,
-        input = InputType[side.input],
+        input = input,
         held = 0,
         open = false,
+        edge = not hit, -- started on a mouse button's way down: only its release hit releases it
     }
 end
 
@@ -569,6 +647,7 @@ function AW.open(press)
     local light = light_entry(arm)
     if light ~= nil then
         local on = light.on
+        local bulb = (on and light.hint == nil) and "light_on" or "light_off"
         entries[#entries + 1] = {
             light = true,
             on = on,
@@ -576,7 +655,7 @@ function AW.open(press)
             provider = light.provider,
             provider_name = light.provider_name,
             label = on and (text("armwheel.light.on") or AW.LIGHT_ON) or (text("armwheel.light.off") or AW.LIGHT_OFF),
-            icons = with_placeholder(art.light and { art.light } or {}),
+            icons = with_placeholder(art[bulb] and { art[bulb] } or {}),
         }
     end
     local scale = tonumber(GUI.GUI.Scale) or 1
@@ -652,7 +731,7 @@ function AW.step(delta)
     local held = controlled.IsKeyDown(press.input) == true
     if held then
         press.held = press.held + delta
-        if not press.open and press.held >= AW.HOLD_TIME then AW.open(press) end
+        if not press.open and not press.no_wheel and press.held >= AW.HOLD_TIME then AW.open(press) end
     end
     if press.open then
         local mouse = PlayerInput.MousePosition
@@ -660,12 +739,17 @@ function AW.step(delta)
     end
     if held then return end
     AW.press = nil
+    -- A mouse press ends with its release hit, read in the same call as the up state. Up with no hit
+    -- (the window lost focus, so the game reads the button neither held nor hit) is a cancel.
+    if press.edge and controlled.IsKeyHit(press.input) ~= true then return end
     release(press)
 end
 
--- think: follows the press. Does nothing (and reads nothing) without one.
+-- think: counts the steps (AW.tick, for take_key) and follows the press. Reads nothing without one.
 function AW.update(delta)
-    if AW.active ~= true or AW.press == nil then return end
+    if AW.active ~= true then return end
+    AW.tick = AW.tick + 1
+    if AW.press == nil then return end
     local ok, err = pcall(AW.step, tonumber(delta) or 1 / 60)
     if not ok then AW.fail(err) end
 end
@@ -859,11 +943,18 @@ function AW.draw(press, sb)
     if not draw_art(sb, "disc", x, y, white, nil, 0, Vector2(hub, hub)) then
         circle(sb, x, y, L.hub_radius * s, text_color, 1.5 * s)
     end
-    -- Icons only: the light's in green while on and dimmed while off or unable to shine (a hint).
+    -- Icons only: the light's lit bulb in white while on, the unlit bulb at the idle opacity while off
+    -- and dimmed further while unable to shine (a hint).
     for i, entry in ipairs(entries) do
         local tint
         if entry.light then
-            tint = (entry.on and entry.hint == nil) and color(view.green) or color({ 255, 255, 255, 255 }, AW.ALPHA.light_off)
+            if entry.hint ~= nil then
+                tint = color({ 255, 255, 255, 255 }, AW.ALPHA.light_off)
+            elseif entry.on then
+                tint = white
+            else
+                tint = color({ 255, 255, 255, 255 }, AW.ALPHA.idle)
+            end
         else
             tint = (i == press.highlighted) and white or color({ 255, 255, 255, 255 }, AW.ALPHA.idle)
         end
@@ -907,7 +998,7 @@ end
 -- Registers the types, patches and think hook on a client (single player or multiplayer: CLIENT is
 -- true in both); a dedicated server registers nothing.
 function AW.install()
-    AW.active, AW.failed, AW.press, AW.event_data = false, false, nil, nil
+    AW.active, AW.failed, AW.press, AW.event_data, AW.keys, AW.tick = false, false, nil, nil, {}, 0
     if CLIENT ~= true then
         AW.log("the tool wheel is client-side; nothing to do on a dedicated server")
         return
