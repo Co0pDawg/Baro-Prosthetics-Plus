@@ -715,7 +715,8 @@ end)
 --     (SwappableProsthetic.Update calls UpdateLocalControls only then, SwappableProsthetic.cs:121-139,
 --     197), the wheel's Before-patch and then, unless it set PreventExecution, vanilla_controls; then
 --     every think hook (with world.think_first, the think hooks run before the arms instead: the game
---     does not promise which comes first); then the wheel's After-patch on GUI.Draw; then the key-hit
+--     runs the arms first, client GameMain.cs:999 and :1044, and the wheel must not depend on it);
+--     then the wheel's After-patch on GUI.Draw; then the key-hit
 --     edges clear. A mouse button bound to the key reads down from its press with no hit, and hit only
 --     on the frame it is released, when it is already up (client PlayerInput.cs:356-404).
 --   * vanilla_controls is a documented mirror of client SwappableProsthetic.cs:88-135: it returns
@@ -2436,21 +2437,62 @@ test("Shift + a mouse button: the bare hand on the way down, nothing on the rele
         local o = order.name .. ": "
         local arm = wheel_world()
         world.think_first = order.think_first
+        mouse_click("left") -- the key's kind is learned: a mouse button
+        eq(o .. "a click first", modes_set(), "1")
+        eq(o .. "its release skipped vanilla", prevented_for(world.player), 1)
         arm.fields.Mode = 2
         world.shift = true
         mouse_down("left")
-        eq(o .. "the bare hand on the down edge", modes_set(), "0")
+        eq(o .. "the bare hand on the down edge", modes_set(), "1,0")
         eq(o .. "no press", ArmWheel.press, nil)
         hold(0.5)
         eq(o .. "holding opens no wheel", #world.art_made + #world.drawn + #world.draws, 0)
         mouse_up("left")
         hold(0.1)
-        eq(o .. "the release neither cycles nor picks", modes_set(), "0")
+        eq(o .. "the release neither cycles nor picks", modes_set(), "1,0")
         eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
-        eq(o .. "vanilla skipped on the release frame", prevented_for(world.player), 1)
+        eq(o .. "vanilla skipped on the release frame", prevented_for(world.player), 2)
         world.shift = false
         mouse_click("left")
-        eq(o .. "without Shift a click cycles once", modes_set(), "0,1")
+        eq(o .. "without Shift a click cycles once", modes_set(), "1,0,1")
+    end)
+end)
+
+test("Shift + a key of unknown kind going down starts nothing; a mouse button's release gives the bare hand", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        arm.fields.Mode = 2
+        world.shift = true
+        -- A keyboard key already held with Shift at its first read: nothing, as version 4.
+        world.down[KEYS.left] = true
+        frame()
+        eq(o .. "held key: no press", ArmWheel.press, nil)
+        hold(0.5)
+        eq(o .. "held key: no wheel", #world.art_made + #world.drawn + #world.draws, 0)
+        release("left")
+        hold(0.1)
+        eq(o .. "held key: no mode set", cycles(), 0)
+        eq(o .. "held key: still mode 2", arm.component.Mode, 2)
+        -- A mouse button's first press with Shift: nothing on the way down, the bare hand on its
+        -- release hit (the version 4 path).
+        mouse_down("left")
+        eq(o .. "mouse: nothing on the way down", cycles(), 0)
+        eq(o .. "mouse: no press", ArmWheel.press, nil)
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "mouse: the bare hand on the release", modes_set(), "0")
+        eq(o .. "mouse: vanilla never cycled", #world.vanilla_sets, 0)
+        -- Its kind is known now: the bare hand on the way down, nothing on the release.
+        arm.fields.Mode = 2
+        mouse_down("left")
+        eq(o .. "known mouse button: the bare hand on the down edge", modes_set(), "0,0")
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "known mouse button: nothing on the release", modes_set(), "0,0")
+        eq(o .. "vanilla never cycled at all", #world.vanilla_sets, 0)
+        world.shift = false
     end)
 end)
 
@@ -2702,6 +2744,45 @@ test("a held mouse button cut off by a character switch is a new press when cont
     end)
 end)
 
+test("two characters with an arm each: a button held through a switch is a new press on the arm now controlled", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        local arm = wheel_world()
+        world.think_first = order.think_first
+        local other = new_arm("medicarmprosthetic", MEDIC_TOOLS, {})
+        wear(world.patient, other, "left")
+        mouse_click("left") -- the key's kind is learned: a mouse button
+        eq(o .. "a click", arm.component.Mode, 1)
+        mouse(500, 400)
+        mouse_down("left")
+        check(o .. "taken on the first arm", ArmWheel.press ~= nil and ArmWheel.press.component == arm.component)
+        -- Control moves to the other character with the button held: the old press must not eat the
+        -- new arm's down edge, whichever of the patch and the think runs first.
+        Character.Controlled = world.patient
+        frame()
+        check(o .. "a new press on the other arm", ArmWheel.press ~= nil and ArmWheel.press.component == other.component)
+        mouse_up("left")
+        frame()
+        eq(o .. "the other arm: one tap", other.component.Mode, 1)
+        eq(o .. "the first arm: untouched", arm.component.Mode, 1)
+        -- Pressed again there, then back to the first character while holding: its wheel opens, and
+        -- the release picks the aimed slice.
+        mouse_down("left")
+        Character.Controlled = world.player
+        frame()
+        check(o .. "back: a new press on the first arm", ArmWheel.press ~= nil and ArmWheel.press.component == arm.component)
+        hold(0.4)
+        eq(o .. "back: the wheel opens", ArmWheel.press and ArmWheel.press.open, true)
+        aim(2, 4)
+        frame()
+        mouse_up("left")
+        hold(0.1)
+        eq(o .. "back: the aimed slice is picked", arm.component.Mode, 2)
+        eq(o .. "the other arm: still one tap", other.component.Mode, 1)
+        eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
+    end)
+end)
+
 test("a held mouse button cut off by the arm coming off is a new press when it is worn again", function()
     in_both_orders(function(order)
         local o = order.name .. ": "
@@ -2764,6 +2845,8 @@ test("key state over steps: consecutive steps are no gap, and a gap keeps the ke
         local o = order.name .. ": "
         local arm = wheel_world()
         world.think_first = order.think_first
+        mouse_click("left") -- the key's kind is learned: a mouse button
+        eq(o .. "a click first", modes_set(), "1")
         -- Shift + a mouse button: the bare hand, and holding on with Shift let go starts nothing.
         arm.fields.Mode = 2
         world.shift = true
@@ -2774,10 +2857,10 @@ test("key state over steps: consecutive steps are no gap, and a gap keeps the ke
         eq(o .. "held on: no wheel", #world.art_made, 0)
         mouse_up("left")
         hold(0.1)
-        eq(o .. "only the bare hand", modes_set(), "0")
+        eq(o .. "only the bare hand", modes_set(), "1,0")
         -- A keyboard key (learned on its tap) held through a one-step gap still starts nothing.
         tap("left")
-        eq(o .. "a tap", modes_set(), "0,1")
+        eq(o .. "a tap", modes_set(), "1,0,1")
         world.player.slots = {}
         frame()
         wear(world.player, arm, "left")
@@ -2788,7 +2871,7 @@ test("key state over steps: consecutive steps are no gap, and a gap keeps the ke
         eq(o .. "keyboard after a gap: no wheel", #world.art_made, 0)
         release("left")
         hold(0.1)
-        eq(o .. "keyboard after a gap: no cycle", modes_set(), "0,1")
+        eq(o .. "keyboard after a gap: no cycle", modes_set(), "1,0,1")
         eq(o .. "vanilla never cycled", #world.vanilla_sets, 0)
     end)
 end)

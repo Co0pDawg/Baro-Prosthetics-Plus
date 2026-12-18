@@ -466,6 +466,11 @@ function AW.take_key(component, ptable)
         keys.taken = false -- a release whose hit never came (the keys were reset meanwhile)
         return
     end
+    if AW.press ~= nil and AW.worn_side(AW.press.arm, controlled) ~= AW.press.side then
+        -- A press left by another character or by an arm no longer worn, which AW.update has not
+        -- dropped yet this step: dropped here, so this arm's key is not lost to it.
+        AW.press = nil
+    end
     if AW.press ~= nil then
         -- A hit for the press in progress: only a binding that is hit and down on consecutive steps
         -- (the mouse wheel turning) gets here, since a key must go up between hits and the think
@@ -475,6 +480,9 @@ function AW.take_key(component, ptable)
     end
     -- A mouse button's down edge (a key of unknown kind counts as one), or any hit.
     local edge = down and not was_down and not hit and keys.mouse ~= false
+    -- With Shift, a key of unknown kind going down starts nothing: a keyboard key already held does
+    -- nothing, as in version 4, and a mouse button asks for the bare hand on its release hit.
+    if edge and keys.mouse == nil and PlayerInput.IsShiftDown() == true then edge = false end
     if not hit and not edge then return end
     if not AW.can_act(wearer) or not AW.vanilla_gates(component) then return end
     if hit then
