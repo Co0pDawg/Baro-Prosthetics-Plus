@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.7 (unreleased)
+## 1.0.7 (published 2026-12-18)
 
 For Barotrauma 1.15.40.0. **Run in game by the owner on 2026-12-18, working:** the console lines (`tool wheel on (v5)`, `loaded (v1.0.7)`), the wheel on Mouse 4 and Mouse 5 on each arm (click, hold, pick a slice), Shift + a mouse button, the keyboard keys, and the indicator light icon (lit, unlit, no battery). **Not run in game:** a press with a menu or the health window open, the mouse wheel as the mode key, a window focus loss, a character switch with the button held, a keyboard key held while the game loads, and multiplayer. From Steam comments on 1.0.6: the wheel did not open on a mouse button, and the wheel showed the flashlight's icon twice.
 
