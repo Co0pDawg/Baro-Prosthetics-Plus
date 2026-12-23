@@ -24,8 +24,9 @@
 --     the old cell (the game's swap, Inventory.TrySwapping, Inventory.cs:785). A spare from a stack cannot (the
 --     old cell does not stack with it), so the old cell first goes to a free slot of the bot's inventory, else of
 --     its bag; with neither, the fullest spare alone in its slot is used, and without one nothing is moved. A spare
---     the leg then refuses puts the old cell back. The puts name no user, as Lua/battery.lua's do, so moving a
---     cell from the bag is not looked at as a theft (Inventory.cs:735-743). No cell is spawned or deleted.
+--     the leg then refuses puts the old cell back. The puts into the leg and the bag name no user, as
+--     Lua/battery.lua's do, so moving a cell from the bag is not looked at as a theft (Inventory.cs:735-743). No
+--     cell is spawned or deleted.
 -- One console line per swap. Nothing is saved and no item changes, so legs in an existing save need no upgrade.
 -- A character whose reads raise is skipped, each distinct error logged once (up to L.MAX_WARNINGS). A failure
 -- outside a character logs "leg battery off: <error>" once and turns the feature off. Without LuaCs bots leave the
@@ -119,9 +120,13 @@ local function put(inventory, index, cell, swap)
     return inventory.TryPutItem(cell, index, swap, false, nil, true, false, true, false, false) == true
 end
 
--- Puts the old cell in a free slot of the character's inventory, else of its bag. True when it moved.
+-- Puts the old cell in a free slot of the character's inventory, else of its bag. True when it moved. The free slot
+-- is asked for first: with none, the game's put takes a held item out of the hand before it fails
+-- (CharacterInventory.cs:623-632, 651-657).
 local function stow(character, cell)
-    if character.TryPutItemInAnySlot(cell) == true then return true end
+    if character.Inventory.IsAnySlotAvailable(cell) == true and character.TryPutItemInAnySlot(cell) == true then
+        return true
+    end
     local bag = L.bag_of(character.Inventory)
     if bag == nil then return false end
     for i = 0, (tonumber(bag.Capacity) or 0) - 1 do

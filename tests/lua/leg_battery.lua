@@ -212,10 +212,21 @@ local function new_bot(plain)
     bot.Inventory = inventory
     bot.TryPutItemInAnySlot = function(item)
         local i = inventory.free_any(item)
-        if i == nil then return false end
+        if i == nil then
+            -- The game re-puts each plain slot's item to make room, which takes one that is also held out of the
+            -- hand, and still fails (CharacterInventory.cs:623-632, 651-657).
+            for n = 0, plain - 1 do
+                local kept = inventory.slots[n][1]
+                for _, name in ipairs({ "RightHand", "LeftHand" }) do
+                    if kept ~= nil and inventory.slots[at[name]][1] == kept then inventory.slots[at[name]] = {} end
+                end
+            end
+            return false
+        end
         place(inventory, i, item)
         return true
     end
+    inventory.IsAnySlotAvailable = function(item) return inventory.free_any(item) ~= nil end
     bot.wear = function(name, item) place(inventory, at[name], item) end
     -- An item equipped from a plain slot stays in that slot too (CharacterInventory.cs:651-657).
     bot.hold_too = function(name, item) table.insert(inventory.slots[at[name]], item) end
@@ -335,10 +346,27 @@ test("a leg that takes neither cell: the bot keeps both, one line, no second try
     bot.give(2, new_cell(90))
     leg.OwnInventory.refuses = function() return true end
     think()
+    eq("two puts: the spare, then the old cell", world.puts, 2)
     eq("the leg is empty", cell_in(leg), nil)
     eq("the bot has the old cell", old.parent, bot.Inventory)
     eq("one line", logged("leg battery: Ada's leg took neither cell and is empty"), 1)
     eq("no change line", logged("changed a leg battery"), 0)
+end)
+
+test("a full inventory: a tool held from a plain slot stays in the hand", function()
+    for _, case in ipairs({ "no room", "bag", "lone" }) do
+        local bot, leg, old = wearer(15)
+        local tool, stacked, lone = new_item(), new_cell(100), new_cell(90)
+        bot.give(0, tool)
+        bot.hold_too("RightHand", tool)
+        bot.give(1, stacked, new_cell(100))
+        bot.give(2, case == "lone" and lone or new_item())
+        if case == "bag" then bot.wear("Bag", new_bag(2)) end
+        think()
+        think()
+        eq(case .. ": still held", bot.Inventory.GetItemInLimbSlot(SLOT.RightHand), tool)
+        eq(case .. ": the leg's cell", cell_in(leg), ({ ["no room"] = old, bag = stacked, lone = lone })[case])
+    end
 end)
 
 test("a held cell the game also keeps in its plain slot is not taken, in either hand", function()
