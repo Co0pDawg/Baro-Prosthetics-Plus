@@ -3,8 +3,8 @@
 -- UAP.read_list and UAP.Log); its state is ProstheticsPlus.LegBattery. Not run in game.
 --
 -- Why: the game's bots change the cell of a handheld scooter only (AIObjectiveGoTo.cs:642-663: once it is at 0,
--- from a cell in their own inventory); nothing looks at a worn prosthetic's cell, so a bot's scooter leg runs dry
--- and stays so.
+-- from a cell in their own inventory) and load a weapon that needs one; nothing checks how full a worn leg's cell
+-- is, so a bot's scooter leg runs dry and stays so.
 --
 -- What it does, every L.INTERVAL seconds while a round runs, where the game is authoritative (single player and a
 -- server process; the game syncs the moves to clients):
@@ -15,14 +15,17 @@
 --     An empty slot is left empty.
 --   * When: the cell is below L.LOW percent.
 --   * The spare: a cell in one of the bot's plain inventory slots (InvSlotType.Any), or inside the storage bag it
---     wears (an item in the Bag slot with the tag mobilecontainer: a toolbelt, a backpack, a bandolier). A cell in
---     a hand, or inside any other item, is never taken. The fullest one wins. It must hold at least L.LOW percent,
---     so two low cells are not traded back and forth; for a dead cell (0) any charge will do.
+--     wears (an item in the Bag slot with the tag mobilecontainer: a toolbelt or a backpack). A cell in a hand,
+--     or inside any other item, is never taken: the game can keep a held cell in its plain slot too
+--     (CharacterInventory.cs:651-657), so the hands are checked as well. The fullest one wins. It must hold at
+--     least L.LOW percent, so two low cells are not traded back and forth; for a dead cell (0) any charge will
+--     do.
 --   * The swap uses the game's own puts, with their network events. A spare alone in its slot trades places with
 --     the old cell (the game's swap, Inventory.TrySwapping, Inventory.cs:785). A spare from a stack cannot (the
 --     old cell does not stack with it), so the old cell first goes to a free slot of the bot's inventory, else of
---     its bag; with neither, nothing is moved. A spare the leg then refuses puts the old cell back. A cell is
---     never dropped, spawned or deleted.
+--     its bag; with neither, the fullest spare alone in its slot is used, and without one nothing is moved. A spare
+--     the leg then refuses puts the old cell back. The puts name no user, as Lua/battery.lua's do, so moving a
+--     cell from the bag is not looked at as a theft (Inventory.cs:735-743). No cell is spawned or deleted.
 -- One console line per swap. Nothing is saved and no item changes, so legs in an existing save need no upgrade.
 -- A character whose reads raise is skipped, each distinct error logged once (up to L.MAX_WARNINGS). A failure
 -- outside a character logs "leg battery off: <error>" once and turns the feature off. Without LuaCs bots leave the
@@ -73,26 +76,35 @@ function L.bag_of(inventory)
     return bag.OwnInventory
 end
 
--- The fullest cell of `inventory` that `leg` takes, as { cell, alone }, or `best` when none is fuller. `alone` is
--- true when it is the only item of its slot. With `plain`, only cells in plain (Any) slots count.
-local function fullest(inventory, leg, plain, best)
+-- Whether `item` of a character's inventory is in a plain (Any) slot and in neither hand.
+local function is_stowed(inventory, item)
+    return inventory.IsInLimbSlot(item, InvSlotType.Any) == true
+        and inventory.IsInLimbSlot(item, InvSlotType.RightHand) ~= true
+        and inventory.IsInLimbSlot(item, InvSlotType.LeftHand) ~= true
+end
+
+-- The fullest cell of `inventory` that the first slot of `leg` takes, as { cell, alone }, or `best` when none is
+-- fuller. `alone` is true when it is the only item of its slot; with `lone`, only such cells count. With
+-- `on_body` (the character's own inventory), only stowed cells count.
+local function fullest(inventory, leg, on_body, lone, best)
     for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
         local item = inventory.GetItemAt(i)
         if is_cell(item) and (best == nil or percent(item) > percent(best.cell))
-            and (not plain or inventory.IsInLimbSlot(item, InvSlotType.Any) == true)
-            and leg.Container.CanBeContained(item) == true then
-            best = { cell = item, alone = stack_size(inventory, i) == 1 }
+            and (not on_body or is_stowed(inventory, item))
+            and leg.Container.CanBeContained(item, 0) == true then
+            local alone = stack_size(inventory, i) == 1
+            if alone or not lone then best = { cell = item, alone = alone } end
         end
     end
     return best
 end
 
 -- The spare for a leg whose cell is at `level` percent, or nil: the fullest carried cell, with at least L.LOW
--- percent, or with any charge when the leg's cell is dead.
-function L.find_spare(inventory, leg, level)
-    local best = fullest(inventory, leg, true, nil)
+-- percent, or with any charge when the leg's cell is dead. With `lone`, only cells alone in their slot.
+function L.find_spare(inventory, leg, level, lone)
+    local best = fullest(inventory, leg, true, lone, nil)
     local bag = L.bag_of(inventory)
-    if bag ~= nil then best = fullest(bag, leg, false, best) end
+    if bag ~= nil then best = fullest(bag, leg, false, lone, best) end
     if best == nil then return nil end
     local charge = percent(best.cell)
     if charge <= level or (charge < L.LOW and level > 0) then return nil end
@@ -102,9 +114,9 @@ end
 -- Moving ---------------------------------------------------------------------------------------------
 
 -- The game's put of `cell` into slot `index` of an item's inventory (ItemInventory.TryPutItem's index overload),
--- without combining, with its network event. True when it went in.
-local function put(inventory, index, cell, swap, character)
-    return inventory.TryPutItem(cell, index, swap, false, character, true, false, true, false, false) == true
+-- without combining, with no user, with its network event. True when it went in.
+local function put(inventory, index, cell, swap)
+    return inventory.TryPutItem(cell, index, swap, false, nil, true, false, true, false, false) == true
 end
 
 -- Puts the old cell in a free slot of the character's inventory, else of its bag. True when it moved.
@@ -113,18 +125,40 @@ local function stow(character, cell)
     local bag = L.bag_of(character.Inventory)
     if bag == nil then return false end
     for i = 0, (tonumber(bag.Capacity) or 0) - 1 do
-        if put(bag, i, cell, false, character) then return true end
+        if put(bag, i, cell, false) then return true end
     end
     return false
 end
 
--- Puts `spare` in the leg in place of `old`. True when it is in; otherwise both cells are where they were.
+-- Puts `spare` in the leg in place of `old`. True when it is in; otherwise the old cell is back in the leg (a line
+-- is logged when the leg does not take it back: the bot then still has it).
 function L.swap(character, leg, old, spare)
-    if spare.alone then return put(leg, 0, spare.cell, true, character) end
+    if spare.alone then return put(leg, 0, spare.cell, true) end
     if not stow(character, old) then return false end
-    if put(leg, 0, spare.cell, false, character) then return true end
-    put(leg, 0, old, false, character)
+    if put(leg, 0, spare.cell, false) then return true end
+    if not put(leg, 0, old, false) then
+        UAP.Log("leg battery: " .. tostring(character.Name) .. "'s leg took neither cell and is empty")
+    end
     return false
+end
+
+-- Changes the leg's cell `old` for the best spare that can be moved. True when it did.
+local function change(character, leg, old)
+    local inventory, level = character.Inventory, percent(old)
+    local spare = L.find_spare(inventory, leg, level, false)
+    if spare == nil then return false end
+    local charge = percent(spare.cell)
+    local done = L.swap(character, leg, old, spare)
+    if not done and not spare.alone and leg.GetItemAt(0) ~= nil then
+        spare = L.find_spare(inventory, leg, level, true)
+        if spare == nil then return false end
+        charge = percent(spare.cell)
+        done = L.swap(character, leg, old, spare)
+    end
+    if done then
+        UAP.Log(string.format("%s changed a leg battery (%.0f%% for %.0f%%)", tostring(character.Name), level, charge))
+    end
+    return done
 end
 
 -- One bot: each worn leg with a low cell gets the best spare left.
@@ -136,17 +170,7 @@ function L.check(character)
         local item = inventory.GetItemInLimbSlot(InvSlotType[slot])
         local leg = item ~= nil and item.OwnInventory or nil
         local old = leg ~= nil and leg.GetItemAt(0) or nil
-        if is_cell(old) then
-            local level = percent(old)
-            local spare = level < L.LOW and L.find_spare(inventory, leg, level) or nil
-            if spare ~= nil then
-                local charge = percent(spare.cell)
-                if L.swap(character, leg, old, spare) then
-                    UAP.Log(string.format("%s changed a leg battery (%.0f%% for %.0f%%)", tostring(character.Name),
-                        level, charge))
-                end
-            end
-        end
+        if is_cell(old) and percent(old) < L.LOW then change(character, leg, old) end
     end
 end
 

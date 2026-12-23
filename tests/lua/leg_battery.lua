@@ -26,7 +26,7 @@ end
 
 -- Stub world ----------------------------------------------------------------------------------------
 
-local SLOT = { Any = 1, RightHand = 2, LeftHand = 4, Bag = 512, RightLegProsthetic = 4096, LeftLegProsthetic = 8192 }
+local SLOT = { Any = 1, RightHand = 2, LeftHand = 4, Bag = 256, RightLegProsthetic = 4096, LeftLegProsthetic = 8192 }
 local world
 local next_id
 
@@ -97,7 +97,10 @@ local function take_out(item)
     local from = item.parent
     if from == nil then return end
     local i, n = index_in(from, item)
-    table.remove(from.slots[i], n)
+    while i ~= nil do -- a held item can be in two slots
+        table.remove(from.slots[i], n)
+        i, n = index_in(from, item)
+    end
     item.parent = nil
 end
 
@@ -143,7 +146,7 @@ local function new_inventory(capacity, stack)
     end
     inventory.TryPutItem = function(item, index, swap, combine, user, network, ...)
         world.puts = world.puts + 1
-        assert(combine == false and network == true and user ~= nil and select("#", ...) == 4, "unexpected arguments")
+        assert(combine == false and network == true and user == nil and select("#", ...) == 4, "unexpected arguments")
         if fits(inventory, index, item) then
             place(inventory, index, item)
             return true
@@ -170,7 +173,10 @@ local function new_leg(cell, refuses)
     local leg = new_item({ "prosthetic" })
     leg.OwnInventory = new_inventory(1, 1)
     leg.OwnInventory.Container = {
-        CanBeContained = function(item) return item.tags.mobilebattery == true and not (refuses and refuses(item)) end,
+        CanBeContained = function(item, index)
+            assert(index == 0, "the first slot is the one filled")
+            return item.tags.mobilebattery == true and not (refuses and refuses(item))
+        end,
     }
     if cell then place(leg.OwnInventory, 0, cell) end
     return leg
@@ -196,8 +202,12 @@ local function new_bot(plain)
         return nil
     end
     inventory.IsInLimbSlot = function(item, slot)
-        local i = index_in(inventory, item)
-        return i ~= nil and inventory.types[i] == slot
+        for i = 0, inventory.Capacity - 1 do
+            for _, other in ipairs(inventory.slots[i]) do
+                if other == item and inventory.types[i] == slot then return true end
+            end
+        end
+        return false
     end
     bot.Inventory = inventory
     bot.TryPutItemInAnySlot = function(item)
@@ -207,6 +217,8 @@ local function new_bot(plain)
         return true
     end
     bot.wear = function(name, item) place(inventory, at[name], item) end
+    -- An item equipped from a plain slot stays in that slot too (CharacterInventory.cs:651-657).
+    bot.hold_too = function(name, item) table.insert(inventory.slots[at[name]], item) end
     bot.give = function(index, ...)
         for _, item in ipairs({ ... }) do place(inventory, index, item) end
     end
@@ -302,6 +314,43 @@ test("a spare from a stack with nowhere for the old cell: nothing moves, no line
     eq("the old cell stays", cell_in(leg), old)
     eq("the stack is whole", #bot.Inventory.slots[1], 2)
     eq("no line", logged("changed a leg battery"), 0)
+end)
+
+test("a stack with nowhere for the old cell: a lone, less full spare is used instead", function()
+    local bot, leg, old = wearer(15)
+    local lone = new_cell(90)
+    bot.give(0, new_item())
+    bot.give(1, new_cell(100), new_cell(100))
+    bot.give(2, lone)
+    think()
+    eq("the lone cell is in the leg", cell_in(leg), lone)
+    eq("the old cell took its slot", bot.Inventory.GetItemAt(2), old)
+    eq("the stack is whole", #bot.Inventory.slots[1], 2)
+    eq("one line, with its charge", logged("changed a leg battery (15% for 90%)"), 1)
+end)
+
+test("a leg that takes neither cell: the bot keeps both, one line, no second try", function()
+    local bot, leg, old = wearer(15)
+    bot.give(1, new_cell(100), new_cell(100))
+    bot.give(2, new_cell(90))
+    leg.OwnInventory.refuses = function() return true end
+    think()
+    eq("the leg is empty", cell_in(leg), nil)
+    eq("the bot has the old cell", old.parent, bot.Inventory)
+    eq("one line", logged("leg battery: Ada's leg took neither cell and is empty"), 1)
+    eq("no change line", logged("changed a leg battery"), 0)
+end)
+
+test("a held cell the game also keeps in its plain slot is not taken, in either hand", function()
+    for _, hand in ipairs({ "RightHand", "LeftHand" }) do
+        local bot, leg, old = wearer(5)
+        local held = new_cell(100)
+        bot.give(1, held)
+        bot.hold_too(hand, held)
+        think()
+        eq(hand .. ": the old cell stays", cell_in(leg), old)
+        eq(hand .. ": no put tried", world.puts, 0)
+    end
 end)
 
 test("a stack whose size cannot be read is treated as a stack", function()

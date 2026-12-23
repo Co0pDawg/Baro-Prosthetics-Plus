@@ -1,10 +1,11 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams, the arms' glows and the texts are
--- XML. This one start-up file loads fourteen Lua features; without LuaCs the rest of the mod works (the
+-- XML. This one start-up file loads fifteen Lua features; without LuaCs the rest of the mod works (the
 -- flashlight mode too; the beams and glows stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
 -- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
 -- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it; the
 -- harness implant and a worn Safety Harness reach the game's 100% flow resistance; the Mag-Lock leg is a plain
--- Cybernetic Leg; a campaign that finished a gating research before 1.0.6 must buy the items it gates):
+-- Cybernetic Leg; bots leave their leg batteries alone; a campaign that finished a gating research before
+-- 1.0.6 must buy the items it gates):
 --   * the upgrade step (Lua/core.lua): an arm of the package saved with fewer tools gets the missing
 --     ones it gained since (the utility arms' plasma cutter, crowbar and flashlight, every other arm's
 --     flashlight, the Diver's Arm's flare launcher), in their own slots; new arms get all their tools from
@@ -75,16 +76,16 @@
 --   pp_armquality command            yes            to the server  yes (admins)      server process
 --   pp_research command              yes            to the server  yes (admins)      server process
 --
--- Order: the fourteen scripts only define functions while they load (core, auto hand, mount, quality, saw,
--- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, leg battery, health key,
+-- Order: the fourteen scripts only define functions while they load (core, auto hand, mount, quality, saw, arm
+-- light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, leg battery, health key,
 -- research step; nothing calls the game). Then the features register: auto hand, the mount, arm quality, saw
--- surgery, the tool wheel, the arm light (after the wheel, whose light provider it registers), the arm battery, the
--- arm in front, the flare launcher, the harness cap, the mag-lock leg, the leg battery, the health key shortcut and the research step,
--- whose installs are wrapped and never raise; then the multiplayer-client return; then the upgrade step's own hooks.
--- Those Hook.Add calls are not wrapped, so they come last: a failure there cannot keep the client-side
--- features from loading, and a joined client reaches the mount, arm quality, the saw, the wheel, the arm
--- light's slice, the arm in front, the harness cap, the mag-lock leg and the health key shortcut before the return
--- (tests/lua/bundle.lua checks both).
+-- surgery, the tool wheel, the arm light (after the wheel, whose light provider it registers), the arm battery,
+-- the arm in front, the flare launcher, the harness cap, the mag-lock leg, the leg battery, the health key
+-- shortcut and the research step, whose installs are wrapped and never raise; then the multiplayer-client
+-- return; then the upgrade step's own hooks. Those Hook.Add calls are not wrapped, so they come last: a failure
+-- there cannot keep the client-side features from loading, and a joined client reaches the mount, arm quality,
+-- the saw, the wheel, the arm light's slice, the arm in front, the harness cap, the mag-lock leg and the health
+-- key shortcut before the return (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
