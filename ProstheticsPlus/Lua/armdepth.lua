@@ -22,7 +22,7 @@
 --     left reaching forward along it, so a left arm in front covers the gun (the owner's screenshot of
 --     the SMG, 2026-12-22). Values are only ever exchanged, never written as numbers: the game sets them
 --     per character (client Ragdoll.cs:446-485, 0.1 plus 0.001 per other character, plus the limb's rank
---     times 0.00001), and an exchange back gives them back exactly. A limb's base sprite and each of
+--     times a smaller step), and an exchange back gives them back exactly. A limb's base sprite and each of
 --     its exclusive conditional sprites are written together, the set SetupDrawOrder writes (:461-469;
 --     Limb.ActiveSprite returns an active exclusive conditional sprite, client Limb.cs:163-186). Each
 --     limb owns its sprites (Limb.cs:301): the shared ragdoll parameters are not touched. Wearables
