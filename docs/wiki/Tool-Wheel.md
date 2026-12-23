@@ -61,7 +61,8 @@ With **Arm in Front** (client-only LuaCs; server needs nothing):
 - Applies to any human wearing any prosthetic in the left or right arm prosthetic slot (this mod's, DLC, vanilla, or other mods').
 - **Facing right:** Swaps left and right arm, forearm, and hand draw depths so the left arm is drawn in front of the body.
 - **Facing left:** Keeps vanilla order so the right arm is drawn in front.
-- Held items follow their hand (front arm's tool draws in front of the body and head; back arm's tool draws behind; two-handed items draw between the arms).
+- Held items follow their hand (front arm's tool draws in front of the body and head; back arm's tool draws behind).
+- **Two-handed items** (since 1.0.8): while one item fills both hands, the arms and the item keep vanilla order in both facings, so the left arm does not cover a gun.
 - Updates every frame and scans for new wearers every 0.5 seconds. Removing the arm or ending the round restores vanilla draw order.
 
 ## Compared with vanilla
@@ -70,16 +71,15 @@ With **Arm in Front** (client-only LuaCs; server needs nothing):
 |---|---|---|---|
 | Switching arm modes | Each key press moves its own arm to the next mode | Tap cycles on release; hold 0.25 s opens radial wheel; Shift + key stows to bare hand | Lets multi-tool arms reach any mode in one motion |
 | Picking up items with a tool out | Blocked until you manually switch to bare hand | Automatically stows tool and restores it when hand is free (0.25 s check) | Removes repetitive mode switching when hauling crates or gear |
-| Arm draw order | Right arm always in front; left prosthetic always behind body | Left arm in front facing right; right arm in front facing left | Lets players see a left-arm prosthetic clearly while facing right |
+| Arm draw order | Right arm always in front; left prosthetic always behind body | Left arm in front facing right (not with a two-handed item); right arm in front facing left | Lets players see a left-arm prosthetic clearly while facing right |
 
 ## Known limits and testing status
 
 - **Tool Wheel:** Version 1 was run once in single player on a Medic Arm. The updated visual layout, Shift + mode key, the Light slice on the current tool lights, and multiplayer mode requests have not been tested in game. The 1.0.7 changes (the wheel on a mouse button, the indicator light icon) were run in game by the owner on 2026-12-18 and worked. A mouse button press whose release the game never sees (the window lost focus with the button held) is cancelled: nothing is picked and nothing cycles. A button still held after a character switch, or after the arm comes off and goes back on, counts as a new press. The mouse wheel turned on and on never opens the tool wheel. In multiplayer, or in single player with pause on focus loss turned off, a keyboard key held while the window loses focus still ends as a release, as in 1.0.6: a short press cycles and an open wheel picks its highlighted slice (with the default setting single player pauses and the press is dropped). A keyboard key already held when the wheel first reads it (held while the game loads or while a menu closes, before its first normal press) can open the wheel once if you keep holding, but letting go changes nothing; after its first normal press it is known as a keyboard key, and the kind is forgotten when the wheel reloads. With Shift held as well it does nothing, and the first Shift + mouse button press after the wheel loads puts the tool away when the button is let go, not as it goes down. In multiplayer two clicks faster than the server's answer can count as one, as with the game's own mode keys. The cases in this paragraph beyond a click, a hold, Shift + the button and the keyboard keys are not run in game. If multiplayer mode requests fail with a red console error about the arm's network event, disable LuaCs to restore vanilla mode cycling.
 - **Automatic Hand:** Floor pickups were played through on the Utility Arm in single player. Taking items from containers, medic/diver/security arms, the five Descendant Arms, the Steam Cannon Arm, and multiplayer have not been tested in game.
-- **Arm in Front:** The first build (swapping while facing left) was run once in single player on 2026-12-07. This flipped version (swapping while facing right) and held-item depth have not been tested in game. Known visual limits read from game code:
+- **Arm in Front:** The first build (swapping while facing left) was run once in single player on 2026-12-07. This flipped version (swapping while facing right) is seen in the owner's 1.0.7 screenshots of 2026-12-22, standing with both arms worn. They also show the left arm covering a two-handed SMG facing right, which 1.0.8 changes; that change has not been tested in game. Known visual limits read from game code:
   - Back-worn items inheriting LeftArm depth (such as Grenade Launcher, HMG, and some talent items) draw in front of the body while facing right.
   - Diving suit sleeves follow their arms, but elbow overlap can look different facing right.
-  - Handcuffs draw their right-hand piece at a fixed depth in front of the body.
   - If a future game update renames the internal held-item depth method, Arm in Front disables itself safely (`arm depth off`) and restores vanilla draw order.
 
 Source: ProstheticsPlus/Lua/armwheel.lua, ProstheticsPlus/Lua/autohand.lua, ProstheticsPlus/Lua/armdepth.lua, ProstheticsPlus/Texts/English.xml

@@ -785,14 +785,79 @@ test("held items: in the back arm's (right) hand behind the body, in front of it
     check("the game's own would be in front of the head", game_held(c, "RightHand") < depth(c, "Head"))
 end)
 
-test("held items: two-handed (both slots) is held by the front arm's hand, between the arms", function()
-    local c, holdable = holding({ "LeftHand", "RightHand" })
+test("a two-handed item: the game's order in both facings, and the game's value for the item", function()
+    for _, side in ipairs({ "Left", "Right" }) do
+        install_stubs()
+        load_depth()
+        local c = people(1)[1]
+        local game = snapshot(c)
+        put_on(c, side)
+        local holdable, item = new_holdable(c)
+        hold(c, item, "LeftHand")
+        hold(c, item, "RightHand")
+        for _, dir in ipairs({ SWAP, GAME, SWAP }) do
+            c.AnimController.Dir = dir
+            think(2)
+            check_depths(side .. " arm, Dir " .. dir, c, game, false)
+            eq(side .. " arm, Dir " .. dir .. ": the game's value stands", patched_depth(holdable, "RightHand"), 0)
+        end
+        eq(side .. ": no write", world.writes, 0)
+        eq("on", ProstheticsPlus.ArmDepth.enabled, true)
+    end
+end)
+
+test("a two-handed item picked up and put away while facing right: the exchange goes and comes back at once", function()
+    install_stubs()
+    load_depth()
+    local c = people(1)[1]
+    local game = snapshot(c)
+    put_on(c, "Left")
+    c.AnimController.Dir = SWAP
+    think()
+    check_depths("bare hands", c, game, true)
+    local _, item = new_holdable(c)
+    hold(c, item, "LeftHand")
+    hold(c, item, "RightHand")
+    think(1, 0.01)
+    check_depths("picked up", c, game, false)
+    setup_draw_order(c) -- the game rewrites its own order: still nothing to exchange
+    think(1, 0.01)
+    check_depths("a rewrite while held", c, game, false)
+    hold(c, nil, "LeftHand")
+    hold(c, nil, "RightHand")
+    think(1, 0.01)
+    check_depths("put away", c, game, true)
+end)
+
+test("one item in one hand, or a different one in each: still exchanged facing right", function()
+    for _, slots in ipairs({ { "LeftHand" }, { "RightHand" }, { "LeftHand", "RightHand" } }) do
+        install_stubs()
+        load_depth()
+        local c = people(1)[1]
+        local game = snapshot(c)
+        put_on(c, "Left")
+        c.AnimController.Dir = SWAP
+        for _, slot in ipairs(slots) do
+            local _, item = new_holdable(c)
+            hold(c, item, slot)
+        end
+        think()
+        check_depths(table.concat(slots, " and "), c, game, true)
+    end
+end)
+
+test("held items: two-handed, picked up between a think and the draw: between the arms for that frame", function()
+    local c, holdable = holding({})
+    hold(c, holdable.Item, "LeftHand")
+    hold(c, holdable.Item, "RightHand")
     local n, d = patched_depth(holdable, "RightHand")
     eq("one value", n, 1)
     near("the right-hand rule on the left arm", d, depth(c, "LeftArm") + 2e-6)
     check("in front of the body", d < depth(c, "Torso"))
     check("behind the front arm", d > depth(c, "LeftArm"))
     check("in front of the back arm", d < depth(c, "RightArm"))
+    think(1, 0.01)
+    eq("the next think: the game's value", patched_depth(holdable, "RightHand"), 0)
 end)
 
 -- A worn sprite inheriting the arm's depth, and one switched off (IsActive false) that must be skipped.

@@ -1074,10 +1074,10 @@ class PackageTest(unittest.TestCase):
 
     def test_filelist(self) -> None:
         """chest.xml, the unlock and the event are registered, the Workshop id is unchanged,
-        the version is 1.0.7."""
+        the version is 1.0.8."""
         filelist = engine.parse_xml(PACKAGE / "filelist.xml")
         assert filelist.get("steamworkshopid") == WORKSHOP_ID
-        assert filelist.get("modversion") == "1.0.7"
+        assert filelist.get("modversion") == "1.0.8"
         files = [(e.tag, e.get("file")) for e in filelist]
         for entry in (
             ("Item", "%ModDir%/Items/chest.xml"),

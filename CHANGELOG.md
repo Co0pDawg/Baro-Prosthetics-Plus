@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.8 (not published)
+
+For Barotrauma 1.15.41.0. **Not run in game yet.** From a Steam comment on 1.0.7: the SMG and the boarding axe look wrong in one facing.
+
+- **Arm in front: a two-handed item keeps the game's draw order** (needs LuaCs, `Lua/armdepth.lua`). Facing right with an arm prosthetic, the left arm was brought in front of the body, and on a two-handed gun that is the arm reaching forward along it, so it covered most of the gun (the owner's screenshots of 2026-12-22, an SMG). While one item fills both hands, the arms are no longer exchanged, so the game draws the arms and the item its own way in both facings: the right arm in front, the item between the arms. The exchange comes back on the frame after the item is put away. This also covers crates and handcuffs. One-handed items, the arms' own tools and bare hands are drawn as in 1.0.7. The cost: a left arm prosthetic is behind the body while you face right with a two-handed item. TESTING.md row F6. The axe clipping the comment describes was not seen in the screenshots (standing still), so whether this fixes it is not known.
+- No item, recipe, text key or saved state changes, so there is no upgrade step.
+
 ## 1.0.7 (published 2026-12-18)
 
 For Barotrauma 1.15.40.0. **Run in game by the owner on 2026-12-18, working:** the console lines (`tool wheel on (v5)`, `loaded (v1.0.7)`), the wheel on Mouse 4 and Mouse 5 on each arm (click, hold, pick a slice), Shift + a mouse button, the keyboard keys, and the indicator light icon (lit, unlit, no battery). **Not run in game:** a press with a menu or the health window open, the mouse wheel as the mode key, a window focus loss, a character switch with the button held, a keyboard key held while the game loads, and multiplayer. From Steam comments on 1.0.6: the wheel did not open on a mouse button, and the wheel showed the flashlight's icon twice.
