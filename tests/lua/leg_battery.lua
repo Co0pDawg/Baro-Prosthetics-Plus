@@ -414,7 +414,7 @@ end)
 
 test("the fullest spare wins, in the slots or in the bag", function()
     for _, in_bag in ipairs({ false, true }) do
-        local bot, leg = wearer(5)
+        local bot, leg, old = wearer(5)
         local best = new_cell(90)
         local bag = new_bag(2)
         bot.wear("Bag", bag)
@@ -423,6 +423,7 @@ test("the fullest spare wins, in the slots or in the bag", function()
         place(bag.OwnInventory, 0, new_cell(60))
         think()
         eq("in the bag: " .. tostring(in_bag), cell_in(leg), best)
+        eq("the old cell took its slot", old.parent, in_bag and bag.OwnInventory or bot.Inventory)
     end
 end)
 
@@ -525,7 +526,9 @@ test("a look every five seconds, and none while no round runs", function()
     think(1)
     eq("no round", cell_in(leg), old)
     Game.RoundStarted = true
-    think(5)
+    think(4)
+    eq("the wait started again", cell_in(leg), old)
+    think(1)
     check("then changed", cell_in(leg) ~= old)
 end)
 

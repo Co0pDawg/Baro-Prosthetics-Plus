@@ -4,7 +4,7 @@ This page covers requirements, installation, what requires Lua For Barotrauma (L
 
 ## Requirements
 
-- **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.40.0; vanilla and DLC numbers in this wiki were read from 1.15.38.1.)
+- **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.41.0; vanilla and DLC numbers in this wiki were read from 1.15.38.1.)
 - **Load order: keep Prosthetics Plus above Home & Harbor.** The mod declares the DLC as a dependency in its filelist, because its research unlock is a content type that the DLC adds. The game loads the mod list from the bottom up, so the DLC must sit below the mod. With the game's auto order setting on (the default), the game puts the mod above the DLC by itself when it starts and when you press Apply. With auto order off and the DLC above the mod, the game refuses to load Prosthetics Plus. Read from the game's source, not run in game.
 - **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while fifteen extra features use Lua.
 
