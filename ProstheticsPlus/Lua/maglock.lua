@@ -31,12 +31,13 @@
 --     (LuaCs BarotraumaExtensions.cs:53, registered for Lua in DefaultLuaRegistrar.cs:185). LimbPositions counts
 --     as not empty when it is a table with an entry, else has a numeric Count above 0, else gives an entry on its
 --     first call as an iterator.
---   * The cost, a share of the cell's full condition: M.MIN_COST at MinCollisionImpact rising linearly to
---     M.MAX_COST at MaxCollisionImpact and above. A cell with any charge braces: one holding less than the cost is
---     emptied to 0 (never below). An empty cell (condition 0 or less), a missing or removed cell, or a cell whose
---     full condition reads 0 does not brace, and the character is thrown as normal. With two legs worn, the first
---     leg (right, then left) whose cell holds the whole cost pays; when neither does, the first with any charge is
---     emptied.
+--   * The cost, in points of condition: M.MIN_COST at MinCollisionImpact rising linearly to M.MAX_COST at
+--     MaxCollisionImpact and above. It is the same for every cell, so a cell that holds more (a battery cell of
+--     better quality, +10% a level, or a fulgurium one, 200: Content/Items/Electricity/poweritems.xml) absorbs
+--     more impacts. A cell with any charge braces: one holding less than the cost is emptied to 0 (never below).
+--     An empty cell (condition 0 or less) or a missing or removed cell does not brace, and the character is thrown
+--     as normal. With two legs worn, the first leg (right, then left) whose cell holds the whole cost pays; when
+--     neither does, the first with any charge is emptied.
 --   * ApplyImpact runs on every process. Every process sets the timer (so a multiplayer client does not predict a
 --     throw the server skips); only where the game is authoritative (single player, a server process) is the cell
 --     charged: the server's condition is synced to clients, as Lua/battery.lua's is. A client that sees a cell
@@ -69,9 +70,10 @@ M.MIN_IMPACT = 3.0
 M.MAX_IMPACT = 5.0
 -- Character.cs:1120 (public const), used when Character.KnockbackCooldown cannot be read.
 M.KNOCKBACK_COOLDOWN = 5.0
--- The share of a full cell one absorbed impact costs, at MIN_IMPACT and at MAX_IMPACT and above.
-M.MIN_COST = 0.05
-M.MAX_COST = 0.15
+-- The condition one absorbed impact costs the cell, at MIN_IMPACT and at MAX_IMPACT and above (a full normal-quality
+-- battery cell holds 100).
+M.MIN_COST = 5
+M.MAX_COST = 15
 -- How many distinct "skipped a character" errors are logged per install.
 M.MAX_WARNINGS = 5
 
@@ -84,8 +86,8 @@ end
 
 -- Reading the world -----------------------------------------------------------------------------------
 
--- The share of a full cell an impact of strength `impact` costs (MIN_COST to MAX_COST, linear in between).
-function M.cost_share(impact)
+-- The condition an impact of strength `impact` costs the cell (MIN_COST to MAX_COST, linear in between).
+function M.impact_cost(impact)
     local t = (impact - M.MIN_IMPACT) / (M.MAX_IMPACT - M.MIN_IMPACT)
     if t < 0 then t = 0 elseif t > 1 then t = 1 end
     return M.MIN_COST + (M.MAX_COST - M.MIN_COST) * t
@@ -175,33 +177,32 @@ local function worn_cell(inventory, slot)
     return own.GetItemAt(0)
 end
 
--- The cell that pays an impact costing `share` of a full cell for `character`, and that cost, or nil when none
--- can. A cell pays when it is there, not removed, has charge (condition above 0) and a full condition above 0.
+-- The cell that pays an impact costing `cost` condition for `character`, or nil when none can. A cell pays when it
+-- is there, not removed and has charge (condition above 0).
 -- The first worn leg's cell, right then left, that holds the whole cost pays; when none does, the first with any
 -- charge pays what it has (M.brace empties it).
-function M.paying_cell(character, share)
+function M.paying_cell(character, cost)
     local inventory = character.Inventory
     if inventory == nil then return nil end
-    local partial, partial_cost
+    local partial
     for _, slot in ipairs(M.SLOTS) do
         local cell = worn_cell(inventory, slot)
         if cell ~= nil and cell.Removed ~= true then
             local condition = tonumber(cell.Condition) or 0
-            local cost = share * (tonumber(cell.MaxCondition) or 0)
-            if cost > 0 and condition > 0 then
-                if condition >= cost then return cell, cost end
-                if partial == nil then partial, partial_cost = cell, cost end
+            if condition > 0 then
+                if condition >= cost then return cell end
+                if partial == nil then partial = cell end
             end
         end
     end
-    return partial, partial_cost
+    return partial
 end
 
 -- Absorbs the impact for `character` when it qualifies; returns true when it did. The worn leg's cell is found
 -- first, so a character without one is never read further. The cell is charged the cost, never below 0.
-function M.brace(character, share)
+function M.brace(character, cost)
     if (tonumber(character.KnockbackCooldownTimer) or 0) > 0 then return false end
-    local cell, cost = M.paying_cell(character, share)
+    local cell = M.paying_cell(character, cost)
     if cell == nil then return false end
     if not M.is_standing(character) or M.is_holding_on(character) then return false end
     character.KnockbackCooldownTimer = M.cooldown()
@@ -229,14 +230,14 @@ function M.on_impact(instance, ptable)
         local submarine = instance.Submarine
         if submarine == nil then return end
         local sub_id = submarine.ID
-        local share = M.cost_share(impact)
+        local cost = M.impact_cost(impact)
         local characters = list_of(Character.CharacterList, "the character list; no one is braced")
         for _, character in ipairs(characters) do
             local done, bad = pcall(function()
                 if character.Removed == true then return end
                 local where = character.Submarine
                 if where == nil or where.ID ~= sub_id then return end
-                M.brace(character, share)
+                M.brace(character, cost)
             end)
             if not done then
                 local text = tostring(bad)
