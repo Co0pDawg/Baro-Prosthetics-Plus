@@ -6,13 +6,7 @@ For Barotrauma 1.15.41.0. **Not run in game yet.** Asked for by the owner: bots 
 
 - **Bots change a low battery in their leg** (needs LuaCs on the server, or your own game in single player; `Lua/legbattery.lua`). The game's bots change a handheld scooter's empty battery (`AIObjectiveGoTo.cs:642-663`) but never check how full a worn leg's is. Every five seconds, a bot that can use its hands and wears a leg prosthetic whose cell is below 20% now swaps in the fullest spare from its inventory or the toolbelt or backpack it wears (at least 20% charged; any charge for an empty leg cell). This works for the DLC's scooter leg, the Descendant scooter leg, the Mag-Lock leg and other mods' legs with a battery cell in their first slot. The old cell is kept. Cells in a hand or in other tools are not taken, players' characters are never touched, and bots do not fetch cells from cabinets or chargers. One console line per swap. TESTING.md rows G16-G26.
 - No item, recipe, text key or saved state changes, and the feature reads the legs as they are, so there is no upgrade step.
-
-## 1.0.8 (not published)
-
-For Barotrauma 1.15.41.0. **Not run in game yet.** From a Steam comment on 1.0.7: the SMG and the boarding axe look wrong in one facing.
-
-- **Arm in front: a two-handed item keeps the game's draw order** (needs LuaCs, `Lua/armdepth.lua`). Facing right with an arm prosthetic, the left arm was brought in front of the body, and on a two-handed gun that is the arm reaching forward along it, so it covered the middle of the gun (the owner's screenshots of 2026-12-22, an SMG). While one item fills both hands, the arms are no longer exchanged, so the game draws the arms and the item its own way in both facings: the right arm in front, the item between the arms. The exchange comes back as soon as the item is put away. Crates count too, and the arms are not exchanged in handcuffs either. One-handed items, the arms' own tools and bare hands are drawn as in 1.0.7. The cost: a left arm prosthetic is behind the body while you face right with a two-handed item. TESTING.md row F6. The axe clipping the comment describes was not seen in the screenshots (standing still), so whether this fixes it is not known.
-- No item, recipe, text key or saved state changes, so there is no upgrade step.
+- There is no 1.0.8: it changed how the arms are drawn with a two-handed item, and the owner preferred the 1.0.7 look (the left arm in front facing right, the right arm in front facing left), so it was dropped before release.
 
 ## 1.0.7 (published 2026-12-18)
 

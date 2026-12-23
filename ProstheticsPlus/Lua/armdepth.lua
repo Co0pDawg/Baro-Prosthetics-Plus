@@ -17,12 +17,9 @@
 --     LeftForearm/RightForearm, LeftHand/RightHand has its two depths exchanged, so the left arm takes the
 --     right arm's depths and is in front; facing left, the game's own depths, the right arm in front.
 --     The owner ran the opposite direction in game (2026-12-07) and chose this one; SWAP_DIR = -1 turns
---     it back. While one item fills both hands (an SMG, a boarding axe, a crate, handcuffs), the game's
---     own order stays in both facings: a two-handed gun is posed with the right hand on the grip and the
---     left reaching forward along it, so a left arm in front covers the gun (the owner's screenshot of
---     the SMG, 2026-12-22). Values are only ever exchanged, never written as numbers: the game sets them
---     per character (client Ragdoll.cs:446-485, 0.1 plus 0.001 per other character, plus the limb's rank
---     times a smaller step), and an exchange back gives them back exactly. A limb's base sprite and each of
+--     it back. Values are only ever exchanged, never written as numbers: the game sets them per
+--     character (client Ragdoll.cs:446-485, 0.1 plus 0.001 per other character, plus the limb's rank
+--     times 0.00001), and an exchange back gives them back exactly. A limb's base sprite and each of
 --     its exclusive conditional sprites are written together, the set SetupDrawOrder writes (:461-469;
 --     Limb.ActiveSprite returns an active exclusive conditional sprite, client Limb.cs:163-186). Each
 --     limb owns its sprites (Limb.cs:301): the shared ragdoll parameters are not touched. Wearables
@@ -45,14 +42,14 @@
 --     in front of the body. An After-patch on that function, which is compiled as
 --     Item.<Draw>g__GetHeldItemDepth|50_3 (static, parameters limb, holdable, depth, read from the game's
 --     Barotrauma.dll), gives an item of a character whose arms are exchanged the game's right-hand rule
---     when it is in the front arm's hand and its left-hand rule otherwise (an item in both hands meets
---     this only when it is picked up between a think and the draw: then the front arm's, for one frame),
+--     when it is in the front arm's hand (both hands: the front one) and its left-hand rule otherwise,
 --     with the same steps as the game. The front arm is read from the depths, not from the facing. For
---     anyone else it returns nothing, so the game's value stands. A game update renames that function:
---     the patch then fails to register and the feature turns off with its line.
+--     anyone else
+--     it returns nothing, so the game's value stands. A game update renames that function: the patch
+--     then fails to register and the feature turns off with its line.
 -- Cost: think scans the character list every SCAN_INTERVAL seconds for new wearers; each frame it reads
--- each wearer's slots, facing and (facing SWAP_DIR) hands and, while its arms are exchanged, one pair of
--- depths (all three pairs only when something changed). The held-item patch runs once per held item drawn and returns on a
+-- each wearer's slots and facing and, while its arms are exchanged, one pair of depths (all three pairs
+-- only when something changed). The held-item patch runs once per held item drawn and returns on a
 -- table check unless a tracked character's arms are exchanged.
 --
 -- Every hook, patch and engine call is wrapped: a failure logs "[ProstheticsPlus] arm depth off:
@@ -185,28 +182,12 @@ function AD.restore_all()
     end
 end
 
-local function same(a, b)
-    return a ~= nil and b ~= nil and a.ID == b.ID
-end
-
--- True while one item fills both of the character's hands.
-local function holds_two_handed(character)
-    local inventory = character.Inventory
-    return same(inventory.GetItemInLimbSlot(InvSlotType.LeftHand), inventory.GetItemInLimbSlot(InvSlotType.RightHand))
-end
-
--- "swapped" while the wearer faces SWAP_DIR with no two-handed item, else "game".
-local function wanted_order(character)
-    if character.AnimController.Dir * AD.SWAP_DIR > 0 and not holds_two_handed(character) then return "swapped" end
-    return "game"
-end
-
--- One frame for one tracked wearer. The game's order wanted and already set: no depth is read; the
--- exchange wanted and already made: the upper-arm pair is read to catch a rewrite by the game, and all
--- three pairs are set only when it shows one (a rewrite always writes every limb).
+-- One frame for one tracked wearer. Facing away from SWAP_DIR and already in the game's order: nothing
+-- read; facing SWAP_DIR and already exchanged: the upper-arm pair is read to catch a rewrite by the game,
+-- and all three pairs are set only when it shows one (a rewrite always writes every limb).
 local function follow(rec)
     local character = rec.character
-    local want = wanted_order(character)
+    local want = character.AnimController.Dir * AD.SWAP_DIR > 0 and "swapped" or "game"
     if want == rec.want then
         if want == "game" then return end
         local upper = pair_limbs(character.AnimController, AD.PAIRS[1])
@@ -263,6 +244,10 @@ function AD.on_round_change()
     if failed ~= nil then AD.fail(failed) end
 end
 
+local function same(a, b)
+    return a ~= nil and b ~= nil and a.ID == b.ID
+end
+
 -- The depth the game would give an item held against `arm` if `arm` were the front arm (`front`, the
 -- game's right-hand rule) or the back one (its left-hand rule), step by step as client Item.cs:503-540
 -- does: the arm's depth and the ladder offset, nudged behind the front arm or in front of the back one;
@@ -302,7 +287,7 @@ local function held(ptable)
     local in_right = same(inventory.GetItemInLimbSlot(InvSlotType.RightHand), item)
     local use_left
     if in_left and in_right then
-        use_left = front_left -- two-handed, picked up since the last think: between the arms
+        use_left = front_left -- two-handed: held by the front arm's hand, between the arms
     elseif in_left or in_right then
         use_left = in_left
     else

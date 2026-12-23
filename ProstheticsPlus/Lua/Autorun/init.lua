@@ -28,8 +28,7 @@
 --     baton or sonar while it is out and back after, and a baton hit, a sonar ping or a coil shot costs
 --     less battery on a better arm (100% normal to 50% masterwork);
 --   * the arm in front (Lua/armdepth.lua): a character wearing an arm prosthetic has its left arm drawn
---     in front of the body while it faces right and its right arm while it faces left, held items with it
---     (while one item fills both hands, the game's own order stays);
+--     in front of the body while it faces right and its right arm while it faces left, held items with it;
 --   * the flare launcher (Lua/flare.lua): the Diver's Arm's flare launcher fires its loaded flares, lit,
 --     a tap for a short lob and a held shot up to a second for a far one;
 --   * the harness cap (Lua/chest.lua): the Integrated Safety Harness implant worn with a vanilla Safety

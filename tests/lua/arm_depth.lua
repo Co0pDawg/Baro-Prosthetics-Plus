@@ -13,7 +13,7 @@
 --     an animation controller or a sprite raises, as MoonSharp does on userdata.
 --   * A sprite's Depth clamps to 0.001-0.999 (Sprite.cs:75-79); every write the script makes is counted.
 --   * setup_draw_order is Ragdoll.SetupDrawOrder (client Ragdoll.cs:446-485): 0.1 plus 0.001 per other
---     character, plus 0.00005 per rank of DefaultSpriteDepth, on each limb's base sprite and its exclusive
+--     character, plus 0.00001 per rank of DefaultSpriteDepth, on each limb's base sprite and its exclusive
 --     conditional sprites. game_held is the game's GetHeldItemDepth (client Item.cs:501-541), used to show
 --     the patch keeps the game's value for everyone it does not mean to change.
 
@@ -76,10 +76,7 @@ local function new_sprite(depth)
     local raw = { depth = depth }
     return setmetatable({}, {
         __index = function(_, key)
-            if key == "Depth" then
-                world.reads = world.reads + 1
-                return raw.depth
-            end
+            if key == "Depth" then return raw.depth end
             error("Cannot access field " .. tostring(key) .. " of Sprite", 2)
         end,
         __newindex = function(_, key, value)
@@ -174,7 +171,7 @@ local function setup_draw_order(character)
     end)
     for rank, entry in ipairs(sorted) do
         local fields = limb_fields(entry.limb)
-        local value = start + (rank - 1) * 0.00005
+        local value = start + (rank - 1) * 0.00001
         game_write(fields.Sprite, value)
         for _, cs in ipairs(fields.conditionals) do
             if cs.Exclusive then game_write(cs.ActiveSprite, value) end
@@ -213,7 +210,7 @@ local function install_stubs()
     next_id = 0
     world = {
         hooks = {}, patches = {}, logs = {}, characters = {}, parts = {},
-        writes = 0, reads = 0, depth_offset = 0,
+        writes = 0, depth_offset = 0,
     }
     CLIENT = true
     SERVER = false
@@ -513,9 +510,7 @@ test("idempotent across frames: exchanged once, then left alone", function()
     think()
     local writes = world.writes
     eq("six sprites written once", writes, 6)
-    local reads = world.reads
     think(20)
-    eq("only the upper-arm pair read each frame", world.reads - reads, 40)
     check_depths("still exchanged once", c, game, true)
     eq("no more writes", world.writes, writes)
     -- A second copy of the script (a Lua reload) finds the state as it was and does not exchange again.
@@ -790,79 +785,14 @@ test("held items: in the back arm's (right) hand behind the body, in front of it
     check("the game's own would be in front of the head", game_held(c, "RightHand") < depth(c, "Head"))
 end)
 
-test("a two-handed item: the game's order in both facings, and the game's value for the item", function()
-    for _, side in ipairs({ "Left", "Right" }) do
-        install_stubs()
-        load_depth()
-        local c = people(1)[1]
-        local game = snapshot(c)
-        put_on(c, side)
-        local holdable, item = new_holdable(c)
-        hold(c, item, "LeftHand")
-        hold(c, item, "RightHand")
-        for _, dir in ipairs({ SWAP, GAME, SWAP }) do
-            c.AnimController.Dir = dir
-            think(2)
-            check_depths(side .. " arm, Dir " .. dir, c, game, false)
-            eq(side .. " arm, Dir " .. dir .. ": the game's value stands", patched_depth(holdable, "RightHand"), 0)
-        end
-        eq(side .. ": no write", world.writes, 0)
-        eq("on", ProstheticsPlus.ArmDepth.enabled, true)
-    end
-end)
-
-test("a two-handed item picked up and put away while facing right: the exchange goes and comes back at once", function()
-    install_stubs()
-    load_depth()
-    local c = people(1)[1]
-    local game = snapshot(c)
-    put_on(c, "Left")
-    c.AnimController.Dir = SWAP
-    think()
-    check_depths("bare hands", c, game, true)
-    local _, item = new_holdable(c)
-    hold(c, item, "LeftHand")
-    hold(c, item, "RightHand")
-    think(1, 0.01)
-    check_depths("picked up", c, game, false)
-    setup_draw_order(c) -- the game rewrites its own order: still nothing to exchange
-    think(1, 0.01)
-    check_depths("a rewrite while held", c, game, false)
-    hold(c, nil, "LeftHand")
-    hold(c, nil, "RightHand")
-    think(1, 0.01)
-    check_depths("put away", c, game, true)
-end)
-
-test("one item in one hand, or a different one in each: still exchanged facing right", function()
-    for _, slots in ipairs({ { "LeftHand" }, { "RightHand" }, { "LeftHand", "RightHand" } }) do
-        install_stubs()
-        load_depth()
-        local c = people(1)[1]
-        local game = snapshot(c)
-        put_on(c, "Left")
-        c.AnimController.Dir = SWAP
-        for _, slot in ipairs(slots) do
-            local _, item = new_holdable(c)
-            hold(c, item, slot)
-        end
-        think()
-        check_depths(table.concat(slots, " and "), c, game, true)
-    end
-end)
-
-test("held items: two-handed, picked up between a think and the draw: between the arms for that frame", function()
-    local c, holdable = holding({})
-    hold(c, holdable.Item, "LeftHand")
-    hold(c, holdable.Item, "RightHand")
+test("held items: two-handed (both slots) is held by the front arm's hand, between the arms", function()
+    local c, holdable = holding({ "LeftHand", "RightHand" })
     local n, d = patched_depth(holdable, "RightHand")
     eq("one value", n, 1)
     near("the right-hand rule on the left arm", d, depth(c, "LeftArm") + 2e-6)
     check("in front of the body", d < depth(c, "Torso"))
     check("behind the front arm", d > depth(c, "LeftArm"))
     check("in front of the back arm", d < depth(c, "RightArm"))
-    think(1, 0.01)
-    eq("the next think: the game's value", patched_depth(holdable, "RightHand"), 0)
 end)
 
 -- A worn sprite inheriting the arm's depth, and one switched off (IsActive false) that must be skipped.
