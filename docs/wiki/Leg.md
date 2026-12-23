@@ -54,7 +54,7 @@ The **Cybernetic Descendant Scooter Leg** combines the Home & Harbor DLC's **Cyb
 
 ## Bots change their own leg batteries
 
-New in 1.0.9, needs LuaCs, **not run in game**. A bot wearing any battery-powered leg (these two, the DLC's Underwater Scooter Leg, or another mod's) swaps the cell once it drops below 20%, if it carries a spare in its inventory or in the toolbelt or backpack it wears. It takes the fullest spare, with at least 20% charge (any charge if the leg's cell is empty), and keeps the old cell. It does not take cells out of other tools, fetch them from cabinets or put the old one in a charger. Your own character is never touched.
+New in 1.0.9, needs LuaCs, **not run in game**. A bot wearing any battery-powered leg (these two, the DLC's Underwater Scooter Leg, or another mod's) swaps the cell once it drops below 20%, if it carries a spare in its inventory or in the toolbelt or backpack it wears. It takes the spare with the most charge (90% of a fulgurium cell beats a full normal one), with at least 20% and more than the old cell (any charge if the leg's cell is empty), and keeps the old cell. It does not take cells out of other tools, fetch them from cabinets or put the old one in a charger. Your own character is never touched.
 
 ## Mag-Lock Cybernetic Leg
 

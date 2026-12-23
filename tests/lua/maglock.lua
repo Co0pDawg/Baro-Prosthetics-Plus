@@ -7,7 +7,7 @@
 --     AnimController.OnGround, Submarine, KnockbackCooldownTimer and an Inventory whose GetItemInLimbSlot answers
 --     by InvSlotType number (world.read_fails names a character whose read raises).
 --   * A leg is an item with a Prefab.Identifier and an OwnInventory whose GetItemAt(0) is its cell (Condition,
---     MaxCondition, Removed).
+--     Removed).
 --   * A selected item (SelectedItem, SelectedSecondaryItem) has IsLadder and GetComponentString(name), LuaCs's
 --     typed component lookup, which here gives the first of its components whose Name is `name`; a Controller's
 --     LimbPositions is a table (a List`1 converted by MoonSharp), a userdata from clr_list or an iterator function.
@@ -463,6 +463,11 @@ test("with two legs whose cells can both pay, the right leg's pays", function()
     check("braced", not thrown("crew"))
     near("the right cell paid", right.Condition, 85)
     near("the left cell as it was", left.Condition, 100)
+    right.Condition = 15
+    crew.KnockbackCooldownTimer = 0
+    impact(sub, 5)
+    near("holding exactly the cost: the right cell paid", right.Condition, 0)
+    near("and the left did not", left.Condition, 100)
 end)
 
 local function controller(positions)

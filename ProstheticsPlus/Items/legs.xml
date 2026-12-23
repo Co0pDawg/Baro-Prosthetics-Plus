@@ -114,9 +114,9 @@
     Prosthetics.xml:70-73). Tinted steel blue 150,185,225,255 so it tells apart from the plain leg.
     The bracing is Lua/maglock.lua (needs Lua For Barotrauma): a wearer standing on a deck of the submarine that is
     hit is not thrown, and each absorbed impact costs the cell in this slot 5 (the least impact the game throws
-    for) to 15 (its strongest) condition; a full normal battery cell holds 100. Nothing here drains the cell and the Wearables need no battery, so
-    without Lua the leg is a plain Cybernetic Leg with an unused battery slot. tests/check_xml.py pins every copied
-    part against the installed vanilla leg and the scooter leg.
+    for) to 15 (its strongest) condition; a full normal battery cell holds 100. Nothing here drains the cell and the
+    Wearables need no battery, so without Lua the leg is a plain Cybernetic Leg with an unused battery slot.
+    tests/check_xml.py pins every copied part against the installed vanilla leg and the scooter leg.
     Fabricate: at the fabricator, 20 s, mechanical 40, no requiresrecipe, from one Cybernetic Leg, two steel and an
     FPGA circuit, by identifier, at full condition (ItemPrefab.cs:322-323). Deconstruct 20 s: the two steel and the
     circuit, not the base leg (the scooter leg above gives its base leg's outputs, not the leg; the vanilla leg

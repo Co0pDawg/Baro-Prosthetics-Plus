@@ -77,9 +77,11 @@ local function new_item(tags)
     return { ID = next_id, Removed = false, tags = set, HasTag = function(tag) return set[tag] == true end }
 end
 
-local function new_cell(percent, kind)
+-- `full` is the cell's full condition (100 for a normal battery cell, 200 for a fulgurium one).
+local function new_cell(percent, kind, full)
     local cell = new_item({ "mobilebattery", kind or "batterycell" })
     cell.ConditionPercentage = percent
+    cell.Condition = percent * (full or 100) / 100
     cell.kind = kind or "batterycell"
     return cell
 end
@@ -427,6 +429,23 @@ test("the fullest spare wins, in the slots or in the bag", function()
     end
 end)
 
+test("the charge decides, not the percentage", function()
+    for _, case in ipairs({
+        { "more charge at a lower percentage wins", 10, 100, { 100, 100 }, { 90, 200 }, 2 },
+        { "a low cell with more charge does not hide a good spare", 10, 100, { 15, 200 }, { 25, 100 }, 2 },
+        { "a spare with less charge than the leg's cell is left", 19, 200, { 20, 100 }, { 30, 100 }, nil },
+        { "one with more is taken", 19, 200, { 20, 100 }, { 40, 100 }, 2 },
+    }) do
+        local bot, leg, old = wearer(case[2])
+        old.Condition = case[2] * case[3] / 100
+        local spares = { new_cell(case[4][1], "one", case[4][2]), new_cell(case[5][1], "two", case[5][2]) }
+        bot.give(0, spares[1])
+        bot.give(1, spares[2])
+        think()
+        eq(case[1], cell_in(leg), case[6] and spares[case[6]] or old)
+    end
+end)
+
 test("a low spare: not for a low cell, but for a dead one; a dead or worse spare never", function()
     for _, case in ipairs({
         { old = 10, spare = 19, moves = false }, { old = 0, spare = 19, moves = true },
@@ -464,7 +483,7 @@ test("a cell the leg does not take, a removed one and an item that is no cell ar
     bot.wear("RightLegProsthetic", leg)
     local gone, plain, good = new_cell(100), new_item({ "smallitem" }), new_cell(50)
     gone.Removed = true
-    plain.ConditionPercentage = 100
+    plain.ConditionPercentage, plain.Condition = 100, 100
     bot.give(0, new_cell(100, "odd"))
     bot.give(1, gone)
     bot.give(2, plain)

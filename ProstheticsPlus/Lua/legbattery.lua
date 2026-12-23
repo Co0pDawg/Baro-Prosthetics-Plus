@@ -17,9 +17,10 @@
 --   * The spare: a cell in one of the bot's plain inventory slots (InvSlotType.Any), or inside the storage bag it
 --     wears (an item in the Bag slot with the tag mobilecontainer: a toolbelt or a backpack). A cell in a hand,
 --     or inside any other item, is never taken: the game can keep a held cell in its plain slot too
---     (CharacterInventory.cs:651-657), so the hands are checked as well. The fullest one wins. It must hold at
---     least L.LOW percent, so two low cells are not traded back and forth; for a dead cell (0) any charge will
---     do.
+--     (CharacterInventory.cs:651-657), so the hands are checked as well. The one with the most charge (its
+--     Condition, not its percentage) wins: a leg uses a fixed amount, so 90% of a fulgurium cell (180) lasts longer
+--     than a full normal one (100). It must hold more charge than the old cell, and at least L.LOW percent, so two
+--     low cells are not traded back and forth; for a dead cell (0) any charge will do.
 --   * The swap uses the game's own puts, with their network events. A spare alone in its slot trades places with
 --     the old cell (the game's swap, Inventory.TrySwapping, Inventory.cs:785). A spare from a stack cannot (the
 --     old cell does not stack with it), so the old cell first goes to a free slot of the bot's inventory, else of
@@ -64,6 +65,10 @@ local function percent(cell)
     return tonumber(cell.ConditionPercentage) or 0
 end
 
+local function charge_of(cell)
+    return tonumber(cell.Condition) or 0
+end
+
 -- How many items slot `index` holds; nil when that cannot be read.
 local function stack_size(inventory, index)
     local items = UAP.read_list(inventory.GetItemsAt(index))
@@ -84,13 +89,18 @@ local function is_stowed(inventory, item)
         and inventory.IsInLimbSlot(item, InvSlotType.LeftHand) ~= true
 end
 
--- The fullest cell of `inventory` that the first slot of `leg` takes, as { cell, alone }, or `best` when none is
--- fuller. `alone` is true when it is the only item of its slot; with `lone`, only such cells count. With
--- `on_body` (the character's own inventory), only stowed cells count.
-local function fullest(inventory, leg, on_body, lone, best)
+-- Whether `cell` may replace `old`: more charge, and at least L.LOW percent unless the old cell is dead.
+local function is_better(cell, old)
+    return charge_of(cell) > charge_of(old) and (percent(cell) >= L.LOW or percent(old) <= 0)
+end
+
+-- The cell of `inventory` with the most charge that may replace `old` in the first slot of `leg`, as
+-- { cell, alone }, or `best` when none has more. `alone` is true when it is the only item of its slot; with
+-- `lone`, only such cells count. With `on_body` (the character's own inventory), only stowed cells count.
+local function fullest(inventory, leg, old, on_body, lone, best)
     for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
         local item = inventory.GetItemAt(i)
-        if is_cell(item) and (best == nil or percent(item) > percent(best.cell))
+        if is_cell(item) and is_better(item, old) and (best == nil or charge_of(item) > charge_of(best.cell))
             and (not on_body or is_stowed(inventory, item))
             and leg.Container.CanBeContained(item, 0) == true then
             local alone = stack_size(inventory, i) == 1
@@ -100,15 +110,12 @@ local function fullest(inventory, leg, on_body, lone, best)
     return best
 end
 
--- The spare for a leg whose cell is at `level` percent, or nil: the fullest carried cell, with at least L.LOW
--- percent, or with any charge when the leg's cell is dead. With `lone`, only cells alone in their slot.
-function L.find_spare(inventory, leg, level, lone)
-    local best = fullest(inventory, leg, true, lone, nil)
+-- The spare for the leg's cell `old`, or nil: the carried cell with the most charge that may replace it. With
+-- `lone`, only cells alone in their slot.
+function L.find_spare(inventory, leg, old, lone)
+    local best = fullest(inventory, leg, old, true, lone, nil)
     local bag = L.bag_of(inventory)
-    if bag ~= nil then best = fullest(bag, leg, false, lone, best) end
-    if best == nil then return nil end
-    local charge = percent(best.cell)
-    if charge <= level or (charge < L.LOW and level > 0) then return nil end
+    if bag ~= nil then best = fullest(bag, leg, old, false, lone, best) end
     return best
 end
 
@@ -150,12 +157,12 @@ end
 -- Changes the leg's cell `old` for the best spare that can be moved. True when it did.
 local function change(character, leg, old)
     local inventory, level = character.Inventory, percent(old)
-    local spare = L.find_spare(inventory, leg, level, false)
+    local spare = L.find_spare(inventory, leg, old, false)
     if spare == nil then return false end
     local charge = percent(spare.cell)
     local done = L.swap(character, leg, old, spare)
     if not done and not spare.alone and leg.GetItemAt(0) ~= nil then
-        spare = L.find_spare(inventory, leg, level, true)
+        spare = L.find_spare(inventory, leg, old, true)
         if spare == nil then return false end
         charge = percent(spare.cell)
         done = L.swap(character, leg, old, spare)
