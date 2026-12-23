@@ -51,6 +51,11 @@ The **Cybernetic Descendant Scooter Leg** combines the Home & Harbor DLC's **Cyb
 | Fabricate | Not craftable (both DLC legs are bought or looted) | Descendant Fabricator, 20 s, Medical 50; 1 Descendant Leg + 1 Scooter Leg | Craft-only combination of both DLC legs |
 | Base value | 800 (Descendant Leg) + 400 (Scooter Leg) | 1200 (not sold, not loot) | Sum of both ingredients |
 | Deconstruct | 15 s -> 2 Titanium-Aluminum Alloy, 2 Steel Bar, 1 FPGA Circuit (Descendant); 20 s -> 1 Alloy, 1 Copper, 1 Tin, 1 Plastic (Scooter) | 15 s -> 2 Titanium-Aluminum Alloy, 2 Steel Bar, 1 FPGA Circuit | Matches the Descendant Leg's deconstruct output |
+
+## Bots change their own leg batteries
+
+New in 1.0.9, needs LuaCs, **not run in game**. A bot wearing any battery-powered leg (these two, the DLC's Underwater Scooter Leg, or another mod's) swaps the cell once it drops below 20%, if it carries a spare in its inventory or in the toolbelt, backpack or bandolier it wears. It takes the fullest spare, with at least 20% charge (any charge if the leg's cell is empty), and keeps the old cell. It does not take cells out of other tools, fetch them from cabinets or put the old one in a charger. Your own character is never touched.
+
 ## Mag-Lock Cybernetic Leg
 
 New in 1.0.4. The vanilla **Cybernetic Leg** with magnetic clamps in the foot and a battery slot, tinted steel blue. With Lua For Barotrauma (LuaCs), the clamps lock to the deck when the submarine takes an impact, so the wearer is not thrown, at a cost to the leg's battery cell for each impact. **Not run in game:** everything below is read from the game's code.
@@ -99,4 +104,4 @@ The server needs LuaCs and the mod; it charges the cell, and the game sends the 
 
 See also: [Balance](Balance.md), [Install and Multiplayer](Install-and-Multiplayer.md), [Home](Home.md).
 
-Source: ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Lua/maglock.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Lua/maglock.lua, ProstheticsPlus/Lua/legbattery.lua, ProstheticsPlus/Texts/English.xml

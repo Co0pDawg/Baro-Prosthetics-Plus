@@ -166,7 +166,7 @@ local function install_stubs()
 end
 
 local function load_research(authoritative)
-    ProstheticsPlus = { Path = mod_dir, VERSION = "1.0.8" }
+    ProstheticsPlus = { Path = mod_dir, VERSION = "1.0.9" }
     function ProstheticsPlus.Log(message) print("[ProstheticsPlus] " .. message) end
     -- core.lua's list reader (UAP.to_array): the stub lists are tables already.
     function ProstheticsPlus.to_array(list) return list end
@@ -238,7 +238,7 @@ test("install registers its hooks and the command, one on line, and reaches no t
     check("the help says Lua cannot see the research",
         world.command_help:find("Lua cannot see the researches themselves", 1, true) ~= nil)
     eq("no client-request handler in single player", world.client_commands.pp_research, nil)
-    eq("on line", logged("[ProstheticsPlus] research step on (v1.0.8)"), 1)
+    eq("on line", logged("[ProstheticsPlus] research step on (v1.0.9)"), 1)
     eq("the on line names the event", logged("through the event " .. EVENT), 1)
     eq("not armed before a round", R.armed, false)
     eq("no type reached at load", #world.statics, 0)

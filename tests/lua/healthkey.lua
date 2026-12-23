@@ -164,7 +164,7 @@ local function install_stubs()
 end
 
 local function load_key(is_client)
-    ProstheticsPlus = { Path = mod_dir, VERSION = "1.0.8" }
+    ProstheticsPlus = { Path = mod_dir, VERSION = "1.0.9" }
     function ProstheticsPlus.Log(message) print("[ProstheticsPlus] " .. message) end
     assert(loadfile(mod_dir .. "/Lua/healthkey.lua"))()
     ProstheticsPlus.HealthKey.install(is_client ~= false)
@@ -264,7 +264,7 @@ test("on a client: one think hook and one on line", function()
     local names = {}
     for name in pairs(world.hooks.think or {}) do names[#names + 1] = name end
     eq("one think hook", table.concat(names, ","), "ProstheticsPlus.healthKeyThink")
-    eq("on line", logged("[ProstheticsPlus] health key shortcut on (v1.0.8): Shift + the health key opens Augments"
+    eq("on line", logged("[ProstheticsPlus] health key shortcut on (v1.0.9): Shift + the health key opens Augments"
         .. " and prostheses"), 1)
     eq("one log line", #world.logs, 1)
 end)

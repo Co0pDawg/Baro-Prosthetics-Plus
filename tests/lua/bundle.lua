@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all fourteen features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all fifteen features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -120,7 +120,7 @@ local WANT = {
     ["single player"] = {
         think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
             .. "ProstheticsPlus.batteryThink,ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,"
-            .. "ProstheticsPlus.healthKeyThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
+            .. "ProstheticsPlus.healthKeyThink,ProstheticsPlus.legBatteryThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
             .. "ProstheticsPlus.researchThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.flareItemCreated,ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,"
             .. "ProstheticsPlus.qualityItemCreated",
@@ -167,7 +167,8 @@ local WANT = {
     },
     ["dedicated server (and a host's server process)"] = {
         think = "ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,ProstheticsPlus.batteryThink,"
-            .. "ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
+            .. "ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,ProstheticsPlus.legBatteryThink,"
+            .. "ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
             .. "ProstheticsPlus.researchThink,ProstheticsPlus.think",
         ["item.created"] = "ProstheticsPlus.flareItemCreated,ProstheticsPlus.itemCreated,ProstheticsPlus.mountItemCreated,"
             .. "ProstheticsPlus.qualityItemCreated",
@@ -211,7 +212,7 @@ for _, mode in ipairs(MODES) do
         eq("the research step: where authoritative only", ProstheticsPlus.Research.enabled,
             (not (mode.client and mode.multiplayer)) or nil)
         check("its on line where authoritative only",
-            logged("[ProstheticsPlus] research step on (v1.0.8)") == not (mode.client and mode.multiplayer))
+            logged("[ProstheticsPlus] research step on (v1.0.9)") == not (mode.client and mode.multiplayer))
         check("no research step off line", not logged("research step off"))
         check("no research command failure line", not logged("no pp_research command"))
         check("no type registered at load", not ProstheticsPlus.Research.types)
@@ -227,6 +228,11 @@ for _, mode in ipairs(MODES) do
             not (mode.client and mode.multiplayer))
         check("its on line in every mode", logged("[ProstheticsPlus] mag-lock leg on"))
         check("no mag-lock leg off line", not logged("mag-lock leg off"))
+        eq("the leg battery: where authoritative only", ProstheticsPlus.LegBattery.enabled,
+            not (mode.client and mode.multiplayer))
+        check("its on line where authoritative only",
+            logged("[ProstheticsPlus] leg battery on") == not (mode.client and mode.multiplayer))
+        check("no leg battery off line", not logged("leg battery off"))
         check("no command failure line", not logged("no pp_armquality command"))
         eq("wheel", ArmWheel and ArmWheel.active, want.wheel_active)
         eq("the arm light's provider", ArmWheel and ArmWheel.light_providers.ProstheticsPlus ~= nil, want.light_provider)
@@ -236,16 +242,16 @@ for _, mode in ipairs(MODES) do
         check("its on line on a client only", logged("[ProstheticsPlus] arm depth on") == mode.client)
         check("no arm depth off line", not logged("arm depth off"))
         eq("one global table", type(ProstheticsPlus), "table")
-        eq("one version", ProstheticsPlus.VERSION, "1.0.8")
-        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.8)"
+        eq("one version", ProstheticsPlus.VERSION, "1.0.9")
+        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.9)"
             or "[ProstheticsPlus] arm saw surgery is client-side"))
         eq("the health key shortcut: on a client only", ProstheticsPlus.HealthKey.enabled, mode.client or nil)
-        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.8)"
+        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.9)"
             or "[ProstheticsPlus] health key shortcut is client-side"))
         check("no health key shortcut off line", not logged("health key shortcut off"))
         check("auto hand line", logged("[ProstheticsPlus] auto hand on"))
         check("loaded line", logged(mode.client and mode.multiplayer
-            and "[ProstheticsPlus] loaded (v1.0.8, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.8)"))
+            and "[ProstheticsPlus] loaded (v1.0.9, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.9)"))
     end)
 end
 
@@ -257,7 +263,7 @@ test("the upgrade step's think failing to register leaves the saw, the wheel and
         tostring(err))
     local think = world.hooks.think or {}
     check("saw surgery installed", think["ProstheticsPlus.sawThink"] ~= nil)
-    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.8)"))
+    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.9)"))
     check("the wheel installed", think["ArmWheel.think"] ~= nil and ArmWheel ~= nil and ArmWheel.active == true)
     check("the arm light installed", think["ProstheticsPlus.armLightThink"] ~= nil
         and ProstheticsPlus.ArmLight.enabled == true and ArmWheel.light_providers.ProstheticsPlus ~= nil)
