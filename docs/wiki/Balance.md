@@ -275,7 +275,7 @@ See [Leg](Leg.md) for full details.
 | Item | Compared with | Key difference | Why |
 |---|---|---|---|
 | **Cybernetic Descendant Scooter Leg** | DLC Cybernetic Descendant Leg (800) + DLC Underwater Scooter Leg Prosthetic (400) | Combines 0.9x bite damage, +10% movement speed, +50% swimming speed, encumbered fast-swim, -0.2/s fast-swim battery drain, and 3000 sound/sight detection; **both speed bonuses require a charged battery** (Descendant Leg needs none); craft-only (1200 base value, Medical 50, 20 s); deconstructs as Descendant Leg | Combines land and underwater leg prosthetics into one slot with the scooter leg's battery requirement |
-| **Mag-Lock Cybernetic Leg** | Vanilla Cybernetic Leg (1000) | With LuaCs, a wearer standing on a deck is not thrown, damaged or stunned by a submarine impact; each absorbed impact costs 5% to 15% of a full cell in its one battery slot (a cell holding less still braces and is emptied; an empty one does not); otherwise the vanilla leg; craft-only (1136 base value, Mechanical 40, 20 s); deconstructs into 2 Steel Bar and 1 FPGA Circuit; not run in game | Rewards staying on your feet in a collision, paid in battery charge |
+| **Mag-Lock Cybernetic Leg** | Vanilla Cybernetic Leg (1000) | With LuaCs, a wearer standing on a deck is not thrown, damaged or stunned by a submarine impact; each absorbed impact costs 5 to 15 charge (a full normal cell holds 100) from the cell in its one battery slot (a cell holding less still braces and is emptied; an empty one does not); otherwise the vanilla leg; craft-only (1136 base value, Mechanical 40, 20 s); deconstructs into 2 Steel Bar and 1 FPGA Circuit; not run in game | Rewards staying on your feet in a collision, paid in battery charge |
 
 ## Chest implants and harness cap
 

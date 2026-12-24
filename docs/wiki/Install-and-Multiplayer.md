@@ -4,9 +4,9 @@ This page covers requirements, installation, what requires Lua For Barotrauma (L
 
 ## Requirements
 
-- **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.40.0; vanilla and DLC numbers in this wiki were read from 1.15.38.1.)
+- **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.41.0; vanilla and DLC numbers in this wiki were read from 1.15.38.1.)
 - **Load order: keep Prosthetics Plus above Home & Harbor.** The mod declares the DLC as a dependency in its filelist, because its research unlock is a content type that the DLC adds. The game loads the mod list from the bottom up, so the DLC must sit below the mod. With the game's auto order setting on (the default), the game puts the mod above the DLC by itself when it starts and when you press Apply. With auto order off and the DLC above the mod, the game refuses to load Prosthetics Plus. Read from the game's source, not run in game.
-- **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while fourteen extra features use Lua.
+- **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while fifteen extra features use Lua.
 
 ## Installing the mod
 
@@ -33,7 +33,7 @@ Saves made with those older mods keep their arms because the item identifiers di
 
 ## With LuaCs vs. without LuaCs
 
-Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthetic, leg, and chest implant still loads and works (the Mag-Lock leg as a plain Cybernetic Leg). The fourteen features below require LuaCs:
+Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthetic, leg, and chest implant still loads and works (the Mag-Lock leg as a plain Cybernetic Leg). The fifteen features below require LuaCs:
 
 | Feature | With LuaCs | Without LuaCs | Page |
 |---|---|---|---|
@@ -49,7 +49,8 @@ Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthe
 | Arm in front | Draws the left prosthetic arm in front when facing right and the right arm in front when facing left | Game always draws the left arm behind the body | [Tool Wheel](Tool-Wheel.md) |
 | Harness cap | Caps Integrated Safety Harness plus a worn vanilla Safety Harness at 95% water-flow resistance | Wearing both reaches 100% water-flow resistance | [Chest Implants](Chest-Implants.md) |
 | Shift + health key: straight to Augments and prostheses | Shift + the health key (your binding; either Shift) opens the health window as the key alone does, already on **Augments and prostheses** (when you may reach those slots); with your own health window open it flips between that view and the health view without closing it; another character's window closes as with the key alone; not while typing, paused or stunned. Not run in game. Unrelated to Shift + an arm's mode key (bare hand) | Tick **Augments and prostheses** in the health window yourself | - |
-| Mag-Lock leg hold | A Mag-Lock Cybernetic Leg wearer standing on a deck is not thrown by a submarine impact, at 5% to 15% of a full battery cell per impact (not on a ladder or at a station, where the game already holds you) | A plain Cybernetic Leg with an unused battery slot | [Leg](Leg.md) |
+| Mag-Lock leg hold | A Mag-Lock Cybernetic Leg wearer standing on a deck is not thrown by a submarine impact, at 5 to 15 battery charge per impact (a full normal cell holds 100) (not on a ladder or at a station, where the game already holds you) | A plain Cybernetic Leg with an unused battery slot | [Leg](Leg.md) |
+| Bots' leg batteries (1.0.9) | A bot whose leg battery is below 20% swaps in the spare with the most charge it carries. Not run in game | Bots never change the battery in their leg | [Leg](Leg.md#bots-change-their-own-leg-batteries) |
 | Research step (1.0.6) | A campaign that finished Sterile Facilities, Cybernetic Enhancement or Combat Cybernetics before 1.0.6 learns the gated recipes (Subdermal Regenerator, Subdermal Immuno-Enhancer, Medic Arm, Security Arm) of each one it finished at the next round start, through a hidden event of the mod's own; `pp_research` shows what it sees. Run in game by the owner on 2026-12-16: the recipes unlocked at the round start | That campaign cannot craft those four and must buy them from the Descendant merchants; a new campaign unlocks them with the research either way | [Chest Implants](Chest-Implants.md#research-gates-106) |
 
 ## Console commands and settings
@@ -99,6 +100,7 @@ Multiplayer has not been played in game yet. The table below reflects how the mo
 | Arm quality and gun slot | Yes | Yes | Every machine computes tool quality and opens the gun slot locally |
 | Harness cap | Yes | Yes | Every machine applies the 95% cap locally from worn items |
 | Mag-Lock leg hold | Yes | Yes | The impact patch runs on every machine, so a joined player's game does not show a throw the server skipped; only the server charges the battery cell, and the game syncs the charge |
+| Bots' leg batteries | Yes | No | Server moves the cells; the game syncs them |
 | `pp_armquality` command | Yes | No (needs permission) | Runs on the server; clients see the change from the next round or load |
 | Research step and `pp_research` | Yes | No | Server starts the event, which unlocks the recipes, and the game sends them to the clients; the command needs permission like `pp_armquality` |
 

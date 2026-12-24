@@ -387,6 +387,7 @@ local UTILITY_PART = {
     ["ProstheticsPlus.batteryContained"] = true, ["ProstheticsPlus.batteryRemoved"] = true,
     ["ProstheticsPlus.batteryHitBefore"] = true, ["ProstheticsPlus.batteryHitAfter"] = true,
     ["ProstheticsPlus.batteryUseBefore"] = true, ["ProstheticsPlus.batteryUseAfter"] = true,
+    ["ProstheticsPlus.legBatteryThink"] = true,
     ["ProstheticsPlus.batteryThink"] = true, ["ProstheticsPlus.batteryRoundStart"] = true,
     ["ProstheticsPlus.batteryRoundEnd"] = true,
     ["ProstheticsPlus.flareThink"] = true, ["ProstheticsPlus.flareItemCreated"] = true,
@@ -443,7 +444,7 @@ test("load on a client registers one think and says it is on", function()
     eq("think hooks", hook_count("think"), 2)
     check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
-    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.7): "), 1)
+    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.9): "), 1)
     -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), and arm quality its
     -- three types (Lua/quality.lua), before the wheel does.
     eq("types registered", table.concat(world.registered, " "),

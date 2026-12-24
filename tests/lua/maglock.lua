@@ -7,7 +7,7 @@
 --     AnimController.OnGround, Submarine, KnockbackCooldownTimer and an Inventory whose GetItemInLimbSlot answers
 --     by InvSlotType number (world.read_fails names a character whose read raises).
 --   * A leg is an item with a Prefab.Identifier and an OwnInventory whose GetItemAt(0) is its cell (Condition,
---     MaxCondition, Removed).
+--     Removed).
 --   * A selected item (SelectedItem, SelectedSecondaryItem) has IsLadder and GetComponentString(name), LuaCs's
 --     typed component lookup, which here gives the first of its components whose Name is `name`; a Controller's
 --     LimbPositions is a table (a List`1 converted by MoonSharp), a userdata from clr_list or an iterator function.
@@ -206,8 +206,8 @@ test("the copied game values and the cost are pinned", function()
     near("MIN_IMPACT (SubmarineBody.cs:37)", M.MIN_IMPACT, GAME_MIN_IMPACT)
     near("MAX_IMPACT (SubmarineBody.cs:39)", M.MAX_IMPACT, GAME_MAX_IMPACT)
     near("KNOCKBACK_COOLDOWN (Character.cs:1120)", M.KNOCKBACK_COOLDOWN, GAME_COOLDOWN)
-    near("MIN_COST", M.MIN_COST, 0.05)
-    near("MAX_COST", M.MAX_COST, 0.15)
+    near("MIN_COST", M.MIN_COST, 5)
+    near("MAX_COST", M.MAX_COST, 15)
     eq("the patched method", M.CLASS .. "." .. M.METHOD, "Barotrauma.SubmarineBody.ApplyImpact")
     eq("its parameter types", table.concat(M.PARAMS, ","),
         "System.Single,Microsoft.Xna.Framework.Vector2,Microsoft.Xna.Framework.Vector2,System.Boolean")
@@ -223,13 +223,13 @@ test("the leg's identifier is the item's in Items/legs.xml", function()
     check("legs.xml defines it", text:find('<Item%s[^>]-identifier="' .. M.LEG .. '"') ~= nil)
 end)
 
-test("the cost rises linearly from 5% at the least impact to 15% at the most", function()
+test("the cost rises linearly from 5 at the least impact to 15 at the most", function()
     local M = setup()
-    near("at 3", M.cost_share(3), 0.05)
-    near("at 4", M.cost_share(4), 0.10)
-    near("at 4.5", M.cost_share(4.5), 0.125)
-    near("at 5", M.cost_share(5), 0.15)
-    near("above 5", M.cost_share(9), 0.15)
+    near("at 3", M.impact_cost(3), 5)
+    near("at 4", M.impact_cost(4), 10)
+    near("at 4.5", M.impact_cost(4.5), 12.5)
+    near("at 5", M.impact_cost(5), 15)
+    near("above 5", M.impact_cost(9), 15)
 end)
 
 test("the cooldown is the game's, else the copied 5", function()
@@ -249,22 +249,30 @@ test("a standing wearer is not thrown, and the cell pays by the impact's strengt
     eq("the patch returns nothing", impact(sub, 3), 0)
     check("not thrown", not thrown("crew"))
     near("timer set to the cooldown", crew.KnockbackCooldownTimer, GAME_COOLDOWN)
-    near("5% at the least impact", cell.Condition, 95)
+    near("5 at the least impact", cell.Condition, 95)
     crew.KnockbackCooldownTimer = 0
     impact(sub, 4)
-    near("10% more at 4", cell.Condition, 85)
+    near("10 more at 4", cell.Condition, 85)
     crew.KnockbackCooldownTimer = 0
     impact(sub, 12)
-    near("15% more at 12", cell.Condition, 70)
+    near("15 more at 12", cell.Condition, 70)
     check("never thrown", not thrown("crew"))
 end)
 
-test("the cost is a share of the cell's full condition", function()
-    local _, sub, _, cell = setup()
-    cell.MaxCondition = 200
-    cell.Condition = 150
-    impact(sub, 5)
-    near("15% of 200", cell.Condition, 120)
+test("the cost is the same for every cell, so a cell that holds more absorbs more impacts", function()
+    for _, case in ipairs({
+        { 100, 5, 7 }, { 100, 3, 20 }, { 130, 5, 9 }, { 130, 3, 26 }, { 200, 5, 14 }, { 200, 3, 40 },
+    }) do
+        local _, sub, crew, cell = setup()
+        cell.MaxCondition, cell.Condition = case[1], case[1]
+        local absorbed = 0
+        while cell.Condition > 0 and absorbed < 100 do
+            crew.KnockbackCooldownTimer = 0
+            impact(sub, case[2])
+            absorbed = absorbed + 1
+        end
+        eq(case[1] .. " at impact " .. case[2], absorbed, case[3])
+    end
 end)
 
 test("below the least impact nothing happens and nothing is paid", function()
@@ -381,15 +389,13 @@ test("a cell holding less than the cost still braces, and is emptied to 0", func
     eq("still 0", cell.Condition, 0)
 end)
 
-test("a NaN full condition or condition never braces and leaves the cell as it was", function()
-    for _, field in ipairs({ "MaxCondition", "Condition" }) do
-        local _, sub, crew, cell = setup()
-        cell[field] = 0 / 0
-        impact(sub, 5)
-        check(field .. " NaN: thrown", thrown("crew"))
-        check(field .. " NaN: timer only from the game", crew.KnockbackCooldownTimer == GAME_COOLDOWN)
-        check(field .. " NaN: cell as it was", cell.Condition ~= cell.Condition or cell.Condition == 100)
-    end
+test("a NaN condition never braces and leaves the cell as it was", function()
+    local _, sub, crew, cell = setup()
+    cell.Condition = 0 / 0
+    impact(sub, 5)
+    check("thrown", thrown("crew"))
+    check("timer only from the game", crew.KnockbackCooldownTimer == GAME_COOLDOWN)
+    check("cell as it was", cell.Condition ~= cell.Condition)
 end)
 
 test("a multiplayer client braces on a partial cell and leaves it to the server", function()
@@ -399,18 +405,6 @@ test("a multiplayer client braces on a partial cell and leaves it to the server"
     check("braced", not thrown("crew"))
     near("timer set", crew.KnockbackCooldownTimer, GAME_COOLDOWN)
     near("cell untouched", cell.Condition, 3)
-end)
-
-test("a cell whose full condition reads 0 or nil costs 0 and does not brace", function()
-    for _, max in ipairs({ 0, false }) do
-        local label = max == false and "nil" or tostring(max)
-        local _, sub, crew, cell = setup()
-        if max == false then cell.MaxCondition = nil else cell.MaxCondition = max end
-        impact(sub, 5)
-        check(label .. ": thrown", thrown("crew"))
-        near(label .. ": cell as it was", cell.Condition, 100)
-        check(label .. ": timer only from the game", crew.KnockbackCooldownTimer == GAME_COOLDOWN)
-    end
 end)
 
 test("with two legs, the first whose cell can pay pays", function()
@@ -469,6 +463,11 @@ test("with two legs whose cells can both pay, the right leg's pays", function()
     check("braced", not thrown("crew"))
     near("the right cell paid", right.Condition, 85)
     near("the left cell as it was", left.Condition, 100)
+    right.Condition = 15
+    crew.KnockbackCooldownTimer = 0
+    impact(sub, 5)
+    near("holding exactly the cost: the right cell paid", right.Condition, 0)
+    near("and the left did not", left.Condition, 100)
 end)
 
 local function controller(positions)

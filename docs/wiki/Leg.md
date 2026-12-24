@@ -51,6 +51,11 @@ The **Cybernetic Descendant Scooter Leg** combines the Home & Harbor DLC's **Cyb
 | Fabricate | Not craftable (both DLC legs are bought or looted) | Descendant Fabricator, 20 s, Medical 50; 1 Descendant Leg + 1 Scooter Leg | Craft-only combination of both DLC legs |
 | Base value | 800 (Descendant Leg) + 400 (Scooter Leg) | 1200 (not sold, not loot) | Sum of both ingredients |
 | Deconstruct | 15 s -> 2 Titanium-Aluminum Alloy, 2 Steel Bar, 1 FPGA Circuit (Descendant); 20 s -> 1 Alloy, 1 Copper, 1 Tin, 1 Plastic (Scooter) | 15 s -> 2 Titanium-Aluminum Alloy, 2 Steel Bar, 1 FPGA Circuit | Matches the Descendant Leg's deconstruct output |
+
+## Bots change their own leg batteries
+
+New in 1.0.9, needs LuaCs, **not run in game**. A bot wearing any battery-powered leg (these two, the DLC's Underwater Scooter Leg, or another mod's) swaps the cell once it drops below 20%, if it carries a spare in its inventory or in the toolbelt or backpack it wears. It takes the spare with the most charge (90% of a fulgurium cell beats a full normal one), with at least 20% and more than the old cell (any charge if the leg's cell is empty), and keeps the old cell. It does not take cells out of other tools, fetch them from cabinets or put the old one in a charger. Your own character is never touched.
+
 ## Mag-Lock Cybernetic Leg
 
 New in 1.0.4. The vanilla **Cybernetic Leg** with magnetic clamps in the foot and a battery slot, tinted steel blue. With Lua For Barotrauma (LuaCs), the clamps lock to the deck when the submarine takes an impact, so the wearer is not thrown, at a cost to the leg's battery cell for each impact. **Not run in game:** everything below is read from the game's code.
@@ -60,7 +65,7 @@ New in 1.0.4. The vanilla **Cybernetic Leg** with magnetic clamps in the foot an
 - Fits either the left or right leg prosthetic slot, like the Cybernetic Leg, and walks the same: no speed bonus, no damage protection.
 - **Holds you on the deck** (needs LuaCs): when the submarine you are in takes an impact strong enough to throw the crew, a wearer **standing on a deck** is not thrown: no shove, no impact damage, no stun. "Standing" means alive, on your feet with the floor under you, not in water, not climbing a ladder, not knocked down, stunned or unconscious. Swimming, climbing, a flooded room, being outside the submarine or in another one: the leg does nothing.
 - **On a ladder or at a station** (holding a ladder, or seated at a periscope, helm or other station that places your limbs), the game already keeps you from being thrown, damaged or stunned (it still jolts your limbs), so the leg leaves you to the game and costs no charge.
-- **Battery cost per impact:** each impact it absorbs costs the cell in the leg 5% of a full cell for the weakest impact that throws anyone, rising evenly to 15% for the strongest (the game's impact strengths 3 to 5 and above). A full cell absorbs 7 to 20 impacts, a Fulgurium Battery Cell the same number (the cost is a share of whichever cell is in it). A cell with any charge holds you: one holding less than the cost is emptied to 0 for that impact. An empty cell, or no cell, does not hold you, and you are thrown as normal. Walking and standing cost nothing.
+- **Battery cost per impact:** each impact it absorbs costs the cell in the leg 5 charge for the weakest impact that throws anyone, rising evenly to 15 for the strongest (the game's impact strengths 3 to 5 and above). The cost is the same for every cell, so one that holds more lasts longer: a full normal Battery Cell (100) absorbs 7 to 20 impacts, a masterwork one (130) 9 to 26, a normal Fulgurium Battery Cell (200) 14 to 40. A cell with any charge holds you: one holding less than the cost is emptied to 0 for that impact. An empty cell, or no cell, does not hold you, and you are thrown as normal. Walking and standing cost nothing.
 - **Two legs:** with a Mag-Lock leg on each side, the right leg's cell pays if it holds the whole cost, otherwise the left's; when neither does, the first with any charge (right, then left) is emptied.
 - **One impact at a time:** after a throw the game leaves a character alone for 5 seconds (its knockback cooldown); an absorbed impact starts the same 5 seconds, and nothing is paid for an impact the game would have skipped anyway.
 - **Camera:** your screen does not shake for an absorbed impact (the game skips the shake while that cooldown runs).
@@ -92,11 +97,11 @@ The server needs LuaCs and the mod; it charges the cell, and the game sends the 
 |---|---|---|---|
 | Slot, walking, look | Left or Right Leg Prosthetic | The same, tinted steel blue | A copy of the vanilla leg |
 | Submarine impacts | Thrown, and at the strongest impacts damaged and stunned up to 1 s (not on a ladder or at a station) | Not thrown while standing on a deck with a charged cell (LuaCs); on a ladder or at a station as vanilla, no charge | The clamps |
-| Battery | None | 1 cell; 5% to 15% of a full cell per absorbed impact | The cost of bracing |
+| Battery | None | 1 cell; 5 to 15 charge per absorbed impact (a full normal cell holds 100) | The cost of bracing |
 | Fabricate | Not craftable (bought or looted) | Fabricator, 20 s, Mechanical 40; 1 Cybernetic Leg + 2 Steel Bar + 1 FPGA Circuit | Craft-only upgrade |
 | Base value | 1000 | 1136 (not sold, not loot) | Sum of the ingredients |
 | Deconstruct | None | 20 s -> 2 Steel Bar, 1 FPGA Circuit | Gives back what was added |
 
 See also: [Balance](Balance.md), [Install and Multiplayer](Install-and-Multiplayer.md), [Home](Home.md).
 
-Source: ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Lua/maglock.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/legs.xml, ProstheticsPlus/Lua/maglock.lua, ProstheticsPlus/Lua/legbattery.lua, ProstheticsPlus/Texts/English.xml
