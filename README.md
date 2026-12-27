@@ -89,3 +89,5 @@ The code layout, the Lua, lint and XML check commands and the Workshop publishin
 ## License
 
 MIT, see [LICENSE](LICENSE). The MIT license covers this mod's code and XML. The mod ships no art: it uses the Home & Harbor DLC's arm, eye, leg and Descendant armor art, the game's Cybernetic Leg, body armor, safety harness, crowbar, bone saw, syringe gun, harpoon gun, diving knife, handheld sonar, flare and flashlight art, the Plastiseal, antibiotics, Calyxanide and Antibiotic Glue icons and, for the tool wheel, the game's own interface art, fonts and item icons, all from your own install. The Workshop preview image in `docs/workshop/previews/` is drawn from the DLC's arm, eye, leg and Descendant armor art and the game's body armor and safety harness icons, which belong to their owner; it is not part of the mod package and not covered by the MIT license.
+
+<sub>🤖 Generated with [Claude Code](https://claude.com/claude-code), built with [Orc-istration](https://github.com/Co0pDawg/Orc-istration) 🧌 in [Orca ADE](https://github.com/stablyai/orca) 🐋</sub>
