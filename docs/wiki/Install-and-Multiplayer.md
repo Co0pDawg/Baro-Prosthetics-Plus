@@ -62,7 +62,7 @@ Requires LuaCs on your own game. New in 1.0.10, not run in game. Open **Settings
 | Setting | Default | What it does |
 |---|---|---|
 | Arm in front | On | With an arm prosthetic worn, the left arm is drawn in front when facing right and the right arm when facing left ([Arm in Front](Tool-Wheel.md#arm-in-front)). Off: arms are drawn as in the game without the mod |
-| Skip the flashlight when cycling | Off | Tapping an arm's mode key passes over the flashlight. Hold the key to pick it from the [Tool Wheel](Tool-Wheel.md), for example to change the arm's battery |
+| Skip the flashlight when cycling | Off | Tapping an arm's mode key passes over the flashlight. Hold the key to pick it from the [Tool Wheel](Tool-Wheel.md), for example to change the arm's battery. Leave it off if your mode key is the mouse wheel: a scroll cannot open the Tool Wheel, so you could not reach the flashlight |
 
 Both change only your own game. They are saved on your computer and not sent to the server, so each player chooses for themselves.
 If the page cannot be read, the defaults are used and the console says `settings page unavailable`.
