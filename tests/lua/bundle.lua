@@ -194,6 +194,22 @@ local WANT = {
 }
 
 local tests = {}
+
+-- LuaCs's settings API, with both settings at the values given.
+local function settings_page(arm_in_front, skip_flashlight)
+    SettingBase = { Boolean = "bool" }
+    ContentPackageManager = { EnabledPackages = { All = nil } }
+    setmetatable(ContentPackageManager.EnabledPackages, { __index = function()
+        local done = false
+        return function()
+            if done then return nil end
+            done = true
+            return { Name = "Prosthetics Plus" }
+        end
+    end })
+    local values = { ArmInFront = arm_in_front, SkipFlashlight = skip_flashlight }
+    ConfigService = { TryGetConfig = function(_, _, name) return true, { Value = values[name] } end }
+end
 local function test(name, fn) tests[#tests + 1] = { name = name, fn = fn } end
 
 for _, mode in ipairs(MODES) do
@@ -212,7 +228,7 @@ for _, mode in ipairs(MODES) do
         eq("the research step: where authoritative only", ProstheticsPlus.Research.enabled,
             (not (mode.client and mode.multiplayer)) or nil)
         check("its on line where authoritative only",
-            logged("[ProstheticsPlus] research step on (v1.0.9)") == not (mode.client and mode.multiplayer))
+            logged("[ProstheticsPlus] research step on (v1.0.10)") == not (mode.client and mode.multiplayer))
         check("no research step off line", not logged("research step off"))
         check("no research command failure line", not logged("no pp_research command"))
         check("no type registered at load", not ProstheticsPlus.Research.types)
@@ -242,16 +258,16 @@ for _, mode in ipairs(MODES) do
         check("its on line on a client only", logged("[ProstheticsPlus] arm depth on") == mode.client)
         check("no arm depth off line", not logged("arm depth off"))
         eq("one global table", type(ProstheticsPlus), "table")
-        eq("one version", ProstheticsPlus.VERSION, "1.0.9")
-        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.9)"
+        eq("one version", ProstheticsPlus.VERSION, "1.0.10")
+        check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.10)"
             or "[ProstheticsPlus] arm saw surgery is client-side"))
         eq("the health key shortcut: on a client only", ProstheticsPlus.HealthKey.enabled, mode.client or nil)
-        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.9)"
+        check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.10)"
             or "[ProstheticsPlus] health key shortcut is client-side"))
         check("no health key shortcut off line", not logged("health key shortcut off"))
         check("auto hand line", logged("[ProstheticsPlus] auto hand on"))
         check("loaded line", logged(mode.client and mode.multiplayer
-            and "[ProstheticsPlus] loaded (v1.0.9, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.9)"))
+            and "[ProstheticsPlus] loaded (v1.0.10, multiplayer client)" or "[ProstheticsPlus] loaded (v1.0.10)"))
     end)
 end
 
@@ -263,11 +279,30 @@ test("the upgrade step's think failing to register leaves the saw, the wheel and
         tostring(err))
     local think = world.hooks.think or {}
     check("saw surgery installed", think["ProstheticsPlus.sawThink"] ~= nil)
-    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.9)"))
+    check("saw line", logged("[ProstheticsPlus] arm saw surgery on (v1.0.10)"))
     check("the wheel installed", think["ArmWheel.think"] ~= nil and ArmWheel ~= nil and ArmWheel.active == true)
     check("the arm light installed", think["ProstheticsPlus.armLightThink"] ~= nil
         and ProstheticsPlus.ArmLight.enabled == true and ArmWheel.light_providers.ProstheticsPlus ~= nil)
     check("no arm light off line", not logged("arm light off"))
+end)
+
+test("the settings page and the flashlight skip: on a client only", function()
+    for _, mode in ipairs(MODES) do
+        reset_world(mode)
+        settings_page(false, true)
+        load_mod()
+        ConfigService, ContentPackageManager, SettingBase = nil, nil, nil
+        local S = ProstheticsPlus.Settings
+        eq(mode.name .. ": the page's value", S.get("ArmInFront"), not mode.client)
+        eq(mode.name .. ": on line", logged("[ProstheticsPlus] settings page on"), mode.client)
+        check(mode.name .. ": no off line", not logged("settings page unavailable") and not logged("skip flashlight unavailable"))
+        eq(mode.name .. ": the wheel has the filter", ArmWheel and ArmWheel.cycle_filters.ProstheticsPlus,
+            mode.client and S.skips or nil)
+        reset_world(mode)
+        load_mod()
+        eq(mode.name .. ": no page, one line on a client", logged("settings page unavailable, using the defaults"), mode.client)
+        eq(mode.name .. ": the arm in front stays on", ProstheticsPlus.ArmDepth.enabled, mode.client)
+    end
 end)
 
 test("a Lua reload registers nothing twice", function()

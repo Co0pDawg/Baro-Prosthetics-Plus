@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LuaCs mod config, read by path (ModConfigService.cs:135-139), so filelist.xml does not list it. The game itself
+     never reads it.
+     With this file LuaCs no longer scans Lua/Autorun (ModConfigService.cs:98-103), so init.lua is listed here. It has
+     no Target, so it runs on a client, in single player and on a dedicated server as before; without this line every
+     Lua feature of the mod is off (tests/test_settings.py pins it). LuaCs calls it with the package folder
+     (LuaScriptManagementService.cs:572-581), as the scan did. The other Lua files are loaded by init.lua with dofile.
+     The settings page is client only: both settings change only what a player's own game does. -->
+<ModConfig>
+  <Lua File="%ModDir%/Lua/Autorun/init.lua" IsAutorun="true" />
+  <Config File="%ModDir%/Config/Settings.xml" Target="Client" />
+</ModConfig>

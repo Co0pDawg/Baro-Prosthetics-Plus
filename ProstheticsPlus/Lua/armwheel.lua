@@ -50,11 +50,27 @@
 --                      the wheel stays on. Callable whether or not the wheel is active.
 --   ArmWheel.light_providers  (from version 3) the registered providers by name. A copy that
 --                      replaces an older one keeps the older one's providers.
+--   ArmWheel.add_cycle_filter(name, filter) -> boolean  (from version 6)
+--                      registers a cycle filter under the string `name` (a later call with the same
+--                      name replaces it); false, and nothing registered, unless `name` is a string
+--                      and `filter` a function:
+--                        filter(arm_item, tool_item, mode) -> true when cycling (a tap, or a turn of
+--                          the mouse wheel) should pass over that tool. Asked at each cycle, so it
+--                          may change its answer at any time.
+--                      The wheel still offers every tool, request_mode still takes every mode, and
+--                      the bare hand is never passed over. A filter that raises counts as "no", with
+--                      one log line. Callable whether or not the wheel is active.
+--   ArmWheel.cycle_filters  (from version 6) the registered filters by name. A copy that replaces
+--                      an older one keeps the older one's filters.
 --   Text keys (optional, in any mod's texts): armwheel.<arm identifier>.mode<N> labels mode N of that
 --   arm (N = 0 for the bare hand); armwheel.hand labels every arm's bare hand; armwheel.light.on and
 --   armwheel.light.off (from version 2) label the light slice. Without them the hub names a slice
 --   after the tool, "Hand", "Light: on" or "Light: off". A slice shows only an icon; its name appears
 --   in the hub while it is highlighted.
+--
+-- Version 6: cycle filters (ArmWheel.add_cycle_filter above), so a mod can let its player cycle past a
+-- tool that the wheel still offers. With no filter, cycling is as in version 5. Everything in the
+-- contract of versions 2 to 5 is unchanged.
 --
 -- Version 5: the wheel opens on a mouse button too. The game reports a mouse button as hit only on the
 -- frame it is released, so a press now also starts on the frame the key goes down without a hit, and
@@ -159,7 +175,7 @@
 -- Every registration and engine call is wrapped: an error logs "[ArmWheel] tool wheel off: <error>"
 -- once and the wheel stops acting for the session, so vanilla cycling is back.
 
-local VERSION = 5
+local VERSION = 6
 
 if type(ArmWheel) == "table" and type(ArmWheel.VERSION) == "number" and ArmWheel.VERSION >= VERSION then
     return
@@ -174,9 +190,12 @@ if type(previous) == "table" then
     if type(previous.release) == "function" then pcall(previous.release) end
 end
 
-local AW = { VERSION = VERSION, active = false, light_providers = {} }
+local AW = { VERSION = VERSION, active = false, light_providers = {}, cycle_filters = {} }
 if type(previous) == "table" and type(previous.light_providers) == "table" then
     AW.light_providers = previous.light_providers
+end
+if type(previous) == "table" and type(previous.cycle_filters) == "table" then
+    AW.cycle_filters = previous.cycle_filters
 end
 ArmWheel = AW
 
@@ -395,6 +414,35 @@ function AW.add_light_provider(name, provider)
     return true
 end
 
+-- Public: see the contract at the top.
+function AW.add_cycle_filter(name, filter)
+    if type(name) ~= "string" or type(filter) ~= "function" then return false end
+    AW.cycle_filters[name] = filter
+    return true
+end
+
+local function passed_over(arm, tool, mode)
+    for name, filter in pairs(AW.cycle_filters) do
+        local ok, skip = pcall(filter, arm, tool, mode)
+        if not ok then
+            AW.note("filter " .. name, "cycle filter " .. name .. " skipped: " .. tostring(skip))
+        elseif skip == true then
+            return true
+        end
+    end
+    return false
+end
+
+-- The mode a cycle goes to: vanilla's next one, or the first after it that no filter passes over (the
+-- bare hand at the latest). Also returns vanilla's next mode.
+local function next_mode(component)
+    local tools = AW.tools(component)
+    local vanilla = (component.Mode + 1) % (#tools + 1)
+    local mode = vanilla
+    while mode ~= 0 and passed_over(component.Item, tools[mode], mode) do mode = (mode + 1) % (#tools + 1) end
+    return mode, vanilla
+end
+
 -- The light slice's entry for an arm: from the first provider (in name order) that answers, else
 -- from the arm's own LightComponents (single player only, as in version 2), else nil.
 local function light_entry(arm)
@@ -474,8 +522,18 @@ function AW.take_key(component, ptable)
     if AW.press ~= nil then
         -- A hit for the press in progress: only a binding that is hit and down on consecutive steps
         -- (the mouse wheel turning) gets here, since a key must go up between hits and the think
-        -- that sees it up ends the press. Vanilla cycles on it; the press stays a tap, never a wheel.
-        if hit and AW.press.side == side then AW.press.no_wheel = true end
+        -- that sees it up ends the press. Vanilla cycles on it, unless a filter passes over its next
+        -- mode; the press stays a tap, never a wheel.
+        if hit and AW.press.side == side then
+            AW.press.no_wheel = true
+            if AW.vanilla_gates(component) then
+                local mode, vanilla = next_mode(component)
+                if mode ~= vanilla then
+                    ptable.PreventExecution = true
+                    AW.request_mode(component.Item, mode, component)
+                end
+            end
+        end
         return
     end
     -- A mouse button's down edge (a key of unknown kind counts as one), or any hit.
@@ -714,10 +772,10 @@ local function release(press)
         end
         return
     end
-    -- A tap: vanilla's next mode, with vanilla's gates checked again now.
+    -- A tap: vanilla's next mode (or the one after a filtered tool), with vanilla's gates checked
+    -- again now.
     if not AW.vanilla_gates(press.component) then return end
-    local count = #AW.tools(press.component)
-    AW.request_mode(press.arm, (press.component.Mode + 1) % (count + 1), press.component)
+    AW.request_mode(press.arm, (next_mode(press.component)), press.component)
 end
 
 -- One think step with a press in progress.

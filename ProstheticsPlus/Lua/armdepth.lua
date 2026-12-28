@@ -1,9 +1,8 @@
 -- Prosthetics Plus arm in front: a character wearing an arm prosthetic has its left arm drawn in front of
 -- the body while it faces right, and its right arm while it faces left. Loaded by Lua/Autorun/init.lua
--- after Lua/core.lua
--- (it uses UAP.SIDES and UAP.to_array); its state is ProstheticsPlus.ArmDepth. Client only: draw depth
--- is drawing state, nothing is sent or synced, and each player sees it only with the mod and LuaCs on
--- their own game.
+-- after Lua/core.lua and Lua/settings.lua (it uses UAP.SIDES, UAP.to_array and UAP.Settings); its state is
+-- ProstheticsPlus.ArmDepth. Client only: draw depth is drawing state, nothing is sent or synced, and each
+-- player sees it only with the mod and LuaCs on their own game.
 --
 -- Why: the game gives the right arm's limbs (arm, forearm, hand) draw depths in front of the torso and
 -- head and the left arm's behind them (Content/Characters/Human/Ragdolls/HumanDefaultRagdoll.xml; a
@@ -47,6 +46,10 @@
 --     anyone else
 --     it returns nothing, so the game's value stands. A game update renames that function: the patch
 --     then fails to register and the feature turns off with its line.
+-- The player's setting ArmInFront (Lua/settings.lua, on by default) is read at each scan. Off: every
+-- tracked character gets the game's order back, nobody is tracked, and the held-item patch leaves
+-- every item to the game; on again: the next scan finds the wearers. A failure is not involved, so it
+-- can be switched any number of times.
 -- Cost: think scans the character list every SCAN_INTERVAL seconds for new wearers; each frame it reads
 -- each wearer's slots and facing and, while its arms are exchanged, one pair of depths (all three pairs
 -- only when something changed). The held-item patch runs once per held item drawn and returns on a
@@ -175,11 +178,24 @@ end
 
 -- At load: every human not wearing an arm prosthetic gets the game's order back, for one left exchanged
 -- by an earlier copy of this script (vanilla never exchanges, so nobody else is written). Wearers are
--- left to the first think, which sets them by their facing.
+-- left to the first think, which sets them by their facing, unless the setting is off.
 function AD.restore_all()
+    local off = not UAP.Settings.get("ArmInFront")
     for _, character in ipairs(UAP.to_array(Character.CharacterList or {})) do
-        if character.IsHuman == true and not AD.wears_arm(character) then AD.restore(character) end
+        if character.IsHuman == true and (off or not AD.wears_arm(character)) then AD.restore(character) end
     end
+end
+
+-- Gives every tracked character the game's order back and forgets them. One at a time, so a character that
+-- raises does not leave the ones after it exchanged; a failure turns the feature off.
+local function release_all()
+    local failed
+    for _, rec in pairs(AD.records) do
+        local ok, err = pcall(AD.restore, rec.character)
+        if not ok and failed == nil then failed = err end
+    end
+    AD.reset()
+    if failed ~= nil then AD.fail(failed) end
 end
 
 -- One frame for one tracked wearer. Facing away from SWAP_DIR and already in the game's order: nothing
@@ -200,6 +216,11 @@ end
 local function step(delta)
     AD.timer = AD.timer - (tonumber(delta) or 0)
     if AD.timer <= 0 then
+        if not UAP.Settings.get("ArmInFront") then
+            release_all()
+            AD.timer = AD.SCAN_INTERVAL
+            return
+        end
         AD.timer = AD.SCAN_INTERVAL
         for _, character in ipairs(UAP.to_array(Character.CharacterList or {})) do
             local id = character.ID
@@ -234,14 +255,7 @@ end
 -- back and is forgotten; the next scan finds the wearers again.
 function AD.on_round_change()
     if AD.enabled ~= true then return end
-    -- One at a time, so a character that raises does not leave the ones after it exchanged.
-    local failed
-    for _, rec in pairs(AD.records) do
-        local ok, err = pcall(AD.restore, rec.character)
-        if not ok and failed == nil then failed = err end
-    end
-    AD.reset()
-    if failed ~= nil then AD.fail(failed) end
+    release_all()
 end
 
 local function same(a, b)

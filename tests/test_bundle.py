@@ -23,14 +23,16 @@ import check_xml  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE = REPO / "ProstheticsPlus"
 # armwheel.lua is shared unchanged with other arm mods (its global ArmWheel is a public
-# contract): the SHA-256 of version 5 (the wheel on a mouse button, the light slice's bulb;
+# contract): the SHA-256 of version 6 (cycle filters; version 5, the wheel on a mouse
+# button and the light slice's bulb, is tests/lua/armwheel_v5.lua;
 # version 4, Shift + a mode key for the bare hand, is tests/lua/armwheel_v4.lua; version 3,
 # light providers, is tests/lua/armwheel_v3.lua; version 2, the game-art look, is
 # tests/lua/armwheel_v2.lua; version 1 was the copy from the Medic Arm repo at commit
 # 610f8b6). A change to the file is a new shared version, made on purpose in every mod that
 # ships it.
-ARMWHEEL_SHA256 = "0ea0906be111700976d1aba91605e673b37d180599c63f370159f9e5ac064999"
+ARMWHEEL_SHA256 = "6e121f33df29b7e33e2534884638f61d229f1f9178e12f1f72bb86aa81c1353b"
 # The previous versions, kept byte for byte for the load-order tests (tests/lua/medic_arm.lua).
+ARMWHEEL_V5_SHA256 = "0ea0906be111700976d1aba91605e673b37d180599c63f370159f9e5ac064999"
 ARMWHEEL_V4_SHA256 = "8350e177f1d3f15cb61daee68816f9e2934e465f15cc8f249d006d295e279a96"
 ARMWHEEL_V3_SHA256 = "95ea51c44875dad336efff3ff47b8a4cee4285c6d929cd87066ee67b15e29b37"
 ARMWHEEL_V2_SHA256 = "e2506db8099205e42754181777ded8d32218fa4b84fc4f01f40692151ed5718f"
@@ -74,6 +76,11 @@ class ArmWheelTest(unittest.TestCase):
         """Its bytes hash to the recorded SHA-256."""
         data = (PACKAGE / "Lua" / "armwheel.lua").read_bytes()
         assert hashlib.sha256(data).hexdigest() == ARMWHEEL_SHA256
+
+    def test_previous_version_fixture_is_version_5(self) -> None:
+        """The load-order tests' version 5 is the shipped version 5, byte for byte."""
+        data = (REPO / "tests" / "lua" / "armwheel_v5.lua").read_bytes()
+        assert hashlib.sha256(data).hexdigest() == ARMWHEEL_V5_SHA256
 
     def test_previous_version_fixture_is_version_4(self) -> None:
         """The load-order tests' version 4 is the shipped version 4, byte for byte."""

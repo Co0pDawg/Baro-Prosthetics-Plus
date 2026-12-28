@@ -13,7 +13,7 @@ It runs on your own game only; multiplayer servers do not need LuaCs for mode sw
 | Input | Action |
 |---|---|
 | Arm mode keys | **N** for the left arm (Previous Fire Mode) and **M** for the right arm (Next Fire Mode) by default. Change them in Settings, Controls. |
-| Tap arm mode key | Cycles to the next mode when you release the key. |
+| Tap arm mode key | Cycles to the next mode when you release the key. With **Skip the flashlight when cycling** ticked in [Settings](Install-and-Multiplayer.md#settings), it passes over the flashlight. |
 | Hold arm mode key (`0.25` s or longer) | Opens the radial Tool Wheel around your mouse cursor. Move toward a slice and release to switch directly. |
 | **Shift** + arm mode key | Immediately stows the arm's tool back to bare hand (mode 0) on key press. |
 | Release in center hub | Cancels and keeps your current mode. |
@@ -58,6 +58,7 @@ In vanilla Barotrauma, the right arm is always drawn in front of the body and th
 
 With **Arm in Front** (client-only LuaCs; server needs nothing):
 
+- On by default. Since 1.0.10 you can turn it off for yourself in [Settings](Install-and-Multiplayer.md#settings) (not run in game).
 - Applies to any human wearing any prosthetic in the left or right arm prosthetic slot (this mod's, DLC, vanilla, or other mods').
 - **Facing right:** Swaps left and right arm, forearm, and hand draw depths so the left arm is drawn in front of the body.
 - **Facing left:** Keeps vanilla order so the right arm is drawn in front.

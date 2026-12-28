@@ -45,7 +45,11 @@
 --     (the Subdermal Regenerator and Immuno-Enhancer, the Medic Arm, the Security Arm); its console command
 --     pp_research shows what it sees and changes nothing.
 --
--- Lua/Autorun (STANDARDS.md): runs only while the mod is enabled. CLIENT is true in single player and
+-- Two of them follow the player's own choices on the game's Mod Settings page (Lua/settings.lua, ModConfig.xml,
+-- Config/Settings.xml): the arm in front can be turned off, and a tap of a mode key can pass over the flashlight.
+--
+-- ModConfig.xml lists this file as LuaCs's autorun, so it runs only while the mod is enabled (STANDARDS.md); with
+-- that file LuaCs no longer scans Lua/Autorun by itself. CLIENT is true in single player and
 -- on a multiplayer client, false on a dedicated server; a hosted game is a multiplayer client of its
 -- own server process (MainMenuScreen.cs:1162-1165), so the host gets both columns below.
 --
@@ -71,24 +75,25 @@
 --   mag-lock leg: battery cost       yes            no             yes               server process
 --   leg battery (think)              yes            no             yes               server process
 --   health key shortcut              yes            yes            no                game (client)
+--   settings page, flashlight skip   yes            yes            no                game (client)
 --   research step (think, hooks)     yes            no             yes               server process
 --   pp_armquality command            yes            to the server  yes (admins)      server process
 --   pp_research command              yes            to the server  yes (admins)      server process
 --
--- Order: the fourteen scripts only define functions while they load (core, auto hand, mount, quality, saw, arm
--- light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, leg battery, health key,
--- research step; nothing calls the game). Then the features register: auto hand, the mount, arm quality, saw
--- surgery, the tool wheel, the arm light (after the wheel, whose light provider it registers), the arm battery,
--- the arm in front, the flare launcher, the harness cap, the mag-lock leg, the leg battery, the health key
--- shortcut and the research step, whose installs are wrapped and never raise; then the multiplayer-client
--- return; then the upgrade step's own hooks. Those Hook.Add calls are not wrapped, so they come last: a failure
--- there cannot keep the client-side features from loading, and a joined client reaches the mount, arm quality,
--- the saw, the wheel, the arm light's slice, the arm in front, the harness cap, the mag-lock leg and the health
--- key shortcut before the return (tests/lua/bundle.lua checks both).
+-- Order: the fifteen scripts only define functions while they load (core, settings, auto hand, mount, quality, saw,
+-- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, leg battery, health key, research
+-- step; nothing calls the game). Then the settings are read and the features register: auto hand, the mount, arm
+-- quality, saw surgery, the tool wheel (and the flashlight skip, its cycle filter), the arm light (after the wheel,
+-- whose light provider it registers), the arm battery, the arm in front, the flare launcher, the harness cap, the
+-- mag-lock leg, the leg battery, the health key shortcut and the research step, whose installs are wrapped and never
+-- raise; then the multiplayer-client return; then the upgrade step's own hooks. Those Hook.Add calls are not
+-- wrapped, so they come last: a failure there cannot keep the client-side features from loading, and a joined client
+-- reaches the mount, arm quality, the saw, the wheel, the arm light's slice, the arm in front, the harness cap, the
+-- mag-lock leg and the health key shortcut before the return (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
-ProstheticsPlus.VERSION = "1.0.9"
+ProstheticsPlus.VERSION = "1.0.10"
 
 function ProstheticsPlus.Log(message)
     print("[ProstheticsPlus] " .. message)
@@ -97,6 +102,7 @@ end
 local PAP = ProstheticsPlus
 
 dofile(PAP.Path .. "/Lua/core.lua")
+dofile(PAP.Path .. "/Lua/settings.lua")
 dofile(PAP.Path .. "/Lua/autohand.lua")
 dofile(PAP.Path .. "/Lua/mount.lua")
 dofile(PAP.Path .. "/Lua/quality.lua")
@@ -112,6 +118,10 @@ dofile(PAP.Path .. "/Lua/healthkey.lua")
 dofile(PAP.Path .. "/Lua/research.lua")
 
 PAP.reset_state()
+
+-- The player's settings: client-side (single player or a multiplayer client), before the features that read
+-- them. Its install never raises.
+PAP.Settings.install(CLIENT == true)
 
 -- Auto hand's inventory-move patch is registered on a client too, where those moves are decided (it
 -- acts only in single player for now; see Lua/autohand.lua); its pickup patch and think only where the
@@ -135,6 +145,7 @@ PAP.Saw.install(CLIENT == true)
 -- mod) and wraps every engine call.
 if CLIENT == true then
     dofile(PAP.Path .. "/Lua/armwheel.lua")
+    PAP.Settings.install_filter()
 end
 
 -- The arm light: its think and switch where the game is authoritative (single player, a server
