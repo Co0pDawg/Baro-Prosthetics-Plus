@@ -1,6 +1,18 @@
 # Changelog
 
-## 1.0.9 (not published)
+## 1.0.10 (not published)
+
+For Barotrauma 1.15.41.0. **Not run in game yet.** Asked for by the owner, after Workshop comments on how the arms are drawn and on the flashlight mode.
+
+- **A settings page** in the game's **Settings > Mod Settings > Prosthetics Plus** (needs LuaCs on your own game). Two boxes; a change counts when you press Apply. They change only your own game and are not synced: each player chooses for themselves, and a server has no say.
+  - **Arm in front** (on by default, so nothing changes unless you untick it): off draws every character's arms and held items as the game does without the mod. It can be switched mid-round.
+  - **Skip the flashlight when cycling** (off by default): tapping an arm's mode key passes over the arm's flashlight. The flashlight stays in the arm and on the tool wheel (hold the key), because most arms take their battery only through the held flashlight. Leave it off if your mode key is the mouse wheel, which cannot open the tool wheel.
+- If the page cannot be read, both settings keep their defaults and the console says `settings page unavailable, using the defaults: <reason>` once.
+- **`ModConfig.xml` is new.** With it LuaCs runs the start-up file that the file lists instead of scanning `Lua/Autorun`, so it lists `Lua/Autorun/init.lua`, for clients and servers alike. Without LuaCs nothing reads it.
+- **Version 6 of the shared tool wheel** (`Lua/armwheel.lua`): `ArmWheel.add_cycle_filter(name, filter)` lets a mod pass over a tool when cycling. Nothing else in its contract changes. Version 5 is kept for the tests as `tests/lua/armwheel_v5.lua`, byte for byte.
+- No item, recipe, mode number or saved state changes, so there is no upgrade step and old saves are not touched. TESTING.md rows ST1-ST9.
+
+## 1.0.9 (published 2026-12-25)
 
 For Barotrauma 1.15.41.0. **Not run in game yet.** Asked for by the owner: bots let the battery in their scooter leg run dry.
 

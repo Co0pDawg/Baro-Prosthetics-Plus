@@ -1,7 +1,7 @@
 -- Unit tests for the arm in front (Lua/armdepth.lua): one suite of tests/run_tests.lua, run on a plain Lua
 -- interpreter from the repo root:
 --   lua tests/run_tests.lua            (Lua 5.2+; written to 5.2 semantics like the mod)
--- Loads the real Lua/core.lua and Lua/armdepth.lua (init.lua's wiring is tests/lua/bundle.lua's) against
+-- Loads the real Lua/core.lua, Lua/settings.lua and Lua/armdepth.lua (init.lua's wiring is tests/lua/bundle.lua's) against
 -- stub game globals with the shapes LuaCs/MoonSharp give them, and a stand-in of the game's own depth
 -- writes:
 --   * A character has ID, IsHuman, Removed, Inventory (GetItemInLimbSlot by InvSlotType number) and an
@@ -245,13 +245,20 @@ local function install_stubs()
 end
 
 -- Loads core and the arm in front into a fresh ProstheticsPlus and installs it (`client` defaults to true).
+-- The setting ArmInFront is world.arm_in_front (nil: on).
 local function load_depth(client)
     ProstheticsPlus = { Path = mod_dir, VERSION = "test" }
     function ProstheticsPlus.Log(message) print("[ProstheticsPlus] " .. message) end
-    for _, file in ipairs({ "core.lua", "armdepth.lua" }) do
+    for _, file in ipairs({ "core.lua", "settings.lua", "armdepth.lua" }) do
         assert(loadfile(mod_dir .. "/Lua/" .. file))()
     end
     ProstheticsPlus.reset_state()
+    ProstheticsPlus.Settings.entries = {
+        ArmInFront = setmetatable({}, { __index = function()
+            world.setting_reads = (world.setting_reads or 0) + 1
+            return world.arm_in_front ~= false
+        end }),
+    }
     ProstheticsPlus.ArmDepth.install(client ~= false)
     return ProstheticsPlus.ArmDepth
 end
@@ -744,6 +751,85 @@ local function holding(slots, dir)
     think()
     return c, holdable
 end
+
+test("the setting turned off mid-round gives every wearer the game's order, and on again exchanges", function()
+    install_stubs()
+    local people_list = people(2)
+    local AD = load_depth()
+    local want = {}
+    for i, c in ipairs(people_list) do
+        want[i] = snapshot(c)
+        put_on(c, "Left")
+        c.AnimController.Dir = SWAP
+    end
+    local _, item = new_holdable(people_list[1])
+    local holdable = strict({ Picker = people_list[1], Item = item }, "Holdable")
+    hold(people_list[1], item, "LeftHand")
+    for round = 1, 2 do
+        world.arm_in_front = true
+        think()
+        for i, c in ipairs(people_list) do check_depths("on, round " .. round, c, want[i], true) end
+        eq("on: the held item follows", patched_depth(holdable, "LeftHand"), 1)
+        world.arm_in_front = false
+        think()
+        for i, c in ipairs(people_list) do check_depths("off, round " .. round, c, want[i], false) end
+        eq("off: nobody tracked", next(AD.records), nil)
+        eq("off: the held item is the game's", patched_depth(holdable, "LeftHand"), 0)
+        local writes = world.writes
+        think(5)
+        eq("off: nothing written after", world.writes, writes)
+    end
+    eq("not a failure", AD.enabled, true)
+    eq("no off line", logs_matching("arm depth off"), 0)
+end)
+
+test("the setting is read twice a second, not every frame", function()
+    install_stubs()
+    local c = people(1)[1]
+    load_depth()
+    put_on(c, "Left")
+    c.AnimController.Dir = SWAP
+    local want = snapshot(c)
+    think(1, 0.1)
+    world.arm_in_front = false
+    think(4, 0.1)
+    check_depths("not yet", c, want, true)
+    think(2, 0.1)
+    check_depths("within half a second", c, want, false)
+    world.setting_reads = 0
+    think(20, 0.1)
+    check("while off too", world.setting_reads >= 3 and world.setting_reads <= 5, tostring(world.setting_reads))
+end)
+
+test("off at load: a wearer left exchanged gets the game's order, and nobody is exchanged", function()
+    install_stubs()
+    local c = people(1)[1]
+    local want = snapshot(c)
+    put_on(c, "Left")
+    c.AnimController.Dir = SWAP
+    load_depth()
+    think()
+    check_depths("exchanged by the earlier copy", c, want, true)
+    world.arm_in_front = false
+    load_depth()
+    check_depths("given back at load", c, want, false)
+    think(3)
+    check_depths("still the game's", c, want, false)
+end)
+
+test("a restore that raises while turning off: off with one line", function()
+    install_stubs()
+    local c = people(1)[1]
+    local AD = load_depth()
+    put_on(c, "Left")
+    c.AnimController.Dir = SWAP
+    think()
+    AD.restore = function() error("gone") end
+    world.arm_in_front = false
+    think()
+    eq("off for the session", AD.enabled, false)
+    eq("one line", logs_matching("[ProstheticsPlus] arm depth off: "), 1)
+end)
 
 test("held items: the game's value stands for a holder whose arms are not exchanged", function()
     install_stubs()

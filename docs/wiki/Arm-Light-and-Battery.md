@@ -14,6 +14,7 @@ Every arm in this mod includes **Arm Flashlight** as a built-in mode:
 
 The flashlight starts empty. Switch to flashlight mode and drag a **Battery Cell** (100 charge) or **Fulgurium Battery Cell** (200 charge) onto the held flashlight in your hand slot.
 
+- To cycle past the flashlight, tick **Skip the flashlight when cycling** in [Settings](Install-and-Multiplayer.md#settings) (needs LuaCs, new in 1.0.10, not run in game). It stays on the [Tool Wheel](Tool-Wheel.md), which is how you reach it to change the battery.
 - Directional cone, range 800 (same as a vanilla Flashlight).
 - Drains 0.2 condition per second while held (~500 seconds on a full Battery Cell; ~1000 seconds on a Fulgurium Battery Cell).
 - Without LuaCs nothing lights while the arm is in bare hand mode. With LuaCs the arm itself can glow there (below).

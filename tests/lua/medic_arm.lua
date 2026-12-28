@@ -444,7 +444,7 @@ test("load on a client registers one think and says it is on", function()
     eq("think hooks", hook_count("think"), 2)
     check("named hook", world.hooks.think["ProstheticsPlus.sawThink"] ~= nil)
     check("wheel hook", world.hooks.think["ArmWheel.think"] ~= nil)
-    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.9): "), 1)
+    eq("on line", logs_matching("[ProstheticsPlus] arm saw surgery on (v1.0.10): "), 1)
     -- The weapon mount registers SwappableProsthetic at its install (Lua/mount.lua), and arm quality its
     -- three types (Lua/quality.lua), before the wheel does.
     eq("types registered", table.concat(world.registered, " "),
@@ -985,7 +985,7 @@ local function load_wheel(version)
     local source = file:read("*a")
     file:close()
     if version then
-        local replaced, count = source:gsub("local VERSION = 5\n", "local VERSION = " .. version .. "\n")
+        local replaced, count = source:gsub("local VERSION = 6\n", "local VERSION = " .. version .. "\n")
         assert(count == 1, "VERSION line not found")
         source = replaced
     end
@@ -1011,8 +1011,8 @@ test("the tool wheel loads on a client: patches, think, opened members, on line"
     eq("opened", table.concat(world.accessible, ","), "linkedItems,lastSlotType,RestrictLinkedItemHandSlots,"
         .. "MaxChargeTime,WeaponDamageModifier,linkedItems,requestedMode,IsAnotherItemTakingFireModeInput")
     eq("active", ArmWheel.active, true)
-    eq("version 5", ArmWheel.VERSION, 5)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
+    eq("version 6", ArmWheel.VERSION, 6)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v6): "), 1)
     eq("it names the keys", logs_matching("hold it for a wheel, Shift + the key for the bare hand"), 1)
     eq("no art loaded at start", #world.art_made, 0)
 end)
@@ -1801,13 +1801,13 @@ test("add_light_provider refuses what is not a name and a provider with both fun
     eq("nothing registered", ArmWheel.light_providers.x, nil)
 end)
 
-test("load order: version 2 loaded after version 5 steps aside; the provider stays", function()
+test("load order: version 2 loaded after version 6 steps aside; the provider stays", function()
     local arm = wheel_world()
-    local v5 = ArmWheel
+    local v6 = ArmWheel
     local provider = test_provider(arm, { on = false })
     ArmWheel.add_light_provider("test", provider)
     load_wheel_v2()
-    check("still version 5", ArmWheel == v5 and ArmWheel.VERSION == 5)
+    check("still version 6", ArmWheel == v6 and ArmWheel.VERSION == 6)
     open_wheel("left")
     eq("the provider's slice", labels(), MEDIC_LABELS .. "|Light: off")
     aim(4, 5)
@@ -1815,7 +1815,7 @@ test("load order: version 2 loaded after version 5 steps aside; the provider sta
     eq("toggled", provider.toggles, 1)
 end)
 
-test("load order: version 5 loaded after version 2 replaces it; a provider then works", function()
+test("load order: version 6 loaded after version 2 replaces it; a provider then works", function()
     reset_world()
     CharacterHealth.OpenHealthWindow = nil
     world.prevented = {}
@@ -1825,8 +1825,8 @@ test("load order: version 5 loaded after version 2 replaces it; a provider then 
     eq("version 2 has no providers", v2.add_light_provider, nil)
     world.arm = new_arm("medicarmprosthetic", MEDIC_TOOLS, { lights = true })
     wear(world.player, world.arm, "left")
-    load_mod() -- this mod: version 5 replaces it, then the arm light registers its provider
-    check("replaced", ArmWheel ~= v2 and ArmWheel.VERSION == 5)
+    load_mod() -- this mod: version 6 replaces it, then the arm light registers its provider
+    check("replaced", ArmWheel ~= v2 and ArmWheel.VERSION == 6)
     eq("the old copy is off", v2.active, false)
     check("the arm light's provider registered", ArmWheel.light_providers.ProstheticsPlus ~= nil)
     local provider = test_provider(world.arm, { on = false })
@@ -1861,17 +1861,17 @@ local function load_wheel_v3()
     assert(loadfile(WHEEL_V3_PATH))()
 end
 
-test("load order: version 3 loaded after version 5 steps aside; the providers and Shift stay", function()
+test("load order: version 3 loaded after version 6 steps aside; the providers and Shift stay", function()
     local arm = wheel_world()
-    local v5 = ArmWheel
+    local v6 = ArmWheel
     local patches = {}
     for id, patch in pairs(world.patches) do patches[id] = patch.fn end
     local wheel_think = world.hooks.think["ArmWheel.think"]
     local provider = test_provider(arm, { on = false })
     ArmWheel.add_light_provider("test", provider)
     load_wheel_v3()
-    check("still version 5", ArmWheel == v5 and ArmWheel.VERSION == 5)
-    eq("still active", v5.active, true)
+    check("still version 6", ArmWheel == v6 and ArmWheel.VERSION == 6)
+    eq("still active", v6.active, true)
     for id, fn in pairs(patches) do check("patch " .. id .. " kept", world.patches[id].fn == fn) end
     check("think kept", world.hooks.think["ArmWheel.think"] == wheel_think)
     eq("no second on line", logs_matching("tool wheel on"), 0)
@@ -1889,7 +1889,7 @@ test("load order: version 3 loaded after version 5 steps aside; the providers an
     eq("toggled", provider.toggles, 1)
 end)
 
-test("load order: version 5 loaded after version 3 replaces it; the providers carry over", function()
+test("load order: version 6 loaded after version 3 replaces it; the providers carry over", function()
     reset_world()
     CharacterHealth.OpenHealthWindow = nil
     world.prevented = {}
@@ -1905,14 +1905,14 @@ test("load order: version 5 loaded after version 3 replaces it; the providers ca
     local old_think = world.hooks.think["ArmWheel.think"]
     press("left") -- the old copy holds a press when the new one arrives
     check("the old copy took the press", v3.press ~= nil)
-    load_mod() -- this mod: version 5 replaces it, then the arm light registers its provider
-    check("replaced", ArmWheel ~= v3 and ArmWheel.VERSION == 5)
+    load_mod() -- this mod: version 6 replaces it, then the arm light registers its provider
+    check("replaced", ArmWheel ~= v3 and ArmWheel.VERSION == 6)
     eq("the old copy is off", v3.active, false)
     eq("its press dropped", v3.press, nil)
     check("controls patch replaced", world.patches["ArmWheel.updateLocalControls"].fn ~= old_controls)
     check("draw patch replaced", world.patches["ArmWheel.guiDraw"].fn ~= old_draw)
     check("think replaced", world.hooks.think["ArmWheel.think"] ~= old_think)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v6): "), 1)
     check("the old copy's providers kept", ArmWheel.light_providers == v3.light_providers
         and ArmWheel.light_providers["other-mod"] == provider)
     release("left")
@@ -2113,41 +2113,41 @@ test("version guard: same version does nothing, higher replaces, lower is ignore
     check("same version: same patch", world.patches["ArmWheel.updateLocalControls"].fn == patch)
     eq("same version: nothing registered", #world.registered, registered)
     eq("same version: no second on line", logs_matching("tool wheel on"), 0)
-    load_wheel(6)
+    load_wheel(7)
     check("higher: a new table", ArmWheel ~= first)
-    eq("higher: its version", ArmWheel.VERSION, 6)
+    eq("higher: its version", ArmWheel.VERSION, 7)
     check("higher: replaced the patch", world.patches["ArmWheel.updateLocalControls"].fn ~= patch)
-    eq("higher: on line", logs_matching("[ArmWheel] tool wheel on (v6): "), 1)
+    eq("higher: on line", logs_matching("[ArmWheel] tool wheel on (v7): "), 1)
     eq("higher: the old copy is off", first.active, false)
     check("higher: keeps the light providers", ArmWheel.light_providers == first.light_providers)
     local second = ArmWheel
     load_wheel()
     check("lower: ignored", ArmWheel == second)
-    eq("lower: still 6", ArmWheel.VERSION, 6)
+    eq("lower: still 7", ArmWheel.VERSION, 7)
     tap("left")
     eq("the newer copy works", modes_set(), "1")
 end)
 
-test("a version-1 copy loaded after version 5 steps aside", function()
+test("a version-1 copy loaded after version 6 steps aside", function()
     wheel_world()
-    local v5 = ArmWheel
+    local v6 = ArmWheel
     local patches = {}
     for id, patch in pairs(world.patches) do patches[id] = patch.fn end
     local think = world.hooks.think["ArmWheel.think"]
     load_wheel(1)
-    check("still version 5", ArmWheel == v5 and ArmWheel.VERSION == 5)
+    check("still version 6", ArmWheel == v6 and ArmWheel.VERSION == 6)
     for id, fn in pairs(patches) do check("patch " .. id .. " kept", world.patches[id].fn == fn) end
     check("draw patch kept", world.patches["ArmWheel.guiDraw"].fn == patches["ArmWheel.guiDraw"])
     check("think kept", world.hooks.think["ArmWheel.think"] == think)
     eq("no second on line", logs_matching("tool wheel on"), 0)
     open_wheel("left")
-    eq("version 5 draws its art", #art_draws(ART.ring), 1)
+    eq("version 6 draws its art", #art_draws(ART.ring), 1)
     aim(1, 4)
     release("left")
     eq("and picks", modes_set(), "1")
 end)
 
-test("version 5 loaded after a version-1 copy replaces it cleanly", function()
+test("version 6 loaded after a version-1 copy replaces it cleanly", function()
     reset_world()
     CharacterHealth.OpenHealthWindow = nil
     world.prevented = {}
@@ -2162,13 +2162,13 @@ test("version 5 loaded after a version-1 copy replaces it cleanly", function()
     press("left") -- the old copy holds a press when the new one arrives
     check("the old copy took the press", v1.press ~= nil)
     load_wheel()
-    check("replaced", ArmWheel ~= v1 and ArmWheel.VERSION == 5)
+    check("replaced", ArmWheel ~= v1 and ArmWheel.VERSION == 6)
     eq("the old copy is off", v1.active, false)
     eq("its press dropped", v1.press, nil)
     check("draw patch replaced", world.patches["ArmWheel.guiDraw"].fn ~= old_draw)
     check("controls patch replaced", world.patches["ArmWheel.updateLocalControls"].fn ~= old_controls)
     check("think replaced", world.hooks.think["ArmWheel.think"] ~= old_think)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v6): "), 1)
     release("left")
     open_wheel("left")
     eq("the new copy draws", #art_draws(ART.ring), 1)
@@ -2183,7 +2183,7 @@ test("a newer copy releases the sprites the copy it replaces holds", function()
     release("left")
     eq("nine sprites cached", #world.art_made, 9)
     local old = ArmWheel
-    load_wheel(6)
+    load_wheel(7)
     eq("all nine removed", world.art_removed, 9)
     eq("the old cache is gone", old.art, nil)
     open_wheel("left")
@@ -2995,17 +2995,17 @@ local function load_wheel_v4()
     assert(loadfile(WHEEL_V4_PATH))()
 end
 
-test("load order: version 4 loaded after version 5 steps aside; the providers and mouse buttons stay", function()
+test("load order: version 4 loaded after version 6 steps aside; the providers and mouse buttons stay", function()
     local arm = wheel_world()
-    local v5 = ArmWheel
+    local v6 = ArmWheel
     local patches = {}
     for id, patch in pairs(world.patches) do patches[id] = patch.fn end
     local wheel_think = world.hooks.think["ArmWheel.think"]
     local provider = test_provider(arm, { on = false })
     ArmWheel.add_light_provider("test", provider)
     load_wheel_v4()
-    check("still version 5", ArmWheel == v5 and ArmWheel.VERSION == 5)
-    eq("still active", v5.active, true)
+    check("still version 6", ArmWheel == v6 and ArmWheel.VERSION == 6)
+    eq("still active", v6.active, true)
     for id, fn in pairs(patches) do check("patch " .. id .. " kept", world.patches[id].fn == fn) end
     check("think kept", world.hooks.think["ArmWheel.think"] == wheel_think)
     eq("no second on line", logs_matching("tool wheel on"), 0)
@@ -3022,7 +3022,7 @@ test("load order: version 4 loaded after version 5 steps aside; the providers an
     eq("no mode change", cycles(), 0)
 end)
 
-test("load order: version 5 loaded after version 4 replaces it; the providers carry over", function()
+test("load order: version 6 loaded after version 4 replaces it; the providers carry over", function()
     reset_world()
     CharacterHealth.OpenHealthWindow = nil
     world.prevented = {}
@@ -3044,14 +3044,14 @@ test("load order: version 5 loaded after version 4 replaces it; the providers ca
     eq("version 4: a tap on the release", modes_set(), "1")
     press("left") -- the old copy holds a press when the new one arrives
     check("the old copy took the press", v4.press ~= nil)
-    load_mod() -- this mod: version 5 replaces it, then the arm light registers its provider
-    check("replaced", ArmWheel ~= v4 and ArmWheel.VERSION == 5)
+    load_mod() -- this mod: version 6 replaces it, then the arm light registers its provider
+    check("replaced", ArmWheel ~= v4 and ArmWheel.VERSION == 6)
     eq("the old copy is off", v4.active, false)
     eq("its press dropped", v4.press, nil)
     check("controls patch replaced", world.patches["ArmWheel.updateLocalControls"].fn ~= old_controls)
     check("draw patch replaced", world.patches["ArmWheel.guiDraw"].fn ~= old_draw)
     check("think replaced", world.hooks.think["ArmWheel.think"] ~= old_think)
-    eq("on line", logs_matching("[ArmWheel] tool wheel on (v5): "), 1)
+    eq("on line", logs_matching("[ArmWheel] tool wheel on (v6): "), 1)
     check("the old copy's providers kept", ArmWheel.light_providers == v4.light_providers
         and ArmWheel.light_providers["other-mod"] == provider)
     eq("empty key state", next(ArmWheel.keys), nil)
@@ -3061,7 +3061,7 @@ test("load order: version 5 loaded after version 4 replaces it; the providers ca
     mouse(500, 400)
     mouse_down("left")
     hold(0.3)
-    eq("version 5 opens the wheel on the mouse button", ArmWheel.press and ArmWheel.press.open, true)
+    eq("version 6 opens the wheel on the mouse button", ArmWheel.press and ArmWheel.press.open, true)
     eq("the provider's slice", labels(), MEDIC_LABELS .. "|Light: off")
     aim(4, 5)
     frame()
@@ -3114,6 +3114,186 @@ test("the shared wheel file names no Medic Arm id", function()
     file:close()
     eq("no medicarm", source:find("medicarm", 1, true), nil)
     eq("no medic arm", source:find("medic arm", 1, true), nil)
+end)
+
+-- Cycle filters (version 6) --------------------------------------------------------------------------
+
+-- Passes over the tools whose name is in `names`; counts how often it is asked.
+local function name_filter(names)
+    local filter = { asked = 0 }
+    filter.fn = function(arm, tool, mode)
+        filter.asked = filter.asked + 1
+        check("asked with the arm, its tool and the mode", arm == world.arm and arm.tools[mode] == tool)
+        return names[tool.Name] == true
+    end
+    return filter
+end
+
+test("a cycle filter: a tap passes over the tool, the wheel and request_mode still give it", function()
+    local arm = wheel_world({ tools = { "Gun", "Lamp", "Flare" } })
+    eq("registered", ArmWheel.add_cycle_filter("test", name_filter({ Lamp = true }).fn), true)
+    for _ = 1, 4 do tap("left") end
+    eq("the middle tool passed over", modes_set(), "1,3,0,1")
+    open_wheel("left")
+    eq("the wheel offers it", labels(), "Hand|Gun|Lamp|Flare")
+    aim(2, 4)
+    release("left")
+    eq("picked", arm.component.Mode, 2)
+    tap("left")
+    eq("a tap from it goes on", arm.component.Mode, 3)
+    eq("request_mode takes it", ArmWheel.request_mode(arm, 2), true)
+    eq("vanilla never cycled", #world.vanilla_sets, 0)
+end)
+
+test("a cycle filter: the last tool, two in a row, and every tool", function()
+    wheel_world({ tools = { "Gun", "Knife", "Lamp" } })
+    ArmWheel.add_cycle_filter("test", name_filter({ Lamp = true }).fn)
+    for _ = 1, 3 do tap("left") end
+    eq("last: back to the hand", modes_set(), "1,2,0")
+    wheel_world({ tools = { "Gun", "Knife", "Lamp" } })
+    ArmWheel.cycle_filters = {}
+    ArmWheel.add_cycle_filter("a", name_filter({ Gun = true }).fn)
+    ArmWheel.add_cycle_filter("b", name_filter({ Knife = true }).fn)
+    tap("left")
+    eq("two filters", modes_set(), "3")
+    wheel_world({ tools = { "Lamp" } })
+    ArmWheel.add_cycle_filter("test", name_filter({ Lamp = true }).fn)
+    tap("left")
+    eq("every tool: the hand stays", #world.sets, 0)
+    eq("and vanilla does not cycle", #world.vanilla_sets, 0)
+end)
+
+test("a cycle filter: a mouse button, and a mouse wheel turned slowly and on every step", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        for _, how in ipairs({ mouse_click, scroll }) do
+            local arm = wheel_world({ tools = { "Gun", "Lamp", "Flare" } })
+            world.think_first = order.think_first
+            ArmWheel.add_cycle_filter("test", name_filter({ Lamp = true }).fn)
+            for _ = 1, 4 do
+                how("left")
+                frame()
+                check(o .. "never the lamp", arm.component.Mode ~= 2)
+            end
+            eq(o .. "modes", modes_set(), "1,3,0,1")
+        end
+        local arm = wheel_world({ tools = { "Gun", "Lamp", "Flare" } })
+        world.think_first = order.think_first
+        ArmWheel.add_cycle_filter("test", name_filter({ Lamp = true }).fn)
+        for _ = 1, 9 do
+            world.down[KEYS.left], world.hit[KEYS.left] = true, true
+            frame()
+            check(o .. "turning on: never the lamp", arm.component.Mode ~= 2)
+        end
+        world.down[KEYS.left] = false
+        frame()
+        frame()
+        eq(o .. "nine steps through hand, gun, flare", arm.component.Mode, 0)
+        eq(o .. "one cycle per step", cycles(), 9)
+    end)
+end)
+
+test("a cycle filter that says yes to everything: asked once per tool, never for the hand", function()
+    local arm = wheel_world()
+    local asked = {}
+    ArmWheel.add_cycle_filter("test", function(_, _, mode)
+        asked[#asked + 1] = mode
+        return #asked < 50 -- ends a loop that would never stop
+    end)
+    arm.fields.Mode = 1
+    tap("left")
+    eq("the hand", arm.component.Mode, 0)
+    eq("asked for the tools after it", table.concat(asked, ","), "2,3")
+end)
+
+test("a cycle filter: a mouse wheel turned on while another item takes the keys changes nothing", function()
+    local arm = wheel_world({ tools = { "Gun", "Lamp", "Flare" } })
+    ArmWheel.add_cycle_filter("test", name_filter({ Lamp = true }).fn)
+    arm.fields.Mode = 1
+    world.down[KEYS.left], world.hit[KEYS.left] = true, true
+    frame()
+    world.another_item = true -- a sprayer raised between two steps
+    world.hit[KEYS.left] = true
+    frame()
+    eq("no request", #world.sets, 0)
+    eq("still the gun", arm.component.Mode, 1)
+end)
+
+test("a cycle filter on a multiplayer client: the request skips the tool", function()
+    local arm = wheel_world({ tools = { "Gun", "Lamp", "Flare" }, multiplayer = true })
+    ArmWheel.add_cycle_filter("test", name_filter({ Lamp = true }).fn)
+    arm.fields.Mode = 1
+    tap("left")
+    eq("asked for mode 3", arm.component.requestedMode, 3)
+    eq("one event", #world.events, 1)
+    eq("vanilla sent none", world.vanilla_events, 0)
+end)
+
+test("a cycle filter that raises or answers something else passes over nothing, with one line", function()
+    wheel_world()
+    ArmWheel.add_cycle_filter("bad", function() error("boom") end)
+    ArmWheel.add_cycle_filter("odd", function() return "yes" end)
+    for _ = 1, 4 do tap("left") end
+    eq("every mode", modes_set(), "1,2,3,0")
+    eq("one line", logs_matching("[ArmWheel] cycle filter bad skipped: "), 1)
+    eq("the wheel stays on", ArmWheel.active, true)
+    eq("a name must be a string", ArmWheel.add_cycle_filter(1, function() end), false)
+    eq("a filter must be a function", ArmWheel.add_cycle_filter("x", {}), false)
+    eq("not registered", ArmWheel.cycle_filters.x, nil)
+end)
+
+test("the mod's own setting: the flashlight is passed over only while ticked", function()
+    local arm = wheel_world({ id = "diverarmprosthetic", tools = { "diverarm_sonar", "armflashlight", "diverarm_flarelauncher" } })
+    local skip = { Value = false }
+    ProstheticsPlus.Settings.entries = { SkipFlashlight = skip, ArmInFront = { Value = true } }
+    for _ = 1, 4 do tap("left") end
+    eq("unticked: every mode", modes_set(), "1,2,3,0")
+    skip.Value = true
+    world.sets = {}
+    for _ = 1, 3 do tap("left") end
+    eq("ticked: not the flashlight", modes_set(), "1,3,0")
+    open_wheel("left")
+    aim(2, 4)
+    release("left")
+    eq("the wheel still picks it", arm.component.Mode, 2)
+end)
+
+-- Version 5, byte for byte (tests/lua/armwheel_v5.lua: armwheel.lua at version 5).
+local WHEEL_V5_PATH = mod_dir .. "/../tests/lua/armwheel_v5.lua"
+
+test("load order: version 5 loaded after version 6 steps aside; the filters stay", function()
+    wheel_world()
+    local v6 = ArmWheel
+    local filter = name_filter({ [MEDIC_TOOLS[2]] = true })
+    v6.add_cycle_filter("test", filter.fn)
+    assert(loadfile(WHEEL_V5_PATH))()
+    check("still version 6", ArmWheel == v6 and v6.active == true)
+    for _ = 1, 3 do tap("left") end
+    eq("still filtered", modes_set(), "1,3,0")
+end)
+
+test("load order: version 6 loaded after version 5 replaces it; the providers carry over", function()
+    reset_world()
+    assert(loadfile(WHEEL_V5_PATH))()
+    local v5 = ArmWheel
+    eq("version 5 first", v5.VERSION, 5)
+    local provider = test_provider(new_arm("medicarmprosthetic", MEDIC_TOOLS), { on = false })
+    v5.add_light_provider("other-mod", provider)
+    load_mod()
+    check("replaced", ArmWheel ~= v5 and ArmWheel.VERSION == 6)
+    eq("the old copy is off", v5.active, false)
+    check("the provider kept", ArmWheel.light_providers["other-mod"] == provider)
+    check("the mod's filter registered", ArmWheel.cycle_filters.ProstheticsPlus == ProstheticsPlus.Settings.skips)
+end)
+
+test("a newer copy keeps the filters of the one it replaces", function()
+    wheel_world()
+    local v6 = ArmWheel
+    local filter = name_filter({}).fn
+    v6.add_cycle_filter("test", filter)
+    load_wheel(7)
+    check("replaced", ArmWheel ~= v6 and ArmWheel.VERSION == 7)
+    check("kept", ArmWheel.cycle_filters.test == filter)
 end)
 
 test("the saw still works with the wheel loaded, and the wheel not then", function()

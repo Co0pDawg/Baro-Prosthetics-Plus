@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <infotexts language="English" nowhitespace="false" translatedname="English">
+  <!-- Mod Settings page (LuaCs): <package name with each space encoded as _x0020_>.<setting>.<field>
+       (SettingsFileParserService.cs:79, 101-105); the settings are in Config/Settings.xml. -->
+  <Prosthetics_x0020_Plus.ArmInFront.DisplayName>Arm in front</Prosthetics_x0020_Plus.ArmInFront.DisplayName>
+  <Prosthetics_x0020_Plus.ArmInFront.Tooltip>With an arm prosthetic worn, your left arm is drawn in front of the body when you face right, and your right arm when you face left. Off: arms are drawn as in the game without the mod. Only changes what you see.</Prosthetics_x0020_Plus.ArmInFront.Tooltip>
+  <Prosthetics_x0020_Plus.ArmInFront.DisplayCategory>Look</Prosthetics_x0020_Plus.ArmInFront.DisplayCategory>
+  <Prosthetics_x0020_Plus.SkipFlashlight.DisplayName>Skip the flashlight when cycling</Prosthetics_x0020_Plus.SkipFlashlight.DisplayName>
+  <Prosthetics_x0020_Plus.SkipFlashlight.Tooltip>Tapping an arm's mode key passes over the arm's flashlight. Hold the key to pick the flashlight from the wheel, for example to change its battery. Leave this off if your mode key is the mouse wheel: a scroll cannot open the wheel, so you could not reach the flashlight.</Prosthetics_x0020_Plus.SkipFlashlight.Tooltip>
+  <Prosthetics_x0020_Plus.SkipFlashlight.DisplayCategory>Controls</Prosthetics_x0020_Plus.SkipFlashlight.DisplayCategory>
   <entityname.utilityarm_plasmacutter>Utility Arm (Plasma Cutter)</entityname.utilityarm_plasmacutter>
   <entitydescription.utilityarm_plasmacutter>The built-in plasma cutter of a utility arm prosthetic.</entitydescription.utilityarm_plasmacutter>
   <entityname.utilityarm_crowbar>Utility Arm (Crowbar)</entityname.utilityarm_crowbar>

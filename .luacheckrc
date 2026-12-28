@@ -9,6 +9,7 @@ local luacs_globals = {
     "Hook", "Game", "CLIENT", "SERVER", "LuaUserData", "Item", "ItemPrefab", "Entity", "InvSlotType", "Character",
     "CharacterHealth", "PlayerInput", "Inventory", "GUI", "InputType", "Networking", "TextManager", "Vector2",
     "Color", "SpriteEffects", "DeliveryMethod", "LimbType", "Submarine", "Physics",
+    "ConfigService", "ContentPackageManager", "SettingBase",
 }
 
 -- ProstheticsPlus is the mod's one global table (STANDARDS.md: one global named after the mod).
