@@ -46,12 +46,17 @@ class SettingsPageTest(unittest.TestCase):
         """Lua/settings.lua falls back to the same values the page starts with."""
         assert self.settings.tag == "Configuration"
         rows = self.settings.findall("Settings/Setting")
-        assert all(row.get("Type") == "bool" for row in rows)
-        page = {row.get("Name"): row.get("Value") for row in rows}
+        keys = {row.get("Name"): row.get("Value") for row in rows if row.get("Type") == "control"}
+        page = {row.get("Name"): row.get("Value") for row in rows if row.get("Type") == "bool"}
+        assert len(keys) + len(page) == len(rows)
         found = DEFAULTS.search((PACKAGE / "Lua" / "settings.lua").read_text(encoding="utf-8"))
         assert found is not None
         script = dict(pair.split(" = ") for pair in found.group(1).split(", "))
-        assert page == script == {"ArmInFront": "true", "SkipFlashlight": "false"}
+        want = {"ArmInFront": "true", "SkipFlashlight": "false", "ArmWarnings": "true"}
+        assert page == script == want
+        assert keys == {"ArmCheckKey": "F9"}
+        source = (PACKAGE / "Lua" / "settings.lua").read_text(encoding="utf-8")
+        assert 'S.KEY_NAME, S.KEY_DEFAULT = "ArmCheckKey", "F9"' in source
 
     def test_every_setting_has_its_texts(self) -> None:
         """The keys are the package name with encoded spaces, the setting and the field."""

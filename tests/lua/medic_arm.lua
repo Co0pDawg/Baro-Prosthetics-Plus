@@ -333,6 +333,8 @@ end
 local function load_mod()
     local chunk = assert(loadfile(init_path))
     chunk(mod_dir)
+    -- The arm check reads slots these stand-ins do not have; its tests are tests/lua/arm_check.lua.
+    ProstheticsPlus.ArmCheckUI.enabled = false
 end
 
 local function think(times)
@@ -376,6 +378,9 @@ local UTILITY_PART = {
     ["ProstheticsPlus.mountListBefore"] = true, ["ProstheticsPlus.mountListAfter"] = true,
     ["ProstheticsPlus.mountSlots"] = true, ["ProstheticsPlus.mountSlotPlace"] = true,
     ["ProstheticsPlus.mountFindGuard"] = true, ["ProstheticsPlus.mountFindOrder"] = true,
+    ["ProstheticsPlus.armCheckThink"] = true, ["ProstheticsPlus.armCheckRoundEnd"] = true,
+    ["ProstheticsPlus.armCheckStop"] = true, ["ProstheticsPlus.armCheckDraw"] = true,
+    ["ProstheticsPlus.armCheckEscape"] = true,
     ["ProstheticsPlus.armDepthThink"] = true, ["ProstheticsPlus.armDepthRoundStart"] = true,
     ["ProstheticsPlus.armDepthRoundEnd"] = true, ["ProstheticsPlus.armDepthStop"] = true,
     ["ProstheticsPlus.armDepthHeld"] = true,

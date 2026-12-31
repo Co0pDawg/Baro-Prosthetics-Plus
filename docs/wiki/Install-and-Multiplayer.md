@@ -63,8 +63,10 @@ Requires LuaCs on your own game. New in 1.0.10, not run in game. Open **Settings
 |---|---|---|
 | Arm in front | On | With an arm prosthetic worn, the left arm is drawn in front when facing right and the right arm when facing left ([Arm in Front](Tool-Wheel.md#arm-in-front)). Off: arms are drawn as in the game without the mod |
 | Skip the flashlight when cycling | Off | Tapping an arm's mode key passes over the flashlight. Hold the key to pick it from the [Tool Wheel](Tool-Wheel.md), for example to change the arm's battery. Leave it off if your mode key is the mouse wheel: a scroll cannot open the Tool Wheel, so you could not reach the flashlight |
+| Arm check key | F9 | Opens and closes the [arm check window](Arm-Light-and-Battery.md#arm-check-window) |
+| Warn about my arms | On | A message on screen when an arm holds more than one battery, or a welding tool or plasma cutter holds the wrong tank |
 
-Both change only your own game. They are saved on your computer and not sent to the server, so each player chooses for themselves.
+They change only your own game. They are saved on your computer and not sent to the server, so each player chooses for themselves.
 If the page cannot be read, the defaults are used and the console says `settings page unavailable`.
 
 ### Console command: `pp_armquality`
@@ -109,6 +111,7 @@ Multiplayer has not been played in game yet. The table below reflects how the mo
 | Harness cap | Yes | Yes | Every machine applies the 95% cap locally from worn items |
 | Mag-Lock leg hold | Yes | Yes | The impact patch runs on every machine, so a joined player's game does not show a throw the server skipped; only the server charges the battery cell, and the game syncs the charge |
 | Bots' leg batteries | Yes | No | Server moves the cells; the game syncs them |
+| Arm check window and warnings (1.0.10) | For the buttons | Yes | The window asks; the server checks the arm and the item are yours and moves it |
 | `pp_armquality` command | Yes | No (needs permission) | Runs on the server; clients see the change from the next round or load |
 | Research step and `pp_research` | Yes | No | Server starts the event, which unlocks the recipes, and the game sends them to the clients; the command needs permission like `pp_armquality` |
 

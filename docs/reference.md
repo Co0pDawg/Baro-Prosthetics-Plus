@@ -531,12 +531,27 @@ Needs LuaCs on your own game (see [Requirements](#requirements)). It works for e
 
 ## Settings
 
-Needs LuaCs on your own game (see [Requirements](#requirements)). New in 1.0.10; not run in game. The game's **Settings > Mod Settings** page has two boxes for Prosthetics Plus. A change counts when you press Apply, also mid-round.
+Needs LuaCs on your own game (see [Requirements](#requirements)). New in 1.0.10; not run in game. The game's **Settings > Mod Settings** page has a key and three boxes for Prosthetics Plus. A change counts when you press Apply, also mid-round.
 
 - **Arm in front** (on by default): the [arm in front](#arm-in-front) drawing. Off: within half a second every character's arms and held items are drawn as the game draws them.
 - **Skip the flashlight when cycling** (off by default): tapping an arm's mode key goes from the tool before the flashlight to the one after it, or to the bare hand. The flashlight stays in the arm, with its mode number and its battery, and on the [tool wheel](#tool-wheel): on most arms the battery goes in only through the held flashlight. Leave it off if your mode key is the mouse wheel: a scroll cannot open the tool wheel, so you could not reach the flashlight. When the wheel is off or stays out of the way (for example with the health window open), the keys cycle through every mode as in the game, the flashlight too.
+- **Arm check key** (F9) and **Warn about my arms** (on by default): the [arm check](#arm-check) window's key and its on-screen warnings.
 - **Per player:** saved on your own computer, never sent; a server has no page and no say.
-- **Console:** at load, `[ProstheticsPlus] settings page on`. If the page cannot be read, `[ProstheticsPlus] settings page unavailable, using the defaults: <reason>` once, and both settings keep their defaults.
+- **Console:** at load, `[ProstheticsPlus] settings page on`. If the page cannot be read, `[ProstheticsPlus] settings page unavailable, using the defaults: <reason>` once, and every box keeps its default. If only the key cannot be read, `arm check key setting unavailable, using F9: <reason>`.
+
+## Arm check
+
+Needs LuaCs on your own game, and in multiplayer on the server too for the buttons (see [Requirements](#requirements)). New in 1.0.10; not run in game. **F9** (change it in the [settings](#settings)) or the console command `pp_armcheck` opens and closes a window with one column per arm of this mod you wear.
+
+- **Arm battery:** the arm's one cell, its charge and the tool it is in now ([one battery per arm](wiki/Arm-Light-and-Battery.md)).
+- **Tanks:** the welding tool, plasma cutter, flamer, steam cannon and propulsor each show their own tank.
+- **Everything else** (harpoons, syringes, medicine, flares, HMG ammo, phosphorus, a mounted weapon) is listed without buttons.
+- **Swap / Load:** lists what you carry that is right for that tool, fullest first, from your inventory, your hands and the storage items you carry (toolbelt, backpack, toolbox). Not from a diving suit, a mask or another tool, and nothing empty. The old tank or cell goes to your inventory or bag.
+- **Take out:** puts it in your inventory, else in a storage item you carry. With no room nothing moves, and the window says so.
+- **Warnings:** a banner in the window, and one message on screen when it happens. *More than one battery in an arm*: **Keep the fullest** keeps the cell with the most charge and puts the others away. A second cell usually comes from a save made before 1.0.4 or from one you put in yourself. *Wrong tank*: the welding tool and the plasma cutter accept both kinds of tank and explode on the wrong one.
+- **It closes** with the key, its X or Escape, when you take the arms off, when you die or change character, and at round end. Nothing is paused.
+- **Multiplayer:** the window only asks; the server checks that the arm and the item are yours, moves it and answers. Without LuaCs and this version on the server the window still shows everything, and a button says `The server didn't answer`.
+- **Console:** at load, `[ProstheticsPlus] arm check on: ...`. A failure logs `[ProstheticsPlus] arm check window off: <reason>` once.
 
 ## Arm in front
 

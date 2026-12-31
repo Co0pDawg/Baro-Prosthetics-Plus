@@ -80,6 +80,18 @@ Flashlight mode and tool lights always drain 0.2 per second at every quality lev
 | Excellent (2) | 70% | 8.75 | 0.70 | 5.81 | 0.2 |
 | Masterwork (3) | 50% | 6.25 | 0.50 | 4.15 | 0.2 |
 
+## Arm check window
+
+Needs LuaCs (in multiplayer, on the server too for the buttons). New in 1.0.10, not run in game.
+
+Press **F9**, or type `pp_armcheck` in the console, to see what is in each arm you wear: its battery, the tank in each tool that burns one, and the ammo or medicine in the others. Change the key in [Settings](Install-and-Multiplayer.md#settings).
+
+- **Swap** or **Load** lists the batteries or tanks you carry that are right for that tool; **Use** puts one in, and the old one goes to your inventory or bag.
+- **Take out** puts it in your inventory or bag. With no room, nothing moves.
+- **More than one battery in an arm:** the window and a message on screen say so. **Keep the fullest** puts the others in your inventory.
+- **Wrong tank:** a welding tool with an oxygen tank, or a plasma cutter with a welding fuel tank, explodes when used. The window and a message on screen say so.
+- Ammo, medicine, flares and a mounted weapon are only listed.
+
 ## Compared with vanilla
 
 | Stat | Vanilla or DLC | This mod | Why |
@@ -95,4 +107,4 @@ Flashlight mode and tool lights always drain 0.2 per second at every quality lev
 - The game recalculates moving-light shadows every frame only for the vanilla flashlight item, so shadows from Arm Flashlight and tool beams may update slightly less often while moving.
 - Earlier tool beams were run once in single player (which led to changing swinging and hanging tools to glows). Flashlight mode, tool glows, battery drain, one battery per arm, quality battery savings, and multiplayer syncing have not been tested in game.
 
-Source: ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Lua/armcheck.lua, ProstheticsPlus/Lua/armcheckui.lua, ProstheticsPlus/Texts/English.xml

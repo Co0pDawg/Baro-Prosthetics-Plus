@@ -1,5 +1,5 @@
 -- Tests for the bundle's start-up file (Lua/Autorun/init.lua): one suite of tests/run_tests.lua.
--- It loads the real init.lua, with all fifteen features, in each game mode against stubs that let every
+-- It loads the real init.lua, with all sixteen features, in each game mode against stubs that let every
 -- feature register, and checks which hooks and patches each mode gets (the matrix in init.lua's
 -- header). A hosted game is two of these: its own game is a multiplayer client, its server process a
 -- dedicated server. The stubs only record:
@@ -118,7 +118,8 @@ local MAGLOCK_PATCH = "ProstheticsPlus.maglockImpact,"
 -- What each mode registers (init.lua's matrix), by event and identifier.
 local WANT = {
     ["single player"] = {
-        think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
+        think = "ArmWheel.think,ProstheticsPlus.armCheckThink,"
+            .. "ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.autoHandThink,"
             .. "ProstheticsPlus.batteryThink,ProstheticsPlus.chestThink,ProstheticsPlus.flareThink,"
             .. "ProstheticsPlus.healthKeyThink,ProstheticsPlus.legBatteryThink,ProstheticsPlus.mountThink,ProstheticsPlus.qualityThink,"
             .. "ProstheticsPlus.researchThink,ProstheticsPlus.sawThink,ProstheticsPlus.think",
@@ -128,11 +129,13 @@ local WANT = {
             .. "ProstheticsPlus.batteryRoundStart,ProstheticsPlus.chestRoundStart,ProstheticsPlus.flareRoundStart,"
             .. "ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart,ProstheticsPlus.researchRoundStart,"
             .. "ProstheticsPlus.roundStart",
-        roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,"
+        roundEnd = "ProstheticsPlus.armCheckRoundEnd,"
+            .. "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.autoHandRoundEnd,"
             .. "ProstheticsPlus.batteryRoundEnd,ProstheticsPlus.chestRoundEnd,ProstheticsPlus.flareRoundEnd,"
             .. "ProstheticsPlus.qualityRoundEnd,ProstheticsPlus.researchRoundEnd,ProstheticsPlus.roundEnd",
-        stop = "ProstheticsPlus.armDepthStop,ProstheticsPlus.chestStop",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld," .. BATTERY_PATCHES
+        stop = "ProstheticsPlus.armCheckStop,ProstheticsPlus.armDepthStop,ProstheticsPlus.chestStop",
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armCheckDraw,ProstheticsPlus.armCheckEscape,"
+            .. "ProstheticsPlus.armDepthHeld," .. BATTERY_PATCHES
             .. CHEST_PATCHES .. "ProstheticsPlus.freeHands," .. MAGLOCK_PATCH
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountContained,ProstheticsPlus.mountFindGuard,"
             .. "ProstheticsPlus.mountFindOrder,ProstheticsPlus.mountRemoved,"
@@ -140,27 +143,30 @@ local WANT = {
             .. "ProstheticsPlus.mountSlotPlace,ProstheticsPlus.mountSlots,ProstheticsPlus.picked,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",
         receives = "",
-        commands = "pp_armquality,pp_research",
+        commands = "pp_armcheck,pp_armquality,pp_research",
         client_commands = "",
         wheel_active = true,
         light_provider = true,
     },
     ["joined client (and a host's own game)"] = {
-        think = "ArmWheel.think,ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.chestThink,"
+        think = "ArmWheel.think,ProstheticsPlus.armCheckThink,"
+            .. "ProstheticsPlus.armDepthThink,ProstheticsPlus.armLightThink,ProstheticsPlus.chestThink,"
             .. "ProstheticsPlus.healthKeyThink,ProstheticsPlus.qualityThink,ProstheticsPlus.sawThink",
         ["item.created"] = "ProstheticsPlus.mountItemCreated,ProstheticsPlus.qualityItemCreated",
         roundStart = "ProstheticsPlus.armDepthRoundStart,ProstheticsPlus.armLightRoundStart,ProstheticsPlus.chestRoundStart,"
             .. "ProstheticsPlus.mountRoundStart,ProstheticsPlus.qualityRoundStart",
-        roundEnd = "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.chestRoundEnd,"
+        roundEnd = "ProstheticsPlus.armCheckRoundEnd,"
+            .. "ProstheticsPlus.armDepthRoundEnd,ProstheticsPlus.armLightRoundEnd,ProstheticsPlus.chestRoundEnd,"
             .. "ProstheticsPlus.qualityRoundEnd",
-        stop = "ProstheticsPlus.armDepthStop,ProstheticsPlus.chestStop",
-        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armDepthHeld," .. CHEST_PATCHES
+        stop = "ProstheticsPlus.armCheckStop,ProstheticsPlus.armDepthStop,ProstheticsPlus.chestStop",
+        patches = "ArmWheel.guiDraw,ArmWheel.updateLocalControls,ProstheticsPlus.armCheckDraw,ProstheticsPlus.armCheckEscape,"
+            .. "ProstheticsPlus.armDepthHeld," .. CHEST_PATCHES
             .. "ProstheticsPlus.freeHands," .. MAGLOCK_PATCH
             .. "ProstheticsPlus.mountCanPut,ProstheticsPlus.mountListAfter,ProstheticsPlus.mountListBefore,"
             .. "ProstheticsPlus.mountSellable,ProstheticsPlus.mountSlotPlace,ProstheticsPlus.mountSlots,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. ",ProstheticsPlus.takeItem",
-        receives = "ProstheticsPlus.armLight.state",
-        commands = "",
+        receives = "ProstheticsPlus.armCheck.done,ProstheticsPlus.armLight.state",
+        commands = "pp_armcheck",
         client_commands = "",
         wheel_active = true,
         light_provider = true,
@@ -185,7 +191,7 @@ local WANT = {
             .. "ProstheticsPlus.mountRemoved,ProstheticsPlus.mountSellable,"
             .. "ProstheticsPlus.mountSetModeAfter,ProstheticsPlus.mountSetModeBefore,ProstheticsPlus.picked,ProstheticsPlus.putItem"
             .. QUALITY_PATCHES .. QUALITY_USE .. ",ProstheticsPlus.takeItem",
-        receives = "ProstheticsPlus.armLight.set",
+        receives = "ProstheticsPlus.armCheck.do,ProstheticsPlus.armLight.set",
         commands = "pp_armquality,pp_research",
         client_commands = "pp_armquality,pp_research",
         wheel_active = nil,
@@ -207,7 +213,7 @@ local function settings_page(arm_in_front, skip_flashlight)
             return { Name = "Prosthetics Plus" }
         end
     end })
-    local values = { ArmInFront = arm_in_front, SkipFlashlight = skip_flashlight }
+    local values = { ArmInFront = arm_in_front, SkipFlashlight = skip_flashlight, ArmWarnings = true }
     ConfigService = { TryGetConfig = function(_, _, name) return true, { Value = values[name] } end }
 end
 local function test(name, fn) tests[#tests + 1] = { name = name, fn = fn } end
@@ -261,6 +267,9 @@ for _, mode in ipairs(MODES) do
         eq("one version", ProstheticsPlus.VERSION, "1.0.10")
         check("saw line", logged(mode.client and "[ProstheticsPlus] arm saw surgery on (v1.0.10)"
             or "[ProstheticsPlus] arm saw surgery is client-side"))
+        eq("the arm check window: on a client only", ProstheticsPlus.ArmCheckUI.enabled, mode.client)
+        check("its on line on a client only", logged("[ProstheticsPlus] arm check on") == mode.client)
+        check("no arm check off line", not logged("arm check window off"))
         eq("the health key shortcut: on a client only", ProstheticsPlus.HealthKey.enabled, mode.client or nil)
         check("its line", logged(mode.client and "[ProstheticsPlus] health key shortcut on (v1.0.10)"
             or "[ProstheticsPlus] health key shortcut is client-side"))

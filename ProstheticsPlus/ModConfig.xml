@@ -5,7 +5,7 @@
      no Target, so it runs on a client, in single player and on a dedicated server as before; without this line every
      Lua feature of the mod is off (tests/test_settings.py pins it). LuaCs calls it with the package folder
      (LuaScriptManagementService.cs:572-581), as the scan did. The other Lua files are loaded by init.lua with dofile.
-     The settings page is client only: both settings change only what a player's own game does. -->
+     The settings page is client only: the settings change only what a player's own game does. -->
 <ModConfig>
   <Lua File="%ModDir%/Lua/Autorun/init.lua" IsAutorun="true" />
   <Config File="%ModDir%/Config/Settings.xml" Target="Client" />

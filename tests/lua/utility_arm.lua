@@ -1085,6 +1085,7 @@ local MOUNT_PATCHES = {
     ["ProstheticsPlus.mountSlotPlace"] = true,
     ["ProstheticsPlus.mountFindGuard"] = true, ["ProstheticsPlus.mountFindOrder"] = true,
     ["ProstheticsPlus.armDepthHeld"] = true,
+    ["ProstheticsPlus.armCheckDraw"] = true, ["ProstheticsPlus.armCheckEscape"] = true,
     ["ProstheticsPlus.qualityCanPut"] = true, ["ProstheticsPlus.qualitySellable"] = true,
     ["ProstheticsPlus.qualityContained"] = true, ["ProstheticsPlus.qualityRemoved"] = true,
     ["ProstheticsPlus.qualitySaveAndQuit"] = true, ["ProstheticsPlus.qualityUse"] = true,
@@ -1095,6 +1096,7 @@ local MOUNT_PATCHES = {
 }
 -- The arm in front's client hooks (Lua/armdepth.lua), left out of the counts below.
 local DEPTH_HOOKS = {
+    ["ProstheticsPlus.armCheckThink"] = true, ["ProstheticsPlus.armCheckRoundEnd"] = true,
     ["ProstheticsPlus.armDepthThink"] = true, ["ProstheticsPlus.armDepthRoundStart"] = true,
     ["ProstheticsPlus.armDepthRoundEnd"] = true, ["ProstheticsPlus.armDepthStop"] = true,
 }

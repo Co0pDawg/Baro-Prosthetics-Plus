@@ -1,0 +1,373 @@
+-- Prosthetics Plus arm check: what each worn arm of the package holds (its tools, their tanks, the arm's battery),
+-- what is wrong with it, and the moves the arm check window asks for (swap, take out, back to one battery). Loaded by
+-- Lua/Autorun/init.lua after Lua/battery.lua (it uses UAP.SIDES, UAP.hand_item, UAP.read_list, UAP.is_round_running,
+-- AutoHand.tools_of / is_arm_tool and Battery.TOOLS / FLASHLIGHT); its state is ProstheticsPlus.ArmCheck. The window
+-- itself is Lua/armcheckui.lua. Not run in game.
+--
+-- The arms' containers are locked (Items/*.xml), so the game's own inventory never shows a stowed tool's tank or cell;
+-- only the tool in hand can be loaded by dragging.
+--
+--   * Reading (every process, public members only): C.read(character) lists the worn arms with their tools in mode
+--     order. C.FUELS are the tools that burn a tank, with the tank that is right for each: the welding tool and the
+--     plasma cutter accept both kinds (tools.xml, Containable weldingtoolfuel,oxygensource) and explode on the wrong
+--     one. The battery tools are the flashlight and Battery.TOOLS (the baton, the sonar); an arm is meant to hold one
+--     cell, which Lua/battery.lua moves to the tool in use. Everything else (harpoons, syringes, medicine, flares, HMG
+--     ammo, phosphorus, a mounted weapon) is listed and never moved.
+--   * Spares: what the character carries loose or in a hand, or inside a storage item it carries (tag
+--     mobilecontainer: a toolbelt, backpack or toolbox). Never from a diving suit, a mask or another tool. Only the right
+--     tank, and nothing empty.
+--   * Moves (single player and a server process): the game's own puts, with their network events, so it syncs them. A
+--     spare alone in its slot trades places with the old item (Inventory.TrySwapping, Inventory.cs:785); one from a
+--     stack goes in after the old item was put away. That swap can drop an oxygen tank on the floor when the spare's
+--     slot does not take it (Inventory.cs:901, allowdroppingonswap), so the slot is asked first. With no room nothing
+--     moves. No item is spawned, dropped or deleted. The puts into items name no user, as Lua/battery.lua's do.
+--   * Multiplayer: a client sends what it wants (C.NET_DO: the move and the IDs of the arm, the tool and the item) and
+--     moves nothing. The server looks for all three only on the sender's own character, checks everything again and
+--     answers with a result (C.NET_DONE). A bad message never turns anything off.
+
+local UAP = ProstheticsPlus
+local C = UAP.ArmCheck or {}
+UAP.ArmCheck = C
+
+C.FUELS = {
+    utilityarm_weldingtool = "weldingtoolfuel",
+    utilityarm_plasmacutter = "oxygensource",
+    flamerarm_flamer = "weldingtoolfuel",
+    steamcannonarm_cannon = "weldingtoolfuel",
+    prosthetic_propulsionarm_propulsionitem = "incendiumfueltank", -- an identifier, not a tag
+}
+C.CELL_TAG = "mobilebattery"
+C.STORAGE_TAG = "mobilecontainer"
+C.NET_DO = "ProstheticsPlus.armCheck.do"
+C.NET_DONE = "ProstheticsPlus.armCheck.done"
+C.SWAP, C.TAKE, C.TIDY = 1, 2, 3
+C.OK, C.NO_ROOM, C.CHANGED, C.REFUSED = 0, 1, 2, 3
+
+local function log_once(err)
+    if C.logged then return end
+    C.logged = true
+    UAP.Log("arm check: " .. tostring(err))
+end
+
+-- Reading the world -----------------------------------------------------------------------------------
+
+function C.percent(item)
+    return math.floor((tonumber(item.ConditionPercentage) or 0) + 0.5)
+end
+
+local function charge_of(item)
+    return tonumber(item.Condition) or 0
+end
+
+-- True when `item` is what a tool wants: by tag or by identifier.
+local function is_right(item, want)
+    return item.HasTag(want) == true or UAP.identifier_of(item) == want
+end
+
+-- What each occupied slot of a tool holds: { item, count }, in slot order. `slot` is 0-based.
+local function contents_of(tool)
+    local out = {}
+    local inventory = tool.OwnInventory
+    if inventory == nil then return out end
+    for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
+        local item = inventory.GetItemAt(i)
+        if item ~= nil then
+            local stack = UAP.read_list(inventory.GetItemsAt(i))
+            out[#out + 1] = { item = item, count = stack and #stack or 1, slot = i }
+        end
+    end
+    return out
+end
+
+local function read_tool(item, mode, held)
+    local identifier = UAP.identifier_of(item)
+    local entry = { item = item, id = item.ID, identifier = identifier, mode = mode, held = held,
+        contents = contents_of(item) }
+    if C.FUELS[identifier] ~= nil then
+        entry.kind, entry.want = "fuel", C.FUELS[identifier]
+    elseif identifier == UAP.Battery.FLASHLIGHT or UAP.Battery.TOOLS[identifier] then
+        entry.kind, entry.want = "battery", C.CELL_TAG
+    end
+    local first = entry.contents[1]
+    if entry.kind ~= nil and first ~= nil then
+        entry.loaded = first.item
+        entry.wrong = not is_right(first.item, entry.want)
+    end
+    return entry
+end
+
+-- The tool an arm's cell belongs in now: its battery tool in hand, else its flashlight. Nil on an arm without one.
+local function home_of(tools)
+    local flashlight = nil
+    for _, tool in ipairs(tools) do
+        if tool.kind == "battery" then
+            if tool.identifier == UAP.Battery.FLASHLIGHT then
+                flashlight = tool
+            elseif tool.held then
+                return tool
+            end
+        end
+    end
+    return flashlight
+end
+
+local function read_arm(arm, side)
+    local found, mounted = {}, nil
+    local inventory = arm.OwnInventory
+    if inventory ~= nil then
+        for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
+            local item = inventory.GetItemAt(i)
+            if item ~= nil then
+                if UAP.AutoHand.is_own_tool(arm, item) then
+                    found[UAP.identifier_of(item)] = { item = item, held = false }
+                else
+                    mounted = { item = item, held = false }
+                end
+            end
+        end
+    end
+    local held = UAP.hand_item(arm)
+    if held ~= nil then
+        if UAP.AutoHand.is_own_tool(arm, held) then
+            found[UAP.identifier_of(held)] = { item = held, held = true }
+        elseif UAP.AutoHand.is_arm_tool(arm, held) then
+            mounted = { item = held, held = true }
+        end
+    end
+    local out = { item = arm, id = arm.ID, identifier = UAP.identifier_of(arm), side = side, tools = {}, cells = {} }
+    for mode, identifier in ipairs(UAP.AutoHand.tools_of(arm)) do
+        local entry = found[identifier]
+        if entry ~= nil then out.tools[#out.tools + 1] = read_tool(entry.item, mode, entry.held) end
+    end
+    if mounted ~= nil then
+        local entry = read_tool(mounted.item, nil, mounted.held)
+        entry.mounted, entry.kind = true, nil
+        out.tools[#out.tools + 1] = entry
+    end
+    out.home = home_of(out.tools)
+    for _, tool in ipairs(out.tools) do
+        if tool.kind == "battery" and tool.loaded ~= nil then
+            if tool == out.home then
+                table.insert(out.cells, 1, tool)
+            else
+                out.cells[#out.cells + 1] = tool
+            end
+        end
+    end
+    -- Where the battery row looks: the tool that holds the arm's cell, else the one a new cell goes into.
+    out.battery = out.cells[1] or out.home
+    return out
+end
+
+-- The package's arms `character` wears, left first.
+function C.read(character)
+    local out = {}
+    local inventory = character ~= nil and character.Inventory or nil
+    if inventory == nil then return out end
+    for _, side in ipairs(UAP.SIDES) do
+        local arm = inventory.GetItemInLimbSlot(InvSlotType[side.prosthetic])
+        if arm ~= nil and UAP.AutoHand.tools_of(arm) ~= nil then
+            out[#out + 1] = read_arm(arm, side.hand == "LeftHand" and "left" or "right")
+        end
+    end
+    return out
+end
+
+local function by_id(list, id)
+    for _, entry in ipairs(list) do
+        if entry.id == id then return entry end
+    end
+    return nil
+end
+
+-- The storage items the character carries, once each.
+local function storages_of(inventory)
+    local out, seen = {}, {}
+    for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
+        local item = inventory.GetItemAt(i)
+        if item ~= nil and not seen[item.ID] and item.HasTag(C.STORAGE_TAG) == true then
+            seen[item.ID] = true
+            local own = item.OwnInventory
+            if own ~= nil and own.Locked ~= true then out[#out + 1] = { item = item, inventory = own } end
+        end
+    end
+    return out
+end
+
+-- The spares the character carries for `tool`, most charge first: { item, id, count, storage, index }, `storage` nil for
+-- one on the character itself. A stack is one entry.
+function C.spares(character, tool)
+    local out, seen = {}, {}
+    local target = tool.item.OwnInventory
+    if target == nil or tool.want == nil then return out end
+    local function look(inventory, storage)
+        for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
+            local item = inventory.GetItemAt(i)
+            if item ~= nil and not seen[item.ID] and item.Removed ~= true and is_right(item, tool.want)
+                and charge_of(item) > 0 and target.Container.CanBeContained(item, 0) == true then
+                seen[item.ID] = true
+                local stack = UAP.read_list(inventory.GetItemsAt(i))
+                out[#out + 1] = { item = item, id = item.ID, count = stack and #stack or 0, storage = storage, index = i }
+            end
+        end
+    end
+    look(character.Inventory, nil)
+    for _, storage in ipairs(storages_of(character.Inventory)) do look(storage.inventory, storage) end
+    table.sort(out, function(a, b)
+        local charge_a, charge_b = charge_of(a.item), charge_of(b.item)
+        if charge_a ~= charge_b then return charge_a > charge_b end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- What is wrong with an arm: { key, kind = "cells" | "tank", tool }, the key naming the occurrence.
+function C.problems(arm)
+    local out = {}
+    if #arm.cells > 1 then out[1] = { key = "cells:" .. arm.id, kind = "cells" } end
+    for _, tool in ipairs(arm.tools) do
+        if tool.kind == "fuel" and tool.wrong then
+            out[#out + 1] = { key = "tank:" .. tool.id .. ":" .. tool.loaded.ID, kind = "tank", tool = tool }
+        end
+    end
+    return out
+end
+
+-- Moving (authoritative) -------------------------------------------------------------------------------
+
+-- The game's put into slot `index` of an item's inventory (ItemInventory.TryPutItem's index overload), without
+-- combining, with no user, with its network event. True when it went in.
+local function put(inventory, index, item, swap)
+    return inventory.TryPutItem(item, index, swap, false, nil, true, false, true, false, false) == true
+end
+
+-- Puts an item away: a free slot of the character, else of a storage item it carries. False, with nothing moved, when
+-- there is none. The free slot is asked for first: without one the game would take a held item out of the hand.
+local function stow(character, item)
+    local inventory = character.Inventory
+    if inventory.IsAnySlotAvailable(item) == true and character.TryPutItemInAnySlot(item) == true then return true end
+    for _, storage in ipairs(storages_of(inventory)) do
+        for i = 0, (tonumber(storage.inventory.Capacity) or 0) - 1 do
+            if put(storage.inventory, i, item, false) then return true end
+        end
+    end
+    return false
+end
+
+local function swap(character, tool, spare)
+    local inventory, old = tool.item.OwnInventory, tool.loaded
+    if old == nil then return put(inventory, 0, spare.item, false) and C.OK or C.REFUSED end
+    if spare.count == 1 and (spare.storage == nil
+        or spare.storage.inventory.Container.CanBeContained(old, spare.index) == true) then
+        if put(inventory, 0, spare.item, true) then return C.OK end
+        local now = inventory.GetItemAt(0) -- a failed swap puts both back
+        if now == nil or now.ID ~= old.ID then return C.CHANGED end
+    end
+    if not stow(character, old) then return C.NO_ROOM end
+    if put(inventory, 0, spare.item, false) then return C.OK end
+    put(inventory, 0, old, false)
+    return C.REFUSED
+end
+
+-- Back to one cell: the one with the most charge stays, in the tool it belongs in; the others are put away.
+local function tidy(character, arm)
+    if #arm.cells < 2 then return C.CHANGED end
+    local keep = arm.cells[1]
+    for _, tool in ipairs(arm.cells) do
+        if charge_of(tool.loaded) > charge_of(keep.loaded) then keep = tool end
+    end
+    for _, tool in ipairs(arm.cells) do
+        if tool ~= keep and not stow(character, tool.loaded) then return C.NO_ROOM end
+    end
+    if arm.home ~= nil and arm.home ~= keep and arm.home.item.OwnInventory.GetItemAt(0) == nil then
+        put(arm.home.item.OwnInventory, 0, keep.loaded, false)
+    end
+    return C.OK
+end
+
+-- One move for `character`, everything looked up again on that character: the result code. Raises on an engine error.
+function C.act(character, op, arm_id, tool_id, item_id)
+    if character == nil or character.IsDead == true or character.CanInteract ~= true or character.Inventory == nil
+        or not UAP.is_round_running() then
+        return C.REFUSED
+    end
+    local arm = by_id(C.read(character), arm_id)
+    if arm == nil then return C.REFUSED end
+    if op == C.TIDY then return tidy(character, arm) end
+    local tool = by_id(arm.tools, tool_id)
+    if tool == nil or tool.kind == nil then return C.CHANGED end
+    if op == C.TAKE then
+        if tool.loaded == nil or tool.loaded.ID ~= item_id then return C.CHANGED end
+        return stow(character, tool.loaded) and C.OK or C.NO_ROOM
+    end
+    if op ~= C.SWAP then return C.REFUSED end
+    -- A cell goes only where the arm's battery is, never into a second tool.
+    if tool.kind == "battery" and tool ~= arm.battery then return C.CHANGED end
+    local spare = by_id(C.spares(character, tool), item_id)
+    if spare == nil then return C.CHANGED end
+    return swap(character, tool, spare)
+end
+
+local function guarded_act(...)
+    local ok, result = pcall(C.act, ...)
+    if ok then return result end
+    log_once(result)
+    return C.REFUSED
+end
+
+-- Asking -------------------------------------------------------------------------------------------------
+
+-- The window's request for the player's own character: the result code, or nil when the server will answer (then
+-- C.on_result gets it).
+function C.request(character, op, arm_id, tool_id, item_id)
+    if C.authoritative then return guarded_act(character, op, arm_id, tool_id or 0, item_id or 0) end
+    local ok, err = pcall(function()
+        local message = Networking.Start(C.NET_DO)
+        message.WriteUInt16(op)
+        message.WriteUInt16(arm_id)
+        message.WriteUInt16(tool_id or 0)
+        message.WriteUInt16(item_id or 0)
+        Networking.Send(message, DeliveryMethod.Reliable)
+    end)
+    if ok then return nil end
+    log_once(err)
+    return C.REFUSED
+end
+
+-- Server: a client's request, for the character that client controls and no other.
+function C.on_do_message(message, client)
+    local read, op, arm_id, tool_id, item_id = pcall(function()
+        return message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16()
+    end)
+    if not read then return end
+    local found, character = pcall(function() return client.Character end)
+    local result = found and guarded_act(character, op, arm_id, tool_id, item_id) or C.REFUSED
+    local ok, err = pcall(function()
+        local reply = Networking.Start(C.NET_DONE)
+        reply.WriteUInt16(result)
+        Networking.Send(reply, client.Connection, DeliveryMethod.Reliable)
+    end)
+    if not ok then log_once(err) end
+end
+
+-- Multiplayer client: the server's answer.
+function C.on_done_message(message)
+    local ok, result = pcall(function() return message.ReadUInt16() end)
+    if ok and C.on_result ~= nil then C.on_result(result) end
+end
+
+-- `authoritative`: single player or a server process. `client`: single player or a multiplayer client. Never raises.
+function C.install(authoritative, client)
+    C.authoritative = authoritative == true
+    C.logged = nil
+    C.on_result = nil
+    if C.authoritative and client then return end -- single player: no messages
+    local ok, err = pcall(function()
+        if C.authoritative then
+            Networking.Receive(C.NET_DO, C.on_do_message)
+        else
+            Networking.Receive(C.NET_DONE, C.on_done_message)
+        end
+    end)
+    if not ok then log_once(err) end
+end

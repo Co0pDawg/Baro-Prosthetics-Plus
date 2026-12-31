@@ -1,0 +1,523 @@
+-- Prosthetics Plus arm check window: one window for what is in each worn arm, with Swap, Take out and the warnings.
+-- Loaded by Lua/Autorun/init.lua after Lua/armcheck.lua, which reads the arms and moves the items, and Lua/settings.lua
+-- (the key and the warnings' box); its state is ProstheticsPlus.ArmCheckUI. Client only. Not run in game.
+--
+--   * Opens and closes with the key from the Mod Settings page (F9 at first) or the console command pp_armcheck; closes
+--     too with its X, with Escape, when the arms come off, when the character dies or changes and at round end.
+--   * Escape: a Before patch on GUI.TogglePauseMenu(), the one call the game makes for an Escape nothing else took
+--     (GameMain.cs:779-782), closes the window in place of opening the pause menu.
+--   * Drawn from an After patch on GameScreen.AddToGUIUpdateList. The frame takes the mouse, so a click on it is no
+--     shot (Character.IsMouseOnUI, client Character.cs:227).
+--   * Looked at again every U.REFRESH seconds. The rows are built again only when something other than a charge changed
+--     (U.signature) and never while the mouse button is down, so a click is not lost; charges are written in place.
+--     A click only marks what to do; the think does it, so no button is removed inside its own click.
+--   * Warnings: while the box is ticked, two cells in one arm or the wrong tank in a tool are said once on screen, when
+--     seen on two looks in a row (U.WARN_EVERY apart), so a cell on its way between tools says nothing.
+-- A failure logs "arm check window off: <error>" once, closes the window and turns it off for the session.
+
+local UAP = ProstheticsPlus
+local C = UAP.ArmCheck
+local U = UAP.ArmCheckUI or {}
+UAP.ArmCheckUI = U
+
+U.HOOK = "ProstheticsPlus.armCheckThink"
+U.COMMAND = "pp_armcheck"
+U.REFRESH = 0.25
+U.WARN_EVERY = 1.0
+U.ANSWER_TIME = 3.0
+U.QUALITY = { "Normal", "Good", "Excellent", "Masterwork" }
+U.WIDTH = { 0.34, 0.56 } -- of the screen, with one arm and with two
+U.HEIGHT = 0.62
+-- Row heights, of the list's height.
+U.ROW, U.LINE, U.BANNER = 0.115, 0.075, 0.17
+U.NOTHING = "Not wearing a prosthetic arm of this mod."
+
+local RESULT_TEXT = {
+    [C.NO_ROOM] = "No room: free a slot in your inventory or bag first.",
+    [C.CHANGED] = "That changed in the meantime. Try again.",
+    [C.REFUSED] = "That can't be moved right now.",
+}
+local RIGHT_TANK = { weldingtoolfuel = "welding fuel tank", oxygensource = "oxygen tank" }
+
+-- Texts --------------------------------------------------------------------------------------------------
+
+local function name_of(item)
+    return tostring(item.Name)
+end
+
+-- A tool's name as the tool wheel has it (Texts/English.xml, armwheel.<arm>.mode<n>), else the item's.
+local function tool_name(arm, tool)
+    if tool.mode ~= nil then
+        local ok, value = pcall(function()
+            return TextManager.Get("armwheel." .. arm.identifier .. ".mode" .. tool.mode).Value
+        end)
+        if ok and type(value) == "string" and value ~= "" then return value end
+    end
+    return name_of(tool.item)
+end
+
+local function side_name(arm)
+    return arm.side == "left" and "Left arm" or "Right arm"
+end
+
+-- "64% in the Flashlight and 100% in the Stun Baton".
+local function cells_text(arm)
+    local parts = {}
+    for i, tool in ipairs(arm.cells) do
+        parts[i] = C.percent(tool.loaded) .. "% in the " .. tool_name(arm, tool)
+    end
+    return table.concat(parts, " and ")
+end
+
+function U.problem_text(arm, problem)
+    if problem.kind == "cells" then
+        return #arm.cells .. " batteries in one arm: " .. cells_text(arm) .. ". It should hold one."
+    end
+    return "The " .. tool_name(arm, problem.tool) .. " holds a " .. name_of(problem.tool.loaded)
+        .. ", the wrong tank: it explodes when used."
+end
+
+-- The window's state ---------------------------------------------------------------------------------------
+
+local function reset_window()
+    U.frame, U.status, U.lists = nil, nil, {}
+    U.shown = nil      -- the signature the rows were built for
+    U.updaters = {}    -- write the charges into the rows
+    U.picking = nil    -- the ID of the tool whose spares are listed
+    U.todo = nil       -- the move clicked, done at the next think
+    U.waiting = nil    -- { text, left }: a request the server has not answered
+    U.message = ""
+    U.wearer = nil
+    U.timer = 0
+end
+
+function U.close()
+    local frame = U.frame
+    reset_window()
+    if frame == nil then return end
+    pcall(function()
+        if frame.Parent ~= nil then frame.Parent.RemoveChild(frame) end
+    end)
+end
+
+function U.reset()
+    U.close()
+    U.warn_timer = 0
+    U.warned = {}      -- problem key -> 1 seen once, 2 said
+end
+
+function U.fail(err)
+    if U.enabled == false then return end
+    U.enabled = false
+    U.close()
+    UAP.Log("arm check window off: " .. tostring(err))
+end
+
+-- The player's own living character, or nil.
+local function own_character()
+    local character = Character.Controlled
+    if character == nil or character.IsDead == true or character.Removed == true then return nil end
+    return character
+end
+
+local function set_message(text)
+    U.message = text
+    if U.status ~= nil then U.status.Text = text end
+end
+
+-- Building ---------------------------------------------------------------------------------------------------
+
+local function rect(width, height, parent, anchor)
+    if anchor == nil then return GUI.RectTransform(Vector2(width, height), parent.RectTransform) end
+    return GUI.RectTransform(Vector2(width, height), parent.RectTransform, anchor)
+end
+
+local function colors()
+    return {
+        text = Color(220, 225, 215, 255), dim = Color(150, 160, 155, 255), bad = Color(235, 105, 95, 255),
+        good = Color(111, 208, 140, 255), low = Color(240, 179, 67, 255), back = Color(20, 28, 28, 255),
+        banner = Color(95, 65, 20, 200), red = Color(100, 30, 28, 200),
+    }
+end
+
+local function label(parent, width, height, text, color, font, wrap)
+    local block = GUI.TextBlock(rect(width, height, parent), text, color, font or GUI.Style.SmallFont,
+        GUI.Alignment.CenterLeft, wrap == true)
+    block.CanBeFocused = false
+    if wrap ~= true then block.OverflowClip = true end
+    return block
+end
+
+local function row(parent, width, height, background)
+    local frame = GUI.Frame(rect(width, height, parent), nil, background or Color(0, 0, 0, 0))
+    frame.CanBeFocused = false
+    local layout = GUI.LayoutGroup(rect(0.98, 0.96, frame, GUI.Anchor.Center), true, GUI.Anchor.CenterLeft)
+    layout.Stretch = true
+    layout.RelativeSpacing = 0.015
+    return layout
+end
+
+-- A button; `click` runs at the next think. Off while a request waits for the server.
+local function button(parent, width, height, text, click)
+    local made = GUI.Button(rect(width, height, parent), text, GUI.Alignment.Center, "GUIButtonSmall")
+    made.Enabled = U.waiting == nil
+    made.OnClicked = function()
+        U.todo = click
+        return true
+    end
+    return made
+end
+
+local function icon(parent, item)
+    local holder = GUI.Frame(rect(0.09, 1, parent), nil, Color(0, 0, 0, 0))
+    holder.CanBeFocused = false
+    pcall(function() -- a row without its picture is still a row
+        local prefab = item.Prefab
+        local image = GUI.Image(rect(1, 0.9, holder, GUI.Anchor.Center), prefab.InventoryIcon or prefab.Sprite, true)
+        image.CanBeFocused = false
+    end)
+end
+
+-- A tank's or cell's name, bar and charge; the bar and the charge are kept up to date.
+local function charge(parent, item, palette, text, color)
+    label(parent, 0.52, 1, text, color)
+    local back = GUI.Frame(rect(0.28, 0.35, parent), nil, palette.back)
+    back.CanBeFocused = false
+    local bar = GUI.Frame(rect(1, 1, back, GUI.Anchor.CenterLeft), nil, palette.good)
+    bar.CanBeFocused = false
+    local number = label(parent, 0.2, 1, "", palette.text)
+    local last = nil
+    local function update()
+        local percent = C.percent(item)
+        if percent == last then return end
+        last = percent
+        number.Text = percent .. "%"
+        bar.RectTransform.RelativeSize = Vector2(math.max(0, math.min(1, percent / 100)), 1)
+        bar.Color = percent >= 50 and palette.good or (percent >= 20 and palette.low or palette.bad)
+    end
+    update()
+    U.updaters[#U.updaters + 1] = update
+end
+
+-- A move: the request, and the line shown once it is done.
+local function move(op, arm, tool, item, done)
+    return function()
+        local character = own_character()
+        if character == nil then return end
+        U.picking = nil
+        local result = C.request(character, op, arm.id, tool and tool.id, item and item.ID)
+        if result == nil then
+            U.waiting = { text = done, left = U.ANSWER_TIME }
+            set_message("Asking the server...")
+        else
+            set_message(result == C.OK and done or RESULT_TEXT[result] or RESULT_TEXT[C.REFUSED])
+        end
+    end
+end
+
+local function toggle_picker(tool)
+    return function()
+        U.picking = U.picking ~= tool.id and tool.id or nil
+    end
+end
+
+-- The spares of the tool being swapped, one line each.
+local function add_spares(list, arm, tool, spares, palette, name)
+    if #spares == 0 then
+        label(list, 1, U.LINE, "    Nothing you carry fits.", palette.dim)
+        return
+    end
+    for _, spare in ipairs(spares) do
+        local line = row(list, 1, U.LINE, palette.back)
+        local middle = GUI.LayoutGroup(rect(0.8, 1, line), true, GUI.Anchor.CenterLeft)
+        middle.Stretch = true
+        local where = spare.storage ~= nil and name_of(spare.storage.item) or "Inventory"
+        local text = name_of(spare.item) .. (spare.count > 1 and " x" .. spare.count or "") .. " (" .. where .. ")"
+        charge(middle, spare.item, palette, text, palette.text)
+        button(line, 0.2, 0.9, "Use", move(C.SWAP, arm, tool, spare.item,
+            name_of(spare.item) .. " is now in the " .. name .. "."))
+    end
+end
+
+-- One tool, or the arm's battery (`title`): its name, what it holds and its buttons.
+local function add_tool(list, arm, tool, spares, palette, title)
+    local name = tool_name(arm, tool)
+    local line = row(list, 1, U.ROW)
+    icon(line, title ~= nil and tool.loaded or tool.item)
+    local loadable = title ~= nil or tool.kind == "fuel"
+    local middle = GUI.LayoutGroup(rect(loadable and 0.55 or 0.89, 1, line))
+    middle.Stretch = true
+    label(middle, 1, 0.5, (title or name) .. (title == nil and tool.held and "  (in hand)" or ""), palette.text,
+        GUI.Style.Font)
+    local below = GUI.LayoutGroup(rect(1, 0.5, middle), true, GUI.Anchor.CenterLeft)
+    below.Stretch = true
+    if loadable and tool.loaded ~= nil then
+        local text = name_of(tool.loaded)
+        if title ~= nil then text = text .. " (" .. name .. ")" end
+        charge(below, tool.loaded, palette, text, tool.wrong and palette.bad or palette.dim)
+    elseif loadable then
+        label(below, 1, 1, "Empty", palette.low)
+    elseif tool.kind == "battery" then
+        label(below, 1, 1, "Uses the arm battery", palette.dim)
+    else
+        local parts = {}
+        for i, held in ipairs(tool.contents) do
+            parts[i] = name_of(held.item) .. (held.count > 1 and " x" .. held.count or "")
+        end
+        local empty = tool.item.OwnInventory ~= nil and "Empty" or "Nothing to load"
+        label(below, 1, 1, #parts > 0 and table.concat(parts, ", ") or empty, palette.dim)
+    end
+    if not loadable then return end
+    local item = tool.loaded
+    button(line, 0.16, 0.7, item ~= nil and "Swap" or "Load", toggle_picker(tool))
+    if item ~= nil then
+        button(line, 0.2, 0.7, "Take out", move(C.TAKE, arm, tool, item,
+            name_of(item) .. " taken out of the " .. name .. "."))
+    end
+    if U.picking == tool.id then add_spares(list, arm, tool, spares, palette, name) end
+end
+
+local function add_problem(list, arm, problem, palette)
+    local line = row(list, 1, U.BANNER, problem.kind == "cells" and palette.banner or palette.red)
+    label(line, 0.68, 1, U.problem_text(arm, problem), palette.text, nil, true)
+    if problem.kind == "cells" then
+        button(line, 0.32, 0.6, "Keep the fullest", move(C.TIDY, arm, nil, nil, "The arm is back to one battery."))
+    else
+        local tool = problem.tool
+        button(line, 0.32, 0.6, "Swap tank", function() U.picking = tool.id end).ToolTip =
+            "Lists each " .. (RIGHT_TANK[tool.want] or "tank") .. " you carry"
+    end
+end
+
+local function add_arm(parent, width, arm, spares, palette)
+    local column = GUI.LayoutGroup(rect(width, 1, parent))
+    column.Stretch = true
+    local quality = U.QUALITY[(tonumber(arm.item.Quality) or 0) + 1] or ""
+    label(column, 1, 0.08, side_name(arm) .. ": " .. name_of(arm.item) .. " (" .. quality .. ")", palette.text,
+        GUI.Style.Font)
+    local list = GUI.ListBox(rect(1, 0.92, column))
+    U.lists[arm.id] = list
+    for _, problem in ipairs(C.problems(arm)) do add_problem(list.Content, arm, problem, palette) end
+    if arm.battery ~= nil then add_tool(list.Content, arm, arm.battery, spares, palette, "Arm battery") end
+    for _, tool in ipairs(arm.tools) do add_tool(list.Content, arm, tool, spares, palette) end
+end
+
+-- What the rows show apart from the charges: another signature means building them again.
+function U.signature(arms, spares)
+    local parts = { tostring(U.picking), tostring(U.waiting ~= nil) }
+    local n = #parts
+    local function add(value)
+        n = n + 1
+        parts[n] = tostring(value)
+    end
+    for _, arm in ipairs(arms) do
+        add("arm") add(arm.id) add(arm.side) add(arm.item.Quality) add(arm.battery and arm.battery.id)
+        for _, tool in ipairs(arm.tools) do
+            add("tool") add(tool.id) add(tool.held)
+            for _, held in ipairs(tool.contents) do add(held.item.ID) add(held.count) end
+        end
+    end
+    for _, spare in ipairs(spares) do
+        add("spare") add(spare.id) add(spare.count) add(spare.storage and spare.storage.item.ID)
+    end
+    return table.concat(parts, ",")
+end
+
+local function build(arms, spares)
+    local scroll = {}
+    for id, list in pairs(U.lists) do scroll[id] = list.BarScroll end
+    local old = U.frame
+    local palette = colors()
+    local parent = GUI.Screen.Selected.Frame
+    local frame = GUI.Frame(rect(U.WIDTH[math.min(#arms, 2)], U.HEIGHT, parent, GUI.Anchor.Center))
+    U.frame, U.lists, U.updaters = frame, {}, {}
+    if old ~= nil and old.Parent ~= nil then old.Parent.RemoveChild(old) end
+    frame.CanBeFocused = true
+    local root = GUI.LayoutGroup(rect(0.95, 0.94, frame, GUI.Anchor.Center))
+    root.Stretch = true
+    root.RelativeSpacing = 0.01
+    local header = GUI.LayoutGroup(rect(1, 0.07, root), true, GUI.Anchor.CenterLeft)
+    header.Stretch = true
+    label(header, 0.92, 1, "Arm check", palette.text, GUI.Style.SubHeadingFont)
+    local close = GUI.Button(rect(0.08, 1, header), "X", GUI.Alignment.Center, "GUIButtonSmall")
+    close.OnClicked = function()
+        U.todo = U.close
+        return true
+    end
+    local columns = GUI.LayoutGroup(rect(1, 0.86, root), true)
+    columns.Stretch = true
+    columns.RelativeSpacing = 0.02
+    for _, arm in ipairs(arms) do add_arm(columns, 1 / #arms, arm, spares, palette) end
+    U.status = label(root, 1, 0.07, U.message, palette.low)
+    for id, list in pairs(U.lists) do
+        if scroll[id] ~= nil then pcall(function() list.BarScroll = scroll[id] end) end
+    end
+end
+
+-- The arms again; the rows again when they changed. Closes the window when no arm is left.
+local function refresh(character)
+    local arms = C.read(character)
+    if #arms == 0 then
+        U.close()
+        return
+    end
+    local spares = {}
+    if U.picking ~= nil then
+        local found = nil
+        for _, arm in ipairs(arms) do
+            for _, tool in ipairs(arm.tools) do
+                if tool.id == U.picking then found = tool end
+            end
+        end
+        if found ~= nil then spares = C.spares(character, found) else U.picking = nil end
+    end
+    local signature = U.signature(arms, spares)
+    if signature ~= U.shown then
+        build(arms, spares)
+        U.shown = signature
+    else
+        for _, update in ipairs(U.updaters) do update() end
+    end
+end
+
+function U.open()
+    U.close()
+    if U.enabled ~= true or not UAP.is_round_running() then return end
+    local character = own_character()
+    if character == nil then return end
+    if #C.read(character) == 0 then
+        GUI.GUI.AddMessage(U.NOTHING, Color(255, 200, 100, 255))
+        return
+    end
+    U.wearer = character.ID
+    refresh(character)
+end
+
+function U.toggle()
+    if U.frame ~= nil then U.close() else U.open() end
+end
+
+-- Warnings -------------------------------------------------------------------------------------------------------
+
+-- Each problem of the arms worn now, said once when seen on two looks in a row; forgotten once it is gone.
+function U.warn(character)
+    local now = {}
+    for _, arm in ipairs(C.read(character)) do
+        for _, problem in ipairs(C.problems(arm)) do
+            local seen = U.warned[problem.key]
+            if seen == 1 then
+                GUI.GUI.AddMessage(side_name(arm) .. ": " .. U.problem_text(arm, problem), Color(255, 170, 70, 255))
+            end
+            now[problem.key] = seen == nil and 1 or 2
+        end
+    end
+    U.warned = now
+end
+
+-- Per frame --------------------------------------------------------------------------------------------------------
+
+-- False while the player types or a menu is open: the key then belongs to that.
+local function can_use_key()
+    if Game.Paused == true or GUI.GUI.PauseMenuOpen == true or GUI.GUI.SettingsMenuOpen == true then return false end
+    local dispatcher = GUI.GUI.KeyboardDispatcher
+    return dispatcher == nil or dispatcher.Subscriber == nil
+end
+
+local function step(delta)
+    if can_use_key() and UAP.Settings.key_hit() then U.toggle() end
+    local character = own_character()
+    if U.frame ~= nil then
+        if character == nil or character.ID ~= U.wearer or not UAP.is_round_running() then
+            U.close()
+        else
+            if U.waiting ~= nil then
+                U.waiting.left = U.waiting.left - delta
+                if U.waiting.left <= 0 then
+                    U.waiting = nil
+                    set_message("The server didn't answer. It needs Lua For Barotrauma and this version of the mod.")
+                end
+            end
+            local todo = U.todo
+            U.todo = nil
+            if todo ~= nil then todo() end
+            U.timer = U.timer - delta
+            if U.frame ~= nil and (todo ~= nil or (U.timer <= 0 and PlayerInput.PrimaryMouseButtonHeld() ~= true
+                and PlayerInput.PrimaryMouseButtonClicked() ~= true)) then
+                U.timer = U.REFRESH
+                refresh(character)
+            end
+        end
+    end
+    U.warn_timer = U.warn_timer - delta
+    if U.warn_timer > 0 then return end
+    U.warn_timer = U.WARN_EVERY
+    if character ~= nil and UAP.is_round_running() and UAP.Settings.get("ArmWarnings") then
+        U.warn(character)
+    else
+        U.warned = {}
+    end
+end
+
+function U.update(delta)
+    if U.enabled ~= true then return end
+    local ok, err = pcall(step, tonumber(delta) or 0)
+    if not ok then U.fail(err) end
+end
+
+-- The server's answer to the request that waits.
+function U.on_result(result)
+    if U.waiting == nil then return end
+    local done = U.waiting.text
+    U.waiting = nil
+    U.timer = 0
+    set_message(result == C.OK and done or RESULT_TEXT[result] or RESULT_TEXT[C.REFUSED])
+end
+
+-- Install ------------------------------------------------------------------------------------------------------------
+
+local function on_draw_list()
+    if U.frame == nil then return end
+    local ok, err = pcall(function() U.frame.AddToGUIUpdateList(false, 0) end)
+    if not ok then U.fail(err) end
+end
+
+local function on_toggle_pause_menu(_, ptable)
+    if U.frame == nil then return end
+    local ok, hit = pcall(function()
+        return GUI.GUI.PauseMenuOpen ~= true and GUI.GUI.SettingsMenuOpen ~= true
+            and PlayerInput.KeyHit(Keys.Escape) == true
+    end)
+    if not ok or not hit then return end
+    U.close()
+    ptable.PreventExecution = true -- this Escape closed the window
+end
+
+function U.install(client)
+    U.reset()
+    U.enabled = client == true
+    if not U.enabled then return end
+    local ok, err = pcall(function()
+        local kinds = Hook.HookMethodType
+        Hook.Patch("ProstheticsPlus.armCheckDraw", "Barotrauma.GameScreen", "AddToGUIUpdateList", {}, on_draw_list,
+            kinds.After)
+        Hook.Patch("ProstheticsPlus.armCheckEscape", "Barotrauma.GUI", "TogglePauseMenu", {}, on_toggle_pause_menu,
+            kinds.Before)
+        Hook.Add("think", U.HOOK, U.update)
+        Hook.Add("roundEnd", "ProstheticsPlus.armCheckRoundEnd", U.reset)
+        Hook.Add("stop", "ProstheticsPlus.armCheckStop", U.close)
+        C.on_result = U.on_result
+    end)
+    if not ok then
+        U.fail(err)
+        return
+    end
+    local added, why = pcall(function()
+        Game.RemoveCommand(U.COMMAND) -- a Lua reload adds it once
+        Game.AddCommand(U.COMMAND, U.COMMAND .. ": opens or closes the arm check window (Prosthetics Plus).", function()
+            local toggled, problem = pcall(U.toggle)
+            if not toggled then U.fail(problem) end
+        end)
+    end)
+    if not added then UAP.Log("arm check: no " .. U.COMMAND .. " command (" .. tostring(why) .. ")") end
+    UAP.Log("arm check on: press the arm check key (F9 unless changed in Mod Settings) or run " .. U.COMMAND)
+end
