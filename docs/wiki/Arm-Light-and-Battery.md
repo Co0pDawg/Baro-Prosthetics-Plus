@@ -89,7 +89,7 @@ Press **F9**, or type `pp_armcheck` in the console, to see what is in each arm y
 - **Swap** or **Load** lists the batteries or tanks you carry that are right for that tool; **Use** puts one in, and the old one goes to your inventory or bag.
 - **Take out** puts it in your inventory or bag. With no room, nothing moves.
 - **More than one battery in an arm:** the window and a message on screen say so. **Keep the fullest** puts the others in your inventory.
-- **A battery in the wrong tool:** alone in a stowed stun baton or wrist sonar it powers nothing. The window says so, and **Put it back** fixes it.
+- **A battery in the wrong tool:** alone in a stowed stun baton or wrist sonar it does not power the arm. The window says so, and **Put it back** fixes it. In multiplayer the battery warnings need LuaCs and this version on the server.
 - **Wrong tank:** a welding tool with an oxygen tank, or a plasma cutter with a welding fuel tank, explodes when used. The window and a message on screen say so.
 - Ammo, medicine, flares and a mounted weapon are only listed.
 

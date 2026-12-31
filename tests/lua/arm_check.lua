@@ -285,6 +285,7 @@ local function load_mod(mode)
         key_hit = function() return world.key == true end,
     }
     ProstheticsPlus.reset_state()
+    ProstheticsPlus.Battery.enabled = world.shared ~= false -- as Battery.install leaves it
     ProstheticsPlus.ArmCheck.install(mode ~= "client", mode ~= "server")
     ProstheticsPlus.ArmCheckUI.install(mode ~= "server")
     return ProstheticsPlus.ArmCheck, ProstheticsPlus.ArmCheckUI
@@ -626,6 +627,12 @@ test("the new one is refused and the old one does not go back: it says the tool 
         end
         eq(how, C.act(character, C.SWAP, arm.ID, welder.ID, new.ID), C.EMPTIED)
         eq(how .. ": the old one is carried", old.ParentInventory, character.Inventory)
+        load_into(welder, old)
+        world.refuse = function(_, inv)
+            if inv == welder.OwnInventory then error("engine", 0) end
+            return false
+        end
+        eq(how .. ": both puts raise", C.act(character, C.SWAP, arm.ID, welder.ID, new.ID), C.EMPTIED)
         world.refuse = function(item)
             if item == new then error("engine", 0) end
             return false
@@ -862,6 +869,68 @@ test("a client that cannot hear the answer asks for nothing", function()
     eq("nothing sent", #world.sent, 0)
 end)
 
+test("request numbers go round", function()
+    local C = load_mod("client")
+    local character, arm = utility()
+    C.asked = 65534
+    C.request(character, C.TIDY, arm.ID)
+    C.request(character, C.TIDY, arm.ID)
+    eq("the last", world.sent[1].values[1], 65535)
+    eq("then one", world.sent[2].values[1], 1)
+    C.asked = 0
+end)
+
+test("without the shared battery each tool keeps its own cell: no complaint and no move of it", function()
+    world.shared = false
+    local C = load_mod()
+    local character, arm, baton, flashlight = security()
+    local first, own = load_into(flashlight, new_item("batterycell", 60)), load_into(baton, new_item("batterycell", 90))
+    for _ = 1, 3 do think(1.1) end
+    eq("two are fine", #world.said, 0)
+    eq("nothing to tidy", C.act(character, C.TIDY, arm.ID, 0, 0), C.REFUSED)
+    eq("take out the flashlight's", C.act(character, C.TAKE, arm.ID, flashlight.ID, first.ID), C.OK)
+    eq("the baton keeps its own", inside(baton), own)
+    eq("one in the baton is fine", #C.problems(C.read(character)[1]), 0)
+end)
+
+test("a client asks once a round if the server shares the battery, and complains only if it does", function()
+    local C, U = load_mod("client")
+    local _, _, baton, flashlight = security()
+    load_into(baton, new_item("batterycell"))
+    local function look() for _ = 1, 3 do think(1.1) end end
+    look()
+    press_key()
+    eq("one question", #world.sent, 1)
+    eq("which", world.sent[1].values[2], C.ASK)
+    eq("no answer, as without LuaCs there: no message", #world.said, 0)
+    check("no banner", not shows("which uses it now"), texts())
+    local question = world.sent[1]
+    for _, case in ipairs({ { false, C.REFUSED, 0 }, { true, C.OK, 1 } }) do
+        world.shared = case[1]
+        local client_mod, client_character = ProstheticsPlus, Character.Controlled
+        local S = load_mod("server")
+        question.at = 0
+        world.receives[S.NET_DO](question, { Connection = "x" })
+        eq("the server says", world.sent[#world.sent].values[2], case[2])
+        ProstheticsPlus, Character.Controlled = client_mod, client_character
+        world.receives[C.NET_DONE](world.sent[#world.sent])
+        eq("the client knows", C.shared(), case[1])
+        U.update(1.1)
+        U.update(1.1)
+        eq("said", #world.said, case[3])
+    end
+    check("the banner", shows("which uses it now"), texts())
+    load_into(flashlight, new_item("batterycell"))
+    U.update(1.1)
+    U.update(1.1)
+    eq("two cells too", #world.said, 2)
+    world.sent = {}
+    U.reset()
+    U.update(0.1)
+    U.update(0.1)
+    eq("asked again next round", #world.sent, 1)
+end)
+
 test("a request that cannot be sent is refused, and one line says why", function()
     local C = load_mod("client")
     local character, arm, welder = utility()
@@ -911,6 +980,8 @@ test("a client's window waits for the answer, or says none came", function()
     local _, _, welder = utility()
     load_into(welder, new_item("weldingfueltank", 10))
     press_key()
+    eq("only the question about the battery so far", world.sent[1].values[2], C.ASK)
+    world.sent = {}
     click("Take out")
     check("asking", shows("Asking the server"), texts())
     eq("buttons off meanwhile", buttons("Take out")[1].Enabled, false)
@@ -996,11 +1067,11 @@ test("one battery in a tool that does not use it: said, and one click puts it ba
     eq("it powers nothing", ProstheticsPlus.Battery.of(arm), nil)
     eq("a problem", C.problems(C.read(character)[1])[1].kind, "stray")
     press_key()
-    check("the banner", shows("The arm's battery is in the securityarm_stunbaton"), texts())
+    check("the banner", shows("The arm's battery is in the securityarm_stunbaton, not in the armflashlight, which uses it now."), texts())
     click("Put it back")
     eq("back", inside(flashlight), cell)
     eq("it powers the arm", ProstheticsPlus.Battery.of(arm), cell)
-    check("the banner is gone", not shows("without power"), texts())
+    check("the banner is gone", not shows("which uses it now"), texts())
 end)
 
 test("a widget that fails turns the window off with one line, and leaves the moves", function()

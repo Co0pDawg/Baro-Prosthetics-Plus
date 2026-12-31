@@ -11,8 +11,8 @@
 --   * Looked at again every U.REFRESH seconds. The rows are built again only when something other than a charge changed
 --     (U.signature) and never while the mouse button is down, so a click is not lost; charges are written in place.
 --     A click only marks what to do; the think does it, so no button is removed inside its own click.
---   * Warnings: while the box is ticked, two cells in one arm, a cell where it powers nothing or the wrong tank in a
---     tool are said once on screen, when seen on two looks in a row (U.WARN_EVERY apart), so a cell on its way between
+--   * Warnings: while the box is ticked, two cells in one arm, a cell in another tool than the one using it or the
+--     wrong tank in a tool are said once on screen, when seen on two looks in a row (U.WARN_EVERY apart), so a cell on its way between
 --     tools says nothing. Kept per character, so changing to another and back does not say it again.
 -- A failure logs "arm check window off: <error>" once, closes the window and turns it off for the session.
 
@@ -79,7 +79,8 @@ function U.problem_text(arm, problem)
         return #arm.cells .. " batteries in one arm: " .. cells_text(arm) .. ". It should hold one."
     end
     if problem.kind == "stray" then
-        return "The arm's battery is in the " .. tool_name(arm, problem.tool) .. ", which leaves the arm without power."
+        return "The arm's battery is in the " .. tool_name(arm, problem.tool) .. ", not in the "
+            .. tool_name(arm, arm.home) .. ", which uses it now."
     end
     return "The " .. tool_name(arm, problem.tool) .. " holds a " .. name_of(problem.tool.loaded)
         .. ", the wrong tank: it explodes when used."
@@ -110,6 +111,7 @@ end
 
 function U.reset()
     U.close()
+    C.new_round()
     U.warn_timer = 0
     U.warned = {}      -- character ID -> problem key -> 1 seen once, 2 said
 end
@@ -321,7 +323,7 @@ end
 
 -- What the rows show apart from the charges: another signature means building them again.
 function U.signature(arms, spares)
-    local parts = { tostring(U.picking), tostring(U.waiting ~= nil) }
+    local parts = { tostring(U.picking), tostring(U.waiting ~= nil), tostring(C.shared()) }
     local n = #parts
     local function add(value)
         n = n + 1
@@ -443,6 +445,7 @@ end
 local function step(delta)
     if can_use_key() and UAP.Settings.key_hit() then U.toggle() end
     local character = own_character()
+    if character ~= nil and UAP.is_round_running() then C.ask_shared() end
     if U.frame ~= nil then
         if character == nil or character.ID ~= U.wearer or not UAP.is_round_running() then
             U.close()

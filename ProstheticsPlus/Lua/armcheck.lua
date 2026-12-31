@@ -11,8 +11,9 @@
 --     order. C.FUELS are the tools that burn a tank, with the tank that is right for each: the welding tool and the
 --     plasma cutter accept both kinds (tools.xml, Containable weldingtoolfuel,oxygensource) and explode on the wrong
 --     one. The battery tools are the flashlight and Battery.TOOLS (the baton, the sonar); an arm is meant to hold one
---     cell, which Lua/battery.lua moves to the tool in use. One cell in another tool than that (stray) powers nothing
---     (Battery.of), so it is a problem too, and every battery move ends by putting it where it belongs. Everything
+--     cell, which Lua/battery.lua moves to the tool in use. One cell in another tool than that (stray) is
+--     a problem too, and every battery move ends by putting it where it belongs. All of that only while the shared
+--     battery runs (C.shared): without it each tool uses its own cell, as in the game, and none is moved. Everything
 --     else (harpoons, syringes, medicine, flares, HMG ammo, phosphorus, a mounted weapon) is listed and never moved.
 --   * Spares: what the character carries loose or in a hand, or inside a storage item it carries (tag
 --     mobilecontainer: a toolbelt, backpack or toolbox). Never from a diving suit, a mask or another tool, nor from
@@ -26,7 +27,8 @@
 --   * Multiplayer: a client sends what it wants (C.NET_DO: the move and the IDs of the arm, the tool and the item) and
 --     moves nothing. The server looks for all three only on the sender's own character, checks everything again and
 --     answers with a result (C.NET_DONE) and the request's number, so a late answer is not taken for another's. A bad
---     message never turns anything off.
+--     message never turns anything off. Once a round the client asks if the shared battery runs there (C.ASK); until
+--     the server says so, as one without LuaCs never does, two cells or a stray one are no problem.
 
 local UAP = ProstheticsPlus
 local C = UAP.ArmCheck or {}
@@ -44,11 +46,17 @@ C.STORAGE_TAG = "mobilecontainer"
 C.POWERED_TAGS = { "poweredcontainer", "scooter" }
 C.NET_DO = "ProstheticsPlus.armCheck.do"
 C.NET_DONE = "ProstheticsPlus.armCheck.done"
-C.SWAP, C.TAKE, C.TIDY = 1, 2, 3
+C.SWAP, C.TAKE, C.TIDY, C.ASK = 1, 2, 3, 4
 C.OK, C.NO_ROOM, C.CHANGED, C.REFUSED = 0, 1, 2, 3
 C.EMPTIED = 4 -- the new one did not go in and the old one did not go back: it is carried, the tool is empty
 C.STRAY = 5   -- done, but the arm's one cell is still in a tool that does not use it
 C.asked = C.asked or 0 -- the number of the last request sent; never set back, so an old answer stays old
+
+-- True while an arm's tools share one battery (Lua/battery.lua) in the process that moves the cells.
+function C.shared()
+    if C.authoritative then return UAP.Battery.enabled == true end
+    return C.server_shares == true
+end
 
 local function log_once(err)
     if C.logged then return end
@@ -240,8 +248,9 @@ end
 -- What is wrong with an arm: { key, kind = "cells" | "stray" | "tank", tool }, the key naming the occurrence.
 function C.problems(arm)
     local out = {}
-    if #arm.cells > 1 then out[1] = { key = "cells:" .. arm.id, kind = "cells" } end
-    if arm.stray then out[1] = { key = "stray:" .. arm.id, kind = "stray", tool = arm.cells[1] } end
+    local shared = C.shared()
+    if shared and #arm.cells > 1 then out[1] = { key = "cells:" .. arm.id, kind = "cells" } end
+    if shared and arm.stray then out[1] = { key = "stray:" .. arm.id, kind = "stray", tool = arm.cells[1] } end
     for _, tool in ipairs(arm.tools) do
         if tool.kind == "fuel" and tool.wrong then
             out[#out + 1] = { key = "tank:" .. tool.id .. ":" .. tool.loaded.ID, kind = "tank", tool = tool }
@@ -294,6 +303,7 @@ end
 
 -- Puts the arm's one cell where the arm uses it. True when it is there, or there is nothing to put.
 local function settle(arm)
+    if not C.shared() then return true end -- each tool keeps its own
     local now = read_arm(arm.item, arm.side)
     if not now.stray then return true end
     return put(now.home.item.OwnInventory, 0, now.cells[1].loaded, false)
@@ -315,13 +325,14 @@ end
 
 -- One move for `character`, everything looked up again on that character: the result code. Raises on an engine error.
 function C.act(character, op, arm_id, tool_id, item_id)
+    if op == C.ASK then return C.shared() and C.OK or C.REFUSED end
     if character == nil or character.IsDead == true or character.CanInteract ~= true or character.Inventory == nil
         or not UAP.is_round_running() then
         return C.REFUSED
     end
     local arm = by_id(C.read(character), arm_id)
     if arm == nil then return C.REFUSED end
-    if op == C.TIDY then return tidy(character, arm) end
+    if op == C.TIDY then return C.shared() and tidy(character, arm) or C.REFUSED end
     local tool = by_id(arm.tools, tool_id)
     if tool == nil or tool.kind == nil then return C.CHANGED end
     if op == C.TAKE then
@@ -348,25 +359,43 @@ end
 
 -- Asking -------------------------------------------------------------------------------------------------
 
--- The window's request for the player's own character: the result code, or nil and the request's number when the server
--- will answer (then C.on_result gets both).
-function C.request(character, op, arm_id, tool_id, item_id)
-    if C.authoritative then return guarded_act(character, op, arm_id, tool_id or 0, item_id or 0) end
-    if not C.can_hear then return C.REFUSED end -- the answer could not be received: ask for nothing
+-- Client: one message to the server. Its number, or nil when it could not be sent.
+local function send(op, arm_id, tool_id, item_id)
+    if not C.can_hear then return nil end -- the answer could not be received: ask for nothing
     local number = C.asked % 65535 + 1
     C.asked = number
     local ok, err = pcall(function()
         local message = Networking.Start(C.NET_DO)
         message.WriteUInt16(number)
         message.WriteUInt16(op)
-        message.WriteUInt16(arm_id)
+        message.WriteUInt16(arm_id or 0)
         message.WriteUInt16(tool_id or 0)
         message.WriteUInt16(item_id or 0)
         Networking.Send(message, DeliveryMethod.Reliable)
     end)
-    if ok then return nil, number end
+    if ok then return number end
     log_once(err)
-    return C.REFUSED
+    return nil
+end
+
+-- Client: asks once a round (C.new_round) if the shared battery runs on the server.
+function C.ask_shared()
+    if C.authoritative or C.share_asked then return end
+    C.share_asked = true
+    C.share_number = send(C.ASK)
+end
+
+function C.new_round()
+    C.share_asked = false
+end
+
+-- The window's request for the player's own character: the result code, or nil and the request's number when the server
+-- will answer (then C.on_result gets both).
+function C.request(character, op, arm_id, tool_id, item_id)
+    if C.authoritative then return guarded_act(character, op, arm_id, tool_id or 0, item_id or 0) end
+    local number = send(op, arm_id, tool_id, item_id)
+    if number == nil then return C.REFUSED end
+    return nil, number
 end
 
 -- Server: a client's request, for the character that client controls and no other.
@@ -389,7 +418,12 @@ end
 -- Multiplayer client: the server's answer.
 function C.on_done_message(message)
     local ok, number, result = pcall(function() return message.ReadUInt16(), message.ReadUInt16() end)
-    if ok and C.on_result ~= nil then C.on_result(result, number) end
+    if not ok then return end
+    if number == C.share_number then
+        C.server_shares = result == C.OK
+    elseif C.on_result ~= nil then
+        C.on_result(result, number)
+    end
 end
 
 -- `authoritative`: single player or a server process. `client`: single player or a multiplayer client. Never raises.
@@ -398,6 +432,7 @@ function C.install(authoritative, client)
     C.logged = nil
     C.on_result = nil
     C.can_hear = false
+    C.server_shares, C.share_asked, C.share_number = false, false, nil
     if C.authoritative and client then return end -- single player: no messages
     local ok, err = pcall(function()
         if C.authoritative then
