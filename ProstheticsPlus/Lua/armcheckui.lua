@@ -5,14 +5,15 @@
 --   * Opens and closes with the key from the Mod Settings page (F9 at first) or the console command pp_armcheck; closes
 --     too with its X, with Escape, when the arms come off, when the character dies or changes and at round end.
 --   * Escape: a Before patch on GUI.TogglePauseMenu(), the one call the game makes for an Escape nothing else took
---     (GameMain.cs:779-782), closes the window in place of opening the pause menu.
+--     (GameMain.cs:929), closes the window in place of opening the pause menu.
 --   * Drawn from an After patch on GameScreen.AddToGUIUpdateList. The frame takes the mouse, so a click on it is no
 --     shot (Character.IsMouseOnUI, client Character.cs:227).
 --   * Looked at again every U.REFRESH seconds. The rows are built again only when something other than a charge changed
 --     (U.signature) and never while the mouse button is down, so a click is not lost; charges are written in place.
 --     A click only marks what to do; the think does it, so no button is removed inside its own click.
---   * Warnings: while the box is ticked, two cells in one arm or the wrong tank in a tool are said once on screen, when
---     seen on two looks in a row (U.WARN_EVERY apart), so a cell on its way between tools says nothing.
+--   * Warnings: while the box is ticked, two cells in one arm, a cell where it powers nothing or the wrong tank in a
+--     tool are said once on screen, when seen on two looks in a row (U.WARN_EVERY apart), so a cell on its way between
+--     tools says nothing. Kept per character, so changing to another and back does not say it again.
 -- A failure logs "arm check window off: <error>" once, closes the window and turns it off for the session.
 
 local UAP = ProstheticsPlus
@@ -36,7 +37,11 @@ local RESULT_TEXT = {
     [C.NO_ROOM] = "No room: free a slot in your inventory or bag first.",
     [C.CHANGED] = "That changed in the meantime. Try again.",
     [C.REFUSED] = "That can't be moved right now.",
+    [C.EMPTIED] = "The new one didn't go in. The old one is in your inventory or bag, and the tool is empty.",
+    [C.STRAY] = "Done, but the arm's battery is still in a tool that doesn't use it.",
 }
+local NO_ANSWER = "No answer from the server, which needs Lua For Barotrauma and this version of the mod. "
+    .. "Check the arm before trying again: it may have moved."
 local RIGHT_TANK = { weldingtoolfuel = "welding fuel tank", oxygensource = "oxygen tank" }
 
 -- Texts --------------------------------------------------------------------------------------------------
@@ -73,6 +78,9 @@ function U.problem_text(arm, problem)
     if problem.kind == "cells" then
         return #arm.cells .. " batteries in one arm: " .. cells_text(arm) .. ". It should hold one."
     end
+    if problem.kind == "stray" then
+        return "The arm's battery is in the " .. tool_name(arm, problem.tool) .. ", which leaves the arm without power."
+    end
     return "The " .. tool_name(arm, problem.tool) .. " holds a " .. name_of(problem.tool.loaded)
         .. ", the wrong tank: it explodes when used."
 end
@@ -85,7 +93,7 @@ local function reset_window()
     U.updaters = {}    -- write the charges into the rows
     U.picking = nil    -- the ID of the tool whose spares are listed
     U.todo = nil       -- the move clicked, done at the next think
-    U.waiting = nil    -- { text, left }: a request the server has not answered
+    U.waiting = nil    -- { text, left, number }: a request the server has not answered
     U.message = ""
     U.wearer = nil
     U.timer = 0
@@ -103,7 +111,7 @@ end
 function U.reset()
     U.close()
     U.warn_timer = 0
-    U.warned = {}      -- problem key -> 1 seen once, 2 said
+    U.warned = {}      -- character ID -> problem key -> 1 seen once, 2 said
 end
 
 function U.fail(err)
@@ -205,9 +213,9 @@ local function move(op, arm, tool, item, done)
         local character = own_character()
         if character == nil then return end
         U.picking = nil
-        local result = C.request(character, op, arm.id, tool and tool.id, item and item.ID)
+        local result, number = C.request(character, op, arm.id, tool and tool.id, item and item.ID)
         if result == nil then
-            U.waiting = { text = done, left = U.ANSWER_TIME }
+            U.waiting = { text = done, left = U.ANSWER_TIME, number = number }
             set_message("Asking the server...")
         else
             set_message(result == C.OK and done or RESULT_TEXT[result] or RESULT_TEXT[C.REFUSED])
@@ -278,10 +286,19 @@ local function add_tool(list, arm, tool, spares, palette, title)
 end
 
 local function add_problem(list, arm, problem, palette)
-    local line = row(list, 1, U.BANNER, problem.kind == "cells" and palette.banner or palette.red)
-    label(line, 0.68, 1, U.problem_text(arm, problem), palette.text, nil, true)
+    local line = row(list, 1, U.BANNER, problem.kind == "tank" and palette.red or palette.banner)
+    local text = U.problem_text(arm, problem)
+    local block = label(line, 0.68, 1, text, palette.text, nil, true)
     if problem.kind == "cells" then
         button(line, 0.32, 0.6, "Keep the fullest", move(C.TIDY, arm, nil, nil, "The arm is back to one battery."))
+        U.updaters[#U.updaters + 1] = function() -- the charges it names
+            local now = U.problem_text(arm, problem)
+            if now == text then return end
+            text = now
+            block.Text = now
+        end
+    elseif problem.kind == "stray" then
+        button(line, 0.32, 0.6, "Put it back", move(C.TIDY, arm, nil, nil, "The battery is back where the arm uses it."))
     else
         local tool = problem.tool
         button(line, 0.32, 0.6, "Swap tank", function() U.picking = tool.id end).ToolTip =
@@ -348,7 +365,7 @@ local function build(arms, spares)
     columns.Stretch = true
     columns.RelativeSpacing = 0.02
     for _, arm in ipairs(arms) do add_arm(columns, 1 / #arms, arm, spares, palette) end
-    U.status = label(root, 1, 0.07, U.message, palette.low)
+    U.status = label(root, 1, 0.07, U.message, palette.low, nil, true)
     for id, list in pairs(U.lists) do
         if scroll[id] ~= nil then pcall(function() list.BarScroll = scroll[id] end) end
     end
@@ -401,17 +418,17 @@ end
 
 -- Each problem of the arms worn now, said once when seen on two looks in a row; forgotten once it is gone.
 function U.warn(character)
-    local now = {}
+    local before, now = U.warned[character.ID] or {}, {}
     for _, arm in ipairs(C.read(character)) do
         for _, problem in ipairs(C.problems(arm)) do
-            local seen = U.warned[problem.key]
+            local seen = before[problem.key]
             if seen == 1 then
                 GUI.GUI.AddMessage(side_name(arm) .. ": " .. U.problem_text(arm, problem), Color(255, 170, 70, 255))
             end
             now[problem.key] = seen == nil and 1 or 2
         end
     end
-    U.warned = now
+    U.warned[character.ID] = now
 end
 
 -- Per frame --------------------------------------------------------------------------------------------------------
@@ -434,7 +451,7 @@ local function step(delta)
                 U.waiting.left = U.waiting.left - delta
                 if U.waiting.left <= 0 then
                     U.waiting = nil
-                    set_message("The server didn't answer. It needs Lua For Barotrauma and this version of the mod.")
+                    set_message(NO_ANSWER)
                 end
             end
             local todo = U.todo
@@ -451,10 +468,10 @@ local function step(delta)
     U.warn_timer = U.warn_timer - delta
     if U.warn_timer > 0 then return end
     U.warn_timer = U.WARN_EVERY
-    if character ~= nil and UAP.is_round_running() and UAP.Settings.get("ArmWarnings") then
-        U.warn(character)
-    else
+    if not UAP.is_round_running() or not UAP.Settings.get("ArmWarnings") then
         U.warned = {}
+    elseif character ~= nil then
+        U.warn(character)
     end
 end
 
@@ -464,9 +481,9 @@ function U.update(delta)
     if not ok then U.fail(err) end
 end
 
--- The server's answer to the request that waits.
-function U.on_result(result)
-    if U.waiting == nil then return end
+-- The server's answer to request `number`; one that came too late for its request is ignored.
+function U.on_result(result, number)
+    if U.waiting == nil or U.waiting.number ~= number then return end
     local done = U.waiting.text
     U.waiting = nil
     U.timer = 0
@@ -519,5 +536,6 @@ function U.install(client)
         end)
     end)
     if not added then UAP.Log("arm check: no " .. U.COMMAND .. " command (" .. tostring(why) .. ")") end
-    UAP.Log("arm check on: press the arm check key (F9 unless changed in Mod Settings) or run " .. U.COMMAND)
+    UAP.Log("arm check on: press the arm check key (F9 unless changed in Mod Settings)"
+        .. (added and " or run " .. U.COMMAND or ""))
 end

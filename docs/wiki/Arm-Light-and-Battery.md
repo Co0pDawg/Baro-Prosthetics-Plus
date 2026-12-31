@@ -14,7 +14,7 @@ Every arm in this mod includes **Arm Flashlight** as a built-in mode:
 
 The flashlight starts empty. Switch to flashlight mode and drag a **Battery Cell** (100 charge) or **Fulgurium Battery Cell** (200 charge) onto the held flashlight in your hand slot.
 
-- To cycle past the flashlight, tick **Skip the flashlight when cycling** in [Settings](Install-and-Multiplayer.md#settings) (needs LuaCs, new in 1.0.10, not run in game). It stays on the [Tool Wheel](Tool-Wheel.md), which is how you reach it to change the battery.
+- To cycle past the flashlight, tick **Skip the flashlight when cycling** in [Settings](Install-and-Multiplayer.md#settings) (needs LuaCs, new in 1.0.10, not run in game). It stays on the [Tool Wheel](Tool-Wheel.md), where you can still pick it to change the battery; the [arm check window](#arm-check-window) changes it too.
 - Directional cone, range 800 (same as a vanilla Flashlight).
 - Drains 0.2 condition per second while held (~500 seconds on a full Battery Cell; ~1000 seconds on a Fulgurium Battery Cell).
 - Without LuaCs nothing lights while the arm is in bare hand mode. With LuaCs the arm itself can glow there (below).
@@ -89,6 +89,7 @@ Press **F9**, or type `pp_armcheck` in the console, to see what is in each arm y
 - **Swap** or **Load** lists the batteries or tanks you carry that are right for that tool; **Use** puts one in, and the old one goes to your inventory or bag.
 - **Take out** puts it in your inventory or bag. With no room, nothing moves.
 - **More than one battery in an arm:** the window and a message on screen say so. **Keep the fullest** puts the others in your inventory.
+- **A battery in the wrong tool:** alone in a stowed stun baton or wrist sonar it powers nothing. The window says so, and **Put it back** fixes it.
 - **Wrong tank:** a welding tool with an oxygen tank, or a plasma cutter with a welding fuel tank, explodes when used. The window and a message on screen say so.
 - Ammo, medicine, flares and a mounted weapon are only listed.
 

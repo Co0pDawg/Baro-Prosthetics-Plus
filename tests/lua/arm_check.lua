@@ -30,6 +30,8 @@ local TAGS = {
     oxygentank = { "oxygensource", "smallitem" }, batterycell = { "mobilebattery", "smallitem" },
     fulguriumbatterycell = { "mobilebattery", "smallitem" }, backpack = { "mobilecontainer" },
     divingsuit = { "diving" }, harpoon = { "harpoonammo" },
+    cargoscooter = { "scooter", "mobilecontainer" },
+    artifacttransportcase = { "mobilecontainer", "poweredcontainer" },
 }
 local world, next_id
 
@@ -122,7 +124,7 @@ end
 local ACCEPTS = {
     utilityarm_weldingtool = accepting("weldingtoolfuel", "oxygensource"),
     utilityarm_plasmacutter = accepting("weldingtoolfuel", "oxygensource"),
-    flamerarm_flamer = accepting("weldingtoolfuel"),
+    flamerarm_flamer = accepting("weldingtoolfuel"), steamcannonarm_cannon = accepting("weldingtoolfuel"),
     prosthetic_propulsionarm_propulsionitem = accepting("incendiumfueltank"),
     armflashlight = accepting("mobilebattery"), securityarm_stunbaton = accepting("mobilebattery"),
     diverarm_sonar = accepting("mobilebattery"), diverarm_harpoongun = accepting("harpoonammo"),
@@ -381,7 +383,7 @@ end)
 
 test("the battery: the tool in hand, else the flashlight; the flashlight in hand too", function()
     local C = load_mod()
-    local character, _, baton, flashlight = security()
+    local character, _, _, flashlight = security()
     eq("empty: into the flashlight", C.read(character)[1].battery.id, flashlight.ID)
     local cell = load_into(flashlight, new_item("batterycell", 64))
     eq("in the stowed flashlight", C.read(character)[1].battery.loaded, cell)
@@ -390,7 +392,6 @@ test("the battery: the tool in hand, else the flashlight; the flashlight in hand
     local character2, _, baton2 = security()
     character2.hold(baton2, "right")
     eq("empty with the baton out: into the baton", C.read(character2)[1].battery.id, baton2.ID)
-    check("not the other arm's", baton ~= baton2)
 end)
 
 test("two cells and a wrong tank are problems; the right tanks are not", function()
@@ -550,6 +551,91 @@ test("one battery again: the most charge stays, where the arm uses it", function
     eq("charge counts, not percent", inside(flashlight), big)
 end)
 
+test("after each battery move the arm's one cell is where the arm uses it", function()
+    local C = load_mod()
+    local character, arm, baton, flashlight = security()
+    local first, second = load_into(flashlight, new_item("batterycell", 60)), load_into(baton, new_item("batterycell", 90))
+    eq("take out the arm battery of two", C.act(character, C.TAKE, arm.ID, flashlight.ID, first.ID), C.OK)
+    eq("the other took its place", inside(flashlight), second)
+    eq("and powers the arm", ProstheticsPlus.Battery.of(arm), second)
+    take_from(second)
+    load_into(baton, second)
+    eq("swap one in the wrong tool", C.act(character, C.SWAP, arm.ID, baton.ID, first.ID), C.OK)
+    eq("the new one powers the arm", ProstheticsPlus.Battery.of(arm), first)
+    take_from(first)
+    load_into(baton, first)
+    world.refuse = function(_, inv) return inv == flashlight.OwnInventory end
+    eq("put back: refused", C.act(character, C.TIDY, arm.ID, 0, 0), C.REFUSED)
+    eq("a swap that ends there says so", C.act(character, C.SWAP, arm.ID, baton.ID, second.ID), C.STRAY)
+    load_into(flashlight, first)
+    eq("a take out too", C.act(character, C.TAKE, arm.ID, flashlight.ID, first.ID), C.STRAY)
+    load_into(flashlight, first)
+    first.Condition = 1
+    eq("keep the fullest too", C.act(character, C.TIDY, arm.ID, 0, 0), C.STRAY)
+    world.refuse = nil
+    load_into(flashlight, first)
+    character.fill()
+    eq("no room: nothing moves", C.act(character, C.TIDY, arm.ID, 0, 0), C.NO_ROOM)
+    eq("still two", #C.read(character)[1].cells, 2)
+end)
+
+test("storage that runs on a battery is left alone, both ways", function()
+    local C = load_mod()
+    for _, kind in ipairs({ "cargoscooter", "artifacttransportcase" }) do
+        local character, arm, _, flashlight = security()
+        local old = load_into(flashlight, new_item("batterycell", 5))
+        local powered = new_item(kind)
+        powered.OwnInventory = new_inventory(2, function() return true end)
+        local own = new_item("batterycell", 90)
+        powered.OwnInventory.place(own, 0)
+        character.carry(powered)
+        eq(kind .. ": its cell is no spare", #C.spares(character, C.read(character)[1].battery), 0)
+        eq(kind .. ": nor taken", C.act(character, C.SWAP, arm.ID, flashlight.ID, own.ID), C.CHANGED)
+        character.fill()
+        eq(kind .. ": nothing put in", C.act(character, C.TAKE, arm.ID, flashlight.ID, old.ID), C.NO_ROOM)
+    end
+end)
+
+test("the flamer and the steam cannon take welding fuel; a lone spare trades places with the old one in a bag", function()
+    local C = load_mod()
+    for kind, tool in pairs({ flamerarmprosthetic = "flamerarm_flamer", steamcannonarmprosthetic = "steamcannonarm_cannon" }) do
+        local character, arm = new_character(), new_arm(kind)
+        character.wear(arm, "left")
+        local bag = character.bag(1)
+        local old, new = load_into(arm.tool[tool], new_item("weldingfueltank", 5)), new_item("incendiumfueltank")
+        bag.place(new, 0)
+        character.carry(new_item("oxygentank"))
+        character.fill()
+        eq(kind .. ": swapped", C.act(character, C.SWAP, arm.ID, arm.tool[tool].ID, new.ID), C.OK)
+        eq(kind .. ": in", inside(arm.tool[tool]), new)
+        eq(kind .. ": the old one is in the bag", bag.GetItemAt(0), old)
+    end
+end)
+
+test("the new one is refused and the old one does not go back: it says the tool is empty", function()
+    local C = load_mod()
+    for _, how in ipairs({ "refused", "error" }) do
+        local character, arm, welder = utility()
+        local old, new = load_into(welder, new_item("weldingfueltank", 10)), new_item("weldingfueltank", 90)
+        character.bag(2, 8).place(new, 0)
+        new.ParentInventory.place(new_item("weldingfueltank"), 0)
+        world.refuse = function(item, inv)
+            if inv ~= welder.OwnInventory then return false end
+            if how == "error" and item == new then error("engine", 0) end
+            return true
+        end
+        eq(how, C.act(character, C.SWAP, arm.ID, welder.ID, new.ID), C.EMPTIED)
+        eq(how .. ": the old one is carried", old.ParentInventory, character.Inventory)
+        world.refuse = function(item)
+            if item == new then error("engine", 0) end
+            return false
+        end
+        load_into(welder, old)
+        eq(how .. ": an error still puts it back", C.act(character, C.SWAP, arm.ID, welder.ID, new.ID), C.REFUSED)
+        eq(how .. ": back", inside(welder), old)
+    end
+end)
+
 test("a cell goes only where the arm's battery is", function()
     local C = load_mod()
     local character, arm, baton, flashlight = security()
@@ -590,21 +676,24 @@ test("a client asks and moves nothing; the server does it for the sender's own c
     local character, arm, welder = utility()
     local tank = new_item("weldingfueltank")
     character.carry(tank)
+    C.asked = 41
     eq("an answer will come", C.request(character, C.SWAP, arm.ID, welder.ID, tank.ID), nil)
     eq("nothing moved here", inside(welder), nil)
     local asked = world.sent[1]
     eq("the message", asked.name, C.NET_DO)
     C.request(character, C.TIDY, arm.ID)
-    eq("no tool, no item: zeros", world.sent[2].values[3] + world.sent[2].values[4], 0)
+    eq("no tool, no item: zeros", world.sent[2].values[4] + world.sent[2].values[5], 0)
+    eq("numbered", world.sent[2].values[1], asked.values[1] + 1)
     world.sent = {}
     local S = load_mod("server")
     local thief = { Character = new_character(), Connection = "thief" }
     world.receives[S.NET_DO](asked, thief)
-    eq("not another's arm", world.sent[1].values[1], S.REFUSED)
+    eq("not another's arm", world.sent[1].values[2], S.REFUSED)
+    eq("with the request's number", world.sent[1].values[1], asked.values[1])
     eq("still nothing", inside(welder), nil)
     asked.at = 0
     world.receives[S.NET_DO](asked, { Character = character, Connection = "owner" })
-    eq("done", world.sent[2].values[1], S.OK)
+    eq("done", world.sent[2].values[2], S.OK)
     eq("to the sender", world.sent[2].to, "owner")
     eq("it is in", inside(welder), tank)
 end)
@@ -614,13 +703,13 @@ test("bad messages and a sender without a character turn nothing off", function(
     world.receives[S.NET_DO](message(), { Connection = "x" })
     eq("unreadable: no answer", #world.sent, 0)
     local asked = message()
-    for _ = 1, 4 do asked.WriteUInt16(1) end
+    for _ = 1, 5 do asked.WriteUInt16(1) end
     world.receives[S.NET_DO](asked, { Connection = "x" })
-    eq("no character: refused", world.sent[1].values[1], S.REFUSED)
+    eq("no character: refused", world.sent[1].values[2], S.REFUSED)
     asked.at = 0
     local broken = setmetatable({}, { __index = function() error("disposed") end })
     world.receives[S.NET_DO](asked, { Character = broken, Connection = "x" })
-    eq("an engine error: refused", world.sent[2].values[1], S.REFUSED)
+    eq("an engine error: refused", world.sent[2].values[2], S.REFUSED)
     eq("no window on a server", world.hooks["think/ProstheticsPlus.armCheckThink"], nil)
 end)
 
@@ -668,11 +757,14 @@ end)
 
 test("the banners and their buttons", function()
     load_mod()
-    local character, _, baton, flashlight = security()
-    load_into(flashlight, new_item("batterycell", 64))
+    local _, _, baton, flashlight = security()
+    local low = load_into(flashlight, new_item("batterycell", 64))
     load_into(baton, new_item("batterycell", 100))
     press_key()
     check("two batteries", shows("2 batteries in one arm: 64% in the armflashlight and 100% in the securityarm_stunbaton"), texts())
+    low.ConditionPercentage = 63
+    think()
+    check("the banner follows the charge", shows("one arm: 63% in the armflashlight"), texts())
     click("Keep the fullest")
     check("gone", not shows("2 batteries"))
     eq("kept", inside(flashlight).ConditionPercentage, 100)
@@ -684,12 +776,11 @@ test("the banners and their buttons", function()
     check("wrong tank", shows("the wrong tank: it explodes when used"), texts())
     click("Swap tank")
     eq("the right one is offered", #buttons("Use"), 1)
-    check("character gone from the first", character ~= other)
 end)
 
 test("charges change in place; the rows are built again only when something else does", function()
     local _, U = load_mod()
-    local character, _, welder = utility()
+    local _, _, welder = utility()
     local tank = load_into(welder, new_item("weldingfueltank", 80))
     press_key()
     local frame = U.frame
@@ -705,7 +796,6 @@ test("charges change in place; the rows are built again only when something else
     think()
     check("built again", U.frame ~= frame and U.frame ~= nil)
     eq("one window on screen", #GUI.Screen.Selected.Frame.children, 1)
-    check("not the character's fault", character ~= nil)
 end)
 
 test("it closes for Escape, no arms, death, another character and round end; not in a menu or while typing", function()
@@ -761,6 +851,53 @@ test("it closes for Escape, no arms, death, another character and round end; not
     eq("drawn", world.drawn, U.frame)
 end)
 
+test("a client that cannot hear the answer asks for nothing", function()
+    local receive = Networking.Receive
+    Networking.Receive = function() error("no such thing", 0) end
+    local C = load_mod("client")
+    Networking.Receive = receive
+    local character, arm, welder = utility()
+    local tank = load_into(welder, new_item("weldingfueltank"))
+    eq("refused here", C.request(character, C.TAKE, arm.ID, welder.ID, tank.ID), C.REFUSED)
+    eq("nothing sent", #world.sent, 0)
+end)
+
+test("a request that cannot be sent is refused, and one line says why", function()
+    local C = load_mod("client")
+    local character, arm, welder = utility()
+    Networking.Send = function() error("offline", 0) end
+    eq("refused", C.request(character, C.TAKE, arm.ID, welder.ID, 1), C.REFUSED)
+    eq("again", C.request(character, C.TAKE, arm.ID, welder.ID, 1), C.REFUSED)
+    check("why", world.logs[#world.logs]:find("arm check: offline", 1, true) ~= nil)
+    eq("once", #world.logs, 2)
+end)
+
+test("two arms: two columns, their quality, the tool in hand and a warning each", function()
+    local _, U = load_mod()
+    local character, arm, welder = utility()
+    local other = new_arm("securityarmprosthetic")
+    other.Quality = 3
+    character.wear(other, "right")
+    character.hold(welder, "left")
+    load_into(welder, new_item("oxygentank"))
+    load_into(other.tool.securityarm_stunbaton, new_item("batterycell"))
+    load_into(other.tool.armflashlight, new_item("batterycell"))
+    press_key()
+    for _, text in ipairs({ "Left arm: utilityarmprosthetic (Normal)", "Right arm: securityarmprosthetic (Masterwork)",
+        "Welding Tool  (in hand)", "2 batteries", "the wrong tank" }) do
+        check("shows " .. text, shows(text), texts())
+    end
+    eq("two lists", (U.lists[arm.ID] and 1 or 0) + (U.lists[other.ID] and 1 or 0), 2)
+    think(1.1)
+    think(1.1)
+    eq("both said", #world.said, 2)
+    click("Swap")
+    check("the list is open", U.picking == welder.ID)
+    take_from(welder)
+    think()
+    eq("the tool is gone: the list closes", U.picking, nil)
+end)
+
 test("without an arm the key says so", function()
     local _, U = load_mod()
     Character.Controlled = new_character()
@@ -777,19 +914,33 @@ test("a client's window waits for the answer, or says none came", function()
     click("Take out")
     check("asking", shows("Asking the server"), texts())
     eq("buttons off meanwhile", buttons("Take out")[1].Enabled, false)
-    local answer = message()
-    answer.WriteUInt16(C.NO_ROOM)
-    world.receives[C.NET_DONE](answer)
-    think()
+    local function answer(asked, result)
+        local reply = message()
+        reply.WriteUInt16(asked.values[1])
+        reply.WriteUInt16(result)
+        world.receives[C.NET_DONE](reply)
+        think()
+    end
+    answer(world.sent[1], C.NO_ROOM)
     check("the answer", shows("No room"), texts())
     click("Take out")
     think(3.1)
-    check("none came", shows("The server didn't answer"), texts())
+    check("none came", shows("No answer from the server"), texts())
     eq("buttons on again", buttons("Take out")[1].Enabled, true)
-    answer.at = 0
-    world.receives[C.NET_DONE](answer)
-    check("a late answer changes nothing", shows("The server didn't answer"))
-    eq("on", U.enabled, true)
+    answer(world.sent[2], C.OK)
+    check("a late answer changes nothing", shows("No answer from the server"))
+    click("Take out")
+    answer(world.sent[2], C.OK)
+    check("nor does it answer the next request", shows("Asking the server"), texts())
+    U.close()
+    press_key()
+    click("Take out")
+    answer(world.sent[3], C.OK)
+    check("also after closing and opening", shows("Asking the server"), texts())
+    answer(world.sent[4], C.OK)
+    check("its own answer does", shows("weldingfueltank taken out of the Welding Tool."), texts())
+    world.receives[C.NET_DONE](message())
+    eq("on after an unreadable answer", U.enabled, true)
 end)
 
 test("warnings: on the second look, once, again after it came back, and not when unticked", function()
@@ -816,6 +967,40 @@ test("warnings: on the second look, once, again after it came back, and not when
     world.warnings = false
     for _ = 1, 3 do think(1.1) end
     eq("unticked", #world.said, 2)
+end)
+
+test("changing to another character and back does not say it again; the window can be opened for each", function()
+    load_mod()
+    local first, _, welder = utility()
+    load_into(welder, new_item("oxygentank"))
+    think(1.1)
+    think(1.1)
+    eq("said", #world.said, 1)
+    local second = utility()
+    for _ = 1, 3 do think(1.1) end
+    eq("nothing wrong with the second", #world.said, 1)
+    Character.Controlled = nil
+    think(1.1)
+    Character.Controlled = first
+    for _ = 1, 3 do think(1.1) end
+    eq("not again", #world.said, 1)
+    Character.Controlled = second
+    press_key()
+    check("open", ProstheticsPlus.ArmCheckUI.frame ~= nil)
+end)
+
+test("one battery in a tool that does not use it: said, and one click puts it back", function()
+    local C = load_mod()
+    local character, arm, baton, flashlight = security()
+    local cell = load_into(baton, new_item("batterycell", 80))
+    eq("it powers nothing", ProstheticsPlus.Battery.of(arm), nil)
+    eq("a problem", C.problems(C.read(character)[1])[1].kind, "stray")
+    press_key()
+    check("the banner", shows("The arm's battery is in the securityarm_stunbaton"), texts())
+    click("Put it back")
+    eq("back", inside(flashlight), cell)
+    eq("it powers the arm", ProstheticsPlus.Battery.of(arm), cell)
+    check("the banner is gone", not shows("without power"), texts())
 end)
 
 test("a widget that fails turns the window off with one line, and leaves the moves", function()

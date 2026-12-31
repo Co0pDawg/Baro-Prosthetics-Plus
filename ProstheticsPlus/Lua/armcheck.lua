@@ -4,18 +4,20 @@
 -- AutoHand.tools_of / is_arm_tool and Battery.TOOLS / FLASHLIGHT); its state is ProstheticsPlus.ArmCheck. The window
 -- itself is Lua/armcheckui.lua. Not run in game.
 --
--- The arms' containers are locked (Items/*.xml), so the game's own inventory never shows a stowed tool's tank or cell;
--- only the tool in hand can be loaded by dragging.
+-- The arms' containers are locked, or on the Security Arm not drawn (Items/*.xml, Lua/mount.lua), so the game's own
+-- inventory never shows a stowed tool's tank or cell; only the tool in hand can be loaded by dragging.
 --
 --   * Reading (every process, public members only): C.read(character) lists the worn arms with their tools in mode
 --     order. C.FUELS are the tools that burn a tank, with the tank that is right for each: the welding tool and the
 --     plasma cutter accept both kinds (tools.xml, Containable weldingtoolfuel,oxygensource) and explode on the wrong
 --     one. The battery tools are the flashlight and Battery.TOOLS (the baton, the sonar); an arm is meant to hold one
---     cell, which Lua/battery.lua moves to the tool in use. Everything else (harpoons, syringes, medicine, flares, HMG
---     ammo, phosphorus, a mounted weapon) is listed and never moved.
+--     cell, which Lua/battery.lua moves to the tool in use. One cell in another tool than that (stray) powers nothing
+--     (Battery.of), so it is a problem too, and every battery move ends by putting it where it belongs. Everything
+--     else (harpoons, syringes, medicine, flares, HMG ammo, phosphorus, a mounted weapon) is listed and never moved.
 --   * Spares: what the character carries loose or in a hand, or inside a storage item it carries (tag
---     mobilecontainer: a toolbelt, backpack or toolbox). Never from a diving suit, a mask or another tool. Only the right
---     tank, and nothing empty.
+--     mobilecontainer: a toolbelt, backpack or toolbox). Never from a diving suit, a mask or another tool, nor from
+--     storage that runs on a battery itself (C.POWERED_TAGS: the Artifact Transport Case, the Cargo Scooter), and
+--     nothing is put away there. Only the right tank, and nothing empty.
 --   * Moves (single player and a server process): the game's own puts, with their network events, so it syncs them. A
 --     spare alone in its slot trades places with the old item (Inventory.TrySwapping, Inventory.cs:785); one from a
 --     stack goes in after the old item was put away. That swap can drop an oxygen tank on the floor when the spare's
@@ -23,7 +25,8 @@
 --     moves. No item is spawned, dropped or deleted. The puts into items name no user, as Lua/battery.lua's do.
 --   * Multiplayer: a client sends what it wants (C.NET_DO: the move and the IDs of the arm, the tool and the item) and
 --     moves nothing. The server looks for all three only on the sender's own character, checks everything again and
---     answers with a result (C.NET_DONE). A bad message never turns anything off.
+--     answers with a result (C.NET_DONE) and the request's number, so a late answer is not taken for another's. A bad
+--     message never turns anything off.
 
 local UAP = ProstheticsPlus
 local C = UAP.ArmCheck or {}
@@ -38,10 +41,14 @@ C.FUELS = {
 }
 C.CELL_TAG = "mobilebattery"
 C.STORAGE_TAG = "mobilecontainer"
+C.POWERED_TAGS = { "poweredcontainer", "scooter" }
 C.NET_DO = "ProstheticsPlus.armCheck.do"
 C.NET_DONE = "ProstheticsPlus.armCheck.done"
 C.SWAP, C.TAKE, C.TIDY = 1, 2, 3
 C.OK, C.NO_ROOM, C.CHANGED, C.REFUSED = 0, 1, 2, 3
+C.EMPTIED = 4 -- the new one did not go in and the old one did not go back: it is carried, the tool is empty
+C.STRAY = 5   -- done, but the arm's one cell is still in a tool that does not use it
+C.asked = C.asked or 0 -- the number of the last request sent; never set back, so an old answer stays old
 
 local function log_once(err)
     if C.logged then return end
@@ -156,6 +163,7 @@ local function read_arm(arm, side)
     end
     -- Where the battery row looks: the tool that holds the arm's cell, else the one a new cell goes into.
     out.battery = out.cells[1] or out.home
+    out.stray = out.home ~= nil and #out.cells == 1 and out.cells[1] ~= out.home
     return out
 end
 
@@ -180,12 +188,20 @@ local function by_id(list, id)
     return nil
 end
 
+local function is_storage(item)
+    if item.HasTag(C.STORAGE_TAG) ~= true then return false end
+    for _, tag in ipairs(C.POWERED_TAGS) do
+        if item.HasTag(tag) == true then return false end
+    end
+    return true
+end
+
 -- The storage items the character carries, once each.
 local function storages_of(inventory)
     local out, seen = {}, {}
     for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
         local item = inventory.GetItemAt(i)
-        if item ~= nil and not seen[item.ID] and item.HasTag(C.STORAGE_TAG) == true then
+        if item ~= nil and not seen[item.ID] and is_storage(item) then
             seen[item.ID] = true
             local own = item.OwnInventory
             if own ~= nil and own.Locked ~= true then out[#out + 1] = { item = item, inventory = own } end
@@ -221,10 +237,11 @@ function C.spares(character, tool)
     return out
 end
 
--- What is wrong with an arm: { key, kind = "cells" | "tank", tool }, the key naming the occurrence.
+-- What is wrong with an arm: { key, kind = "cells" | "stray" | "tank", tool }, the key naming the occurrence.
 function C.problems(arm)
     local out = {}
     if #arm.cells > 1 then out[1] = { key = "cells:" .. arm.id, kind = "cells" } end
+    if arm.stray then out[1] = { key = "stray:" .. arm.id, kind = "stray", tool = arm.cells[1] } end
     for _, tool in ipairs(arm.tools) do
         if tool.kind == "fuel" and tool.wrong then
             out[#out + 1] = { key = "tank:" .. tool.id .. ":" .. tool.loaded.ID, kind = "tank", tool = tool }
@@ -264,13 +281,27 @@ local function swap(character, tool, spare)
         if now == nil or now.ID ~= old.ID then return C.CHANGED end
     end
     if not stow(character, old) then return C.NO_ROOM end
-    if put(inventory, 0, spare.item, false) then return C.OK end
-    put(inventory, 0, old, false)
-    return C.REFUSED
+    -- The old one is out now, so from here an error must not skip putting it back.
+    local ok, done = pcall(put, inventory, 0, spare.item, false)
+    if ok and done then return C.OK end
+    if not ok then log_once(done) end
+    local restored, back = pcall(put, inventory, 0, old, false)
+    if restored and back then return C.REFUSED end
+    log_once("the old " .. UAP.identifier_of(old) .. " did not go back into the " .. tool.identifier
+        .. (restored and "" or ": " .. tostring(back)))
+    return C.EMPTIED
+end
+
+-- Puts the arm's one cell where the arm uses it. True when it is there, or there is nothing to put.
+local function settle(arm)
+    local now = read_arm(arm.item, arm.side)
+    if not now.stray then return true end
+    return put(now.home.item.OwnInventory, 0, now.cells[1].loaded, false)
 end
 
 -- Back to one cell: the one with the most charge stays, in the tool it belongs in; the others are put away.
 local function tidy(character, arm)
+    if arm.stray then return settle(arm) and C.OK or C.REFUSED end
     if #arm.cells < 2 then return C.CHANGED end
     local keep = arm.cells[1]
     for _, tool in ipairs(arm.cells) do
@@ -279,10 +310,7 @@ local function tidy(character, arm)
     for _, tool in ipairs(arm.cells) do
         if tool ~= keep and not stow(character, tool.loaded) then return C.NO_ROOM end
     end
-    if arm.home ~= nil and arm.home ~= keep and arm.home.item.OwnInventory.GetItemAt(0) == nil then
-        put(arm.home.item.OwnInventory, 0, keep.loaded, false)
-    end
-    return C.OK
+    return settle(arm) and C.OK or C.STRAY
 end
 
 -- One move for `character`, everything looked up again on that character: the result code. Raises on an engine error.
@@ -298,14 +326,17 @@ function C.act(character, op, arm_id, tool_id, item_id)
     if tool == nil or tool.kind == nil then return C.CHANGED end
     if op == C.TAKE then
         if tool.loaded == nil or tool.loaded.ID ~= item_id then return C.CHANGED end
-        return stow(character, tool.loaded) and C.OK or C.NO_ROOM
+        if not stow(character, tool.loaded) then return C.NO_ROOM end
+        return (tool.kind ~= "battery" or settle(arm)) and C.OK or C.STRAY
     end
     if op ~= C.SWAP then return C.REFUSED end
     -- A cell goes only where the arm's battery is, never into a second tool.
     if tool.kind == "battery" and tool ~= arm.battery then return C.CHANGED end
     local spare = by_id(C.spares(character, tool), item_id)
     if spare == nil then return C.CHANGED end
-    return swap(character, tool, spare)
+    local result = swap(character, tool, spare)
+    if result == C.OK and tool.kind == "battery" and not settle(arm) then return C.STRAY end
+    return result
 end
 
 local function guarded_act(...)
@@ -317,33 +348,38 @@ end
 
 -- Asking -------------------------------------------------------------------------------------------------
 
--- The window's request for the player's own character: the result code, or nil when the server will answer (then
--- C.on_result gets it).
+-- The window's request for the player's own character: the result code, or nil and the request's number when the server
+-- will answer (then C.on_result gets both).
 function C.request(character, op, arm_id, tool_id, item_id)
     if C.authoritative then return guarded_act(character, op, arm_id, tool_id or 0, item_id or 0) end
+    if not C.can_hear then return C.REFUSED end -- the answer could not be received: ask for nothing
+    local number = C.asked % 65535 + 1
+    C.asked = number
     local ok, err = pcall(function()
         local message = Networking.Start(C.NET_DO)
+        message.WriteUInt16(number)
         message.WriteUInt16(op)
         message.WriteUInt16(arm_id)
         message.WriteUInt16(tool_id or 0)
         message.WriteUInt16(item_id or 0)
         Networking.Send(message, DeliveryMethod.Reliable)
     end)
-    if ok then return nil end
+    if ok then return nil, number end
     log_once(err)
     return C.REFUSED
 end
 
 -- Server: a client's request, for the character that client controls and no other.
 function C.on_do_message(message, client)
-    local read, op, arm_id, tool_id, item_id = pcall(function()
-        return message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16()
+    local read, number, op, arm_id, tool_id, item_id = pcall(function()
+        return message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16()
     end)
     if not read then return end
     local found, character = pcall(function() return client.Character end)
     local result = found and guarded_act(character, op, arm_id, tool_id, item_id) or C.REFUSED
     local ok, err = pcall(function()
         local reply = Networking.Start(C.NET_DONE)
+        reply.WriteUInt16(number)
         reply.WriteUInt16(result)
         Networking.Send(reply, client.Connection, DeliveryMethod.Reliable)
     end)
@@ -352,8 +388,8 @@ end
 
 -- Multiplayer client: the server's answer.
 function C.on_done_message(message)
-    local ok, result = pcall(function() return message.ReadUInt16() end)
-    if ok and C.on_result ~= nil then C.on_result(result) end
+    local ok, number, result = pcall(function() return message.ReadUInt16(), message.ReadUInt16() end)
+    if ok and C.on_result ~= nil then C.on_result(result, number) end
 end
 
 -- `authoritative`: single player or a server process. `client`: single player or a multiplayer client. Never raises.
@@ -361,12 +397,14 @@ function C.install(authoritative, client)
     C.authoritative = authoritative == true
     C.logged = nil
     C.on_result = nil
+    C.can_hear = false
     if C.authoritative and client then return end -- single player: no messages
     local ok, err = pcall(function()
         if C.authoritative then
             Networking.Receive(C.NET_DO, C.on_do_message)
         else
             Networking.Receive(C.NET_DONE, C.on_done_message)
+            C.can_hear = true
         end
     end)
     if not ok then log_once(err) end

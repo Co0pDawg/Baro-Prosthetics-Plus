@@ -359,7 +359,8 @@ end
 -- The utility arm's hooks and patches (upgrade step and auto hand), the arm light's hooks, the
 -- weapon mount's hooks and patches (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in
 -- front's (Lua/armdepth.lua), the flare launcher's (Lua/flare.lua), the harness cap's (Lua/chest.lua), the
--- Mag-Lock leg's (Lua/maglock.lua), the health key shortcut's (Lua/healthkey.lua, tested in
+-- Mag-Lock leg's (Lua/maglock.lua), the arm check's (Lua/armcheckui.lua, tested in
+-- tests/lua/arm_check.lua), the health key shortcut's (Lua/healthkey.lua, tested in
 -- tests/lua/healthkey.lua) and the research step's (Lua/research.lua, tested in tests/lua/research.lua),
 -- registered by the same init.lua.
 local UTILITY_PART = {

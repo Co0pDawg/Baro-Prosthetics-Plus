@@ -5,14 +5,15 @@
 --
 --   ArmInFront      (on)   the arm in front (Lua/armdepth.lua)
 --   SkipFlashlight  (off)  a tap of an arm's mode key passes over the arm's flashlight; the tool wheel still
---                          offers it, since most arms take their battery only through the held flashlight
+--                          offers it, since without the arm check window most arms take their battery only
+--                          through the held flashlight
 --   ArmWarnings     (on)   the arm check's on-screen warnings (Lua/armcheckui.lua)
 --   ArmCheckKey     (F9)   opens the arm check window; a key, not a box, so it is looked up on its own: a page
 --                          that cannot give it leaves the boxes working and the key on F9
 --
 -- Values are read live (Settings.get), so a change counts once the player presses Apply. Without the page (a
 -- LuaCs without ConfigService, a setting that is missing or cannot be read) every setting keeps its default,
--- with one line in the log; nothing here raises.
+-- with one line in the log for the boxes and one for the key; nothing here raises.
 
 local UAP = ProstheticsPlus
 local S = UAP.Settings or {}

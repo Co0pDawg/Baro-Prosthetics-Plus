@@ -94,7 +94,7 @@
 -- raise; then the multiplayer-client return; then the upgrade step's own hooks. Those Hook.Add calls are not
 -- wrapped, so they come last: a failure there cannot keep the client-side features from loading, and a joined client
 -- reaches the mount, arm quality, the saw, the wheel, the arm light's slice, the arm in front, the harness cap, the
--- mag-lock leg and the health key shortcut before the return (tests/lua/bundle.lua checks both).
+-- mag-lock leg, the arm check and the health key shortcut before the return (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
