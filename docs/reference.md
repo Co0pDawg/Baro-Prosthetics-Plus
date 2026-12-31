@@ -545,7 +545,7 @@ Needs LuaCs on your own game (see [Requirements](#requirements)). New in 1.0.10;
 
 Needs LuaCs on your own game, and in multiplayer on the server too for the buttons (see [Requirements](#requirements)). New in 1.0.10; not run in game. **F9** (change it in the [settings](#settings)) or the console command `pp_armcheck` opens and closes a window with one column per arm of this mod you wear.
 
-- **Arm battery:** the arm's one cell, its charge and the tool it is in now ([one battery per arm](wiki/Arm-Light-and-Battery.md)).
+- **Arm battery:** the arm's one cell, its charge and the tool it is in now ([one battery per arm](wiki/Arm-Light-and-Battery.md)). A cell in another of the arm's tools shows in that tool's row.
 - **Tanks:** the welding tool, plasma cutter, flamer, steam cannon and propulsor each show their own tank.
 - **Everything else** (harpoons, syringes, medicine, flares, HMG ammo, phosphorus, a mounted weapon) is listed without buttons.
 - **Swap / Load:** lists what you carry that is right for that tool, fullest first, from your inventory, your hands and the storage items you carry (toolbelt, backpack, toolbox). Not from a diving suit, a mask, another tool or storage that runs on a battery itself (the Artifact Transport Case, the Cargo Scooter), and nothing empty. The old tank or cell goes to your inventory or bag.

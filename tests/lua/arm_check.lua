@@ -771,6 +771,7 @@ test("the banners and their buttons", function()
     check("two batteries", shows("2 batteries in one arm: 64% in the armflashlight and 100% in the securityarm_stunbaton"), texts())
     low.ConditionPercentage = 63
     think()
+    check("the baton's row shows its cell", shows("securityarm_stunbaton|batterycell|100%"), texts())
     check("the banner follows the charge", shows("one arm: 63% in the armflashlight"), texts())
     click("Keep the fullest")
     check("gone", not shows("2 batteries"))
@@ -887,9 +888,17 @@ test("without the shared battery each tool keeps its own cell: no complaint and 
     local first, own = load_into(flashlight, new_item("batterycell", 60)), load_into(baton, new_item("batterycell", 90))
     for _ = 1, 3 do think(1.1) end
     eq("two are fine", #world.said, 0)
+    press_key()
+    check("both are shown", shows("60%") and shows("90%"), texts())
+    check("the baton does not claim to share", not shows("securityarm_stunbaton|Uses the arm battery"), texts())
+    own.ConditionPercentage = 85
+    think()
+    check("its charge follows", shows("85%"), texts())
     eq("nothing to tidy", C.act(character, C.TIDY, arm.ID, 0, 0), C.REFUSED)
     eq("take out the flashlight's", C.act(character, C.TAKE, arm.ID, flashlight.ID, first.ID), C.OK)
     eq("the baton keeps its own", inside(baton), own)
+    think()
+    check("the empty flashlight says so", shows("armflashlight|Empty"), texts())
     eq("one in the baton is fine", #C.problems(C.read(character)[1]), 0)
 end)
 

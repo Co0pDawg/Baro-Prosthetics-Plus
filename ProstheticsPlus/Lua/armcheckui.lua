@@ -12,8 +12,8 @@
 --     (U.signature) and never while the mouse button is down, so a click is not lost; charges are written in place.
 --     A click only marks what to do; the think does it, so no button is removed inside its own click.
 --   * Warnings: while the box is ticked, two cells in one arm, a cell in another tool than the one using it or the
---     wrong tank in a tool are said once on screen, when seen on two looks in a row (U.WARN_EVERY apart), so a cell on its way between
---     tools says nothing. Kept per character, so changing to another and back does not say it again.
+--     wrong tank in a tool are said once on screen, when seen on two looks in a row (U.WARN_EVERY apart), so a cell on
+--     its way between tools says nothing. Kept per character, so changing to another and back does not say it again.
 -- A failure logs "arm check window off: <error>" once, closes the window and turns it off for the session.
 
 local UAP = ProstheticsPlus
@@ -267,8 +267,11 @@ local function add_tool(list, arm, tool, spares, palette, title)
         charge(below, tool.loaded, palette, text, tool.wrong and palette.bad or palette.dim)
     elseif loadable then
         label(below, 1, 1, "Empty", palette.low)
+    elseif tool.kind == "battery" and tool.loaded ~= nil and tool ~= arm.battery then -- a cell of its own
+        charge(below, tool.loaded, palette, name_of(tool.loaded), palette.dim)
     elseif tool.kind == "battery" then
-        label(below, 1, 1, "Uses the arm battery", palette.dim)
+        local own = tool.loaded == nil and not C.shared()
+        label(below, 1, 1, own and "Empty" or "Uses the arm battery", palette.dim)
     else
         local parts = {}
         for i, held in ipairs(tool.contents) do
