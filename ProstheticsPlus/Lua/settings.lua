@@ -8,6 +8,7 @@
 --                          offers it, since without the arm check window most arms take their battery only
 --                          through the held flashlight
 --   ArmWarnings     (on)   the arm check's on-screen warnings (Lua/armcheckui.lua)
+--   ArmCheckAlt     (on)   Alt + an arm's mode key opens the arm check window too
 --   ArmCheckKey     (F9)   opens the arm check window; a key, not a box, so it is looked up on its own: a page
 --                          that cannot give it leaves the boxes working and the key on F9
 --
@@ -20,7 +21,7 @@ local S = UAP.Settings or {}
 UAP.Settings = S
 
 S.PACKAGE_NAME = "Prosthetics Plus" -- filelist.xml's name; settings are looked up per package
-S.DEFAULTS = { ArmInFront = true, SkipFlashlight = false, ArmWarnings = true } -- as Config/Settings.xml
+S.DEFAULTS = { ArmInFront = true, SkipFlashlight = false, ArmWarnings = true, ArmCheckAlt = true } -- as Config/Settings.xml
 S.FLASHLIGHT = "armflashlight" -- the flashlight's item identifier, on every arm of the package
 S.FILTER_NAME = "ProstheticsPlus"
 S.KEY_NAME, S.KEY_DEFAULT = "ArmCheckKey", "F9" -- as Config/Settings.xml

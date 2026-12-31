@@ -62,6 +62,18 @@
 --                      one log line. Callable whether or not the wheel is active.
 --   ArmWheel.cycle_filters  (from version 6) the registered filters by name. A copy that replaces
 --                      an older one keeps the older one's filters.
+--   ArmWheel.add_key_handler(name, handler) -> boolean  (from version 6)
+--                      registers a key handler under the string `name` (a later call with the same name
+--                      replaces it); false, and nothing registered, unless `name` is a string and
+--                      `handler` a function:
+--                        handler(arm_item) -> true when it took this press of the arm's mode key (with
+--                          a key of its own held, say): the arm then neither cycles nor opens the
+--                          wheel. Asked once when a press starts, after the wheel's own gates, and not
+--                          while Shift is held. A turn of the mouse wheel is a press each time.
+--                      A handler that raises counts as "no", with one log line. Callable whether or not
+--                      the wheel is active.
+--   ArmWheel.key_handlers  (from version 6) the registered handlers by name. A copy that replaces an
+--                      older one keeps the older one's handlers.
 --   Text keys (optional, in any mod's texts): armwheel.<arm identifier>.mode<N> labels mode N of that
 --   arm (N = 0 for the bare hand); armwheel.hand labels every arm's bare hand; armwheel.light.on and
 --   armwheel.light.off (from version 2) label the light slice. Without them the hub names a slice
@@ -69,7 +81,8 @@
 --   in the hub while it is highlighted.
 --
 -- Version 6: cycle filters (ArmWheel.add_cycle_filter above), so a mod can let its player cycle past a
--- tool that the wheel still offers. With no filter, cycling is as in version 5. Everything in the
+-- tool that the wheel still offers, and key handlers (ArmWheel.add_key_handler), so a mod can give a
+-- modifier + the mode key a job of its own. With neither, the keys work as in version 5. Everything in the
 -- contract of versions 2 to 5 is unchanged.
 --
 -- Version 5: the wheel opens on a mouse button too. The game reports a mouse button as hit only on the
@@ -190,12 +203,15 @@ if type(previous) == "table" then
     if type(previous.release) == "function" then pcall(previous.release) end
 end
 
-local AW = { VERSION = VERSION, active = false, light_providers = {}, cycle_filters = {} }
+local AW = { VERSION = VERSION, active = false, light_providers = {}, cycle_filters = {}, key_handlers = {} }
 if type(previous) == "table" and type(previous.light_providers) == "table" then
     AW.light_providers = previous.light_providers
 end
 if type(previous) == "table" and type(previous.cycle_filters) == "table" then
     AW.cycle_filters = previous.cycle_filters
+end
+if type(previous) == "table" and type(previous.key_handlers) == "table" then
+    AW.key_handlers = previous.key_handlers
 end
 ArmWheel = AW
 
@@ -421,6 +437,25 @@ function AW.add_cycle_filter(name, filter)
     return true
 end
 
+-- Public: see the contract at the top.
+function AW.add_key_handler(name, handler)
+    if type(name) ~= "string" or type(handler) ~= "function" then return false end
+    AW.key_handlers[name] = handler
+    return true
+end
+
+local function handled(arm)
+    for name, handler in pairs(AW.key_handlers) do
+        local ok, took = pcall(handler, arm)
+        if not ok then
+            AW.note("handler " .. name, "key handler " .. name .. " skipped: " .. tostring(took))
+        elseif took == true then
+            return true
+        end
+    end
+    return false
+end
+
 local function passed_over(arm, tool, mode)
     for name, filter in pairs(AW.cycle_filters) do
         local ok, skip = pcall(filter, arm, tool, mode)
@@ -555,6 +590,7 @@ function AW.take_key(component, ptable)
         AW.request_mode(component.Item, 0, component)
         return
     end
+    if handled(component.Item) then return end
     AW.press = {
         arm = component.Item,
         component = component,

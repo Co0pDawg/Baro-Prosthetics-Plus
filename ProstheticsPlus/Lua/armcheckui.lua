@@ -2,7 +2,8 @@
 -- Loaded by Lua/Autorun/init.lua after Lua/armcheck.lua, which reads the arms and moves the items, and Lua/settings.lua
 -- (the key and the warnings' box); its state is ProstheticsPlus.ArmCheckUI. Client only. Not run in game.
 --
---   * Opens and closes with the key from the Mod Settings page (F9 at first) or the console command pp_armcheck; closes
+--   * Opens and closes with Alt + an arm's mode key (on_arm_key, through the tool wheel's key handlers; its box on the
+--     Mod Settings page turns that off), the key from that page (F9 at first) or the console command pp_armcheck; closes
 --     too with its X, with Escape, when the arms come off, when the character dies or changes and at round end.
 --   * Escape: a Before patch on GUI.TogglePauseMenu(), the one call the game makes for an Escape nothing else took
 --     (GameMain.cs:929), closes the window in place of opening the pause menu.
@@ -22,6 +23,8 @@ local U = UAP.ArmCheckUI or {}
 UAP.ArmCheckUI = U
 
 U.HOOK = "ProstheticsPlus.armCheckThink"
+U.HANDLER = "ProstheticsPlus.armCheck"
+U.KEY_WAIT = 0.3 -- seconds until Alt + the arm key counts again: a mouse wheel key hits many times in one turn
 U.COMMAND = "pp_armcheck"
 U.REFRESH = 0.25
 U.WARN_EVERY = 1.0
@@ -97,6 +100,7 @@ local function reset_window()
     U.waiting = nil    -- { text, left, number }: a request the server has not answered
     U.message = ""
     U.wearer = nil
+    U.marked = nil     -- the ID of the arm whose key opened the window
     U.timer = 0
 end
 
@@ -112,6 +116,8 @@ end
 function U.reset()
     U.close()
     C.new_round()
+    U.arm_key = nil    -- the arm whose key was pressed with Alt, until the next think
+    U.key_wait = 0
     U.warn_timer = 0
     U.warned = {}      -- character ID -> problem key -> 1 seen once, 2 said
 end
@@ -315,8 +321,8 @@ local function add_arm(parent, width, arm, spares, palette)
     local column = GUI.LayoutGroup(rect(width, 1, parent))
     column.Stretch = true
     local quality = U.QUALITY[(tonumber(arm.item.Quality) or 0) + 1] or ""
-    label(column, 1, 0.08, side_name(arm) .. ": " .. name_of(arm.item) .. " (" .. quality .. ")", palette.text,
-        GUI.Style.Font)
+    label(column, 1, 0.08, side_name(arm) .. ": " .. name_of(arm.item) .. " (" .. quality .. ")",
+        U.marked == arm.id and palette.good or palette.text, GUI.Style.Font)
     local list = GUI.ListBox(rect(1, 0.92, column))
     U.lists[arm.id] = list
     for _, problem in ipairs(C.problems(arm)) do add_problem(list.Content, arm, problem, palette) end
@@ -402,7 +408,8 @@ local function refresh(character)
     end
 end
 
-function U.open()
+-- `arm_id`: the arm whose key opened it, or nil.
+function U.open(arm_id)
     U.close()
     if U.enabled ~= true or not UAP.is_round_running() then return end
     local character = own_character()
@@ -412,11 +419,19 @@ function U.open()
         return
     end
     U.wearer = character.ID
+    U.marked = arm_id
     refresh(character)
 end
 
-function U.toggle()
-    if U.frame ~= nil then U.close() else U.open() end
+function U.toggle(arm_id)
+    if U.frame ~= nil then U.close() else U.open(arm_id) end
+end
+
+-- The tool wheel's key handler: true takes the press of `arm`'s mode key, so the arm does not switch.
+local function on_arm_key(arm)
+    if U.enabled ~= true or not UAP.Settings.get("ArmCheckAlt") or PlayerInput.IsAltDown() ~= true then return false end
+    if U.key_wait <= 0 then U.arm_key = arm.ID end
+    return true
 end
 
 -- Warnings -------------------------------------------------------------------------------------------------------
@@ -446,7 +461,17 @@ local function can_use_key()
 end
 
 local function step(delta)
-    if can_use_key() and UAP.Settings.key_hit() then U.toggle() end
+    U.key_wait = math.max(0, U.key_wait - delta)
+    local arm_key = U.arm_key
+    U.arm_key = nil
+    if can_use_key() then
+        if arm_key ~= nil then
+            U.key_wait = U.KEY_WAIT
+            U.toggle(arm_key)
+        elseif UAP.Settings.key_hit() then
+            U.toggle()
+        end
+    end
     local character = own_character()
     if character ~= nil and UAP.is_round_running() then C.ask_shared() end
     if U.frame ~= nil then
@@ -541,7 +566,12 @@ function U.install(client)
             if not toggled then U.fail(problem) end
         end)
     end)
+    if type(ArmWheel) == "table" and type(ArmWheel.add_key_handler) == "function" then
+        ArmWheel.add_key_handler(U.HANDLER, on_arm_key)
+    else
+        UAP.Log("arm check: Alt + an arm's mode key is unavailable: the tool wheel has no key handlers")
+    end
     if not added then UAP.Log("arm check: no " .. U.COMMAND .. " command (" .. tostring(why) .. ")") end
-    UAP.Log("arm check on: press the arm check key (F9 unless changed in Mod Settings)"
+    UAP.Log("arm check on: press Alt + an arm's mode key, or the arm check key (F9 unless changed in Mod Settings)"
         .. (added and " or run " .. U.COMMAND or ""))
 end

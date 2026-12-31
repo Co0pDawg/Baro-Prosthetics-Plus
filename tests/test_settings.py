@@ -52,7 +52,7 @@ class SettingsPageTest(unittest.TestCase):
         found = DEFAULTS.search((PACKAGE / "Lua" / "settings.lua").read_text(encoding="utf-8"))
         assert found is not None
         script = dict(pair.split(" = ") for pair in found.group(1).split(", "))
-        want = {"ArmInFront": "true", "SkipFlashlight": "false", "ArmWarnings": "true"}
+        want = {"ArmInFront": "true", "SkipFlashlight": "false", "ArmWarnings": "true", "ArmCheckAlt": "true"}
         assert page == script == want
         assert keys == {"ArmCheckKey": "F9"}
         source = (PACKAGE / "Lua" / "settings.lua").read_text(encoding="utf-8")

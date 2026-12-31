@@ -17,7 +17,7 @@ A Barotrauma mod for the Home & Harbor DLC's arm prosthetics:
 - four [medical implants](#medical-implants) for the same slot: the **Subdermal Regenerator** (slow healing of wounds, bleeding and burns), the **Subdermal Immuno-Enhancer** (clears infected wounds and keeps up husk resistance, with a slight alcohol sensitivity), the **Tracheal Calyxanide Infuser** (husk immunity) and the **Subdermal Panacea Weave** (the Infuser and the Immuno-Enhancer in one);
 - every arm of the mod has a [flashlight mode](#arm-light) as its last mode (on the Security Arm too, after a mounted weapon since 1.0.6; on the Diver's Arm, the last before its flare launcher; mode 2 on the DLC's weapon arms): a flashlight in the arm's hand that holds a battery;
 - with LuaCs: [arms from an existing save](#arms-from-an-existing-save) get the tools their arm gained since (every arm of the mod), the Diver's Arm's [flare launcher](#the-flare-launcher) fires its flares, an [automatic hand](#automatic-hand) on every arm of the mod, [surgery with the medic arm's saw](#surgery-with-the-medic-arms-saw), a [tool wheel](#tool-wheel) to pick any arm's mode directly, and the [arm light](#arm-light): a beam (or a glow) on the tool in the arm's hand, switched from the tool wheel and fed by the arm's battery, [one battery per arm](#one-battery-per-arm) for the flashlight, the stun baton, the sonar and the coil-rifle mode, costing less on a better arm, and the [arm in front](#arm-in-front): while you wear an arm prosthetic, your left arm is drawn in front of the body while you face right and your right arm while you face left, and the [health key shortcut](#health-key-shortcut): Shift + the health key opens the health window straight on Augments and prostheses;
-- with LuaCs, an [arm check window](#arm-check) (F9) shows the tanks and batteries in your arms and swaps them;
+- with LuaCs, an [arm check window](#arm-check) (Alt + an arm's mode key, or F9) shows the tanks and batteries in your arms and swaps them;
 - with LuaCs, [bots change a low battery in their leg](#bots-and-leg-batteries) for a spare they carry;
 - every arm of the mod has a [quality](#quality) level, which the fabricator can raise from the maker's skill and talents; with LuaCs its tools take it, a [console command](#setting-an-arms-quality) sets it, and the Diver's Arm's harpoon gun gets [a slot](#the-gun-slot) for a real Harpoon Gun or Harpoon Coil-Rifle whose quality (and, for the coil-rifle, firing and look) it takes.
 
@@ -533,17 +533,18 @@ Needs LuaCs on your own game (see [Requirements](#requirements)). It works for e
 
 ## Settings
 
-Needs LuaCs on your own game (see [Requirements](#requirements)). New in 1.0.10; not run in game. The game's **Settings > Mod Settings** page has a key and three boxes for Prosthetics Plus. A change counts when you press Apply, also mid-round.
+Needs LuaCs on your own game (see [Requirements](#requirements)). New in 1.0.10; not run in game. The game's **Settings > Mod Settings** page has a key and four boxes for Prosthetics Plus. A change counts when you press Apply, also mid-round.
 
 - **Arm in front** (on by default): the [arm in front](#arm-in-front) drawing. Off: within half a second every character's arms and held items are drawn as the game draws them.
 - **Skip the flashlight when cycling** (off by default): tapping an arm's mode key goes from the tool before the flashlight to the one after it, or to the bare hand. The flashlight stays in the arm, with its mode number and its battery, and on the [tool wheel](#tool-wheel): on most arms the battery goes in through the held flashlight or the [arm check](#arm-check) window. Leave it off if your mode key is the mouse wheel: a scroll cannot open the tool wheel, so you could not reach the flashlight. When the wheel is off or stays out of the way (for example with the health window open), the keys cycle through every mode as in the game, the flashlight too.
+- **Alt + arm key opens the arm check** (on by default): off, only the arm check key and the console command open the window.
 - **Arm check key** (F9) and **Warn about my arms** (on by default): the [arm check](#arm-check) window's key and its on-screen warnings.
 - **Per player:** saved on your own computer, never sent; a server has no page and no say.
 - **Console:** at load, `[ProstheticsPlus] settings page on`. If the page cannot be read, `[ProstheticsPlus] settings page unavailable, using the defaults: <reason>` once, and every box keeps its default. If the key cannot be read, alone or with the page, also `arm check key setting unavailable, using F9: <reason>`.
 
 ## Arm check
 
-Needs LuaCs on your own game, and in multiplayer on the server too for the buttons (see [Requirements](#requirements)). New in 1.0.10; not run in game. **F9** (change it in the [settings](#settings)) or the console command `pp_armcheck` opens and closes a window with one column per arm of this mod you wear.
+Needs LuaCs on your own game, and in multiplayer on the server too for the buttons (see [Requirements](#requirements)). New in 1.0.10; not run in game. **Alt + an arm's mode key** (either Alt; the arm keeps its tool, and its name is green in the window), **F9** (change it in the [settings](#settings)) or the console command `pp_armcheck` opens and closes a window with one column per arm of this mod you wear.
 
 - **Arm battery:** the arm's one cell, its charge and the tool it is in now ([one battery per arm](wiki/Arm-Light-and-Battery.md)). A cell in another of the arm's tools shows in that tool's row.
 - **Tanks:** the welding tool, plasma cutter, flamer, steam cannon and propulsor each show their own tank.

@@ -11,6 +11,9 @@
   <Prosthetics_x0020_Plus.ArmCheckKey.DisplayName>Arm check key</Prosthetics_x0020_Plus.ArmCheckKey.DisplayName>
   <Prosthetics_x0020_Plus.ArmCheckKey.Tooltip>Opens and closes the arm check window: the tank in each tool, the battery in each arm, and buttons to swap them or take them out.</Prosthetics_x0020_Plus.ArmCheckKey.Tooltip>
   <Prosthetics_x0020_Plus.ArmCheckKey.DisplayCategory>Arm check</Prosthetics_x0020_Plus.ArmCheckKey.DisplayCategory>
+  <Prosthetics_x0020_Plus.ArmCheckAlt.DisplayName>Alt + arm key opens the arm check</Prosthetics_x0020_Plus.ArmCheckAlt.DisplayName>
+  <Prosthetics_x0020_Plus.ArmCheckAlt.Tooltip>Hold Alt and press an arm's mode key to open or close the arm check window. The arm does not switch tools then. Alt is also the game's default key for showing item labels.</Prosthetics_x0020_Plus.ArmCheckAlt.Tooltip>
+  <Prosthetics_x0020_Plus.ArmCheckAlt.DisplayCategory>Arm check</Prosthetics_x0020_Plus.ArmCheckAlt.DisplayCategory>
   <Prosthetics_x0020_Plus.ArmWarnings.DisplayName>Warn about my arms</Prosthetics_x0020_Plus.ArmWarnings.DisplayName>
   <Prosthetics_x0020_Plus.ArmWarnings.Tooltip>Shows a message on screen when one of your arms holds more than one battery or one in the wrong tool, or when its welding tool or plasma cutter holds the wrong tank.</Prosthetics_x0020_Plus.ArmWarnings.Tooltip>
   <Prosthetics_x0020_Plus.ArmWarnings.DisplayCategory>Arm check</Prosthetics_x0020_Plus.ArmWarnings.DisplayCategory>

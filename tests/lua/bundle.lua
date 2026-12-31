@@ -213,7 +213,8 @@ local function settings_page(arm_in_front, skip_flashlight)
             return { Name = "Prosthetics Plus" }
         end
     end })
-    local values = { ArmInFront = arm_in_front, SkipFlashlight = skip_flashlight, ArmWarnings = true }
+    local values = { ArmInFront = arm_in_front, SkipFlashlight = skip_flashlight, ArmWarnings = true,
+        ArmCheckAlt = true }
     ConfigService = { TryGetConfig = function(_, _, name) return true, { Value = values[name] } end }
 end
 local function test(name, fn) tests[#tests + 1] = { name = name, fn = fn } end

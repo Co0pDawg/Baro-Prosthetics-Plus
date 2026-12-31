@@ -30,7 +30,7 @@ PACKAGE = REPO / "ProstheticsPlus"
 # tests/lua/armwheel_v2.lua; version 1 was the copy from the Medic Arm repo at commit
 # 610f8b6). A change to the file is a new shared version, made on purpose in every mod that
 # ships it.
-ARMWHEEL_SHA256 = "6e121f33df29b7e33e2534884638f61d229f1f9178e12f1f72bb86aa81c1353b"
+ARMWHEEL_SHA256 = "f57bc1a91501b31ac14ace361a8bc98d721c8271ce5f44ffe110f64917addffa"
 # The previous versions, kept byte for byte for the load-order tests (tests/lua/medic_arm.lua).
 ARMWHEEL_V5_SHA256 = "0ea0906be111700976d1aba91605e673b37d180599c63f370159f9e5ac064999"
 ARMWHEEL_V4_SHA256 = "8350e177f1d3f15cb61daee68816f9e2934e465f15cc8f249d006d295e279a96"

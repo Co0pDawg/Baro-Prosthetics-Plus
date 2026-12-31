@@ -28,7 +28,8 @@ local function reset_world()
     world = {
         logs = {}, packages = { "Vanilla", "Prosthetics Plus" }, asked = {},
         key = false, settings = { ArmInFront = { Value = true }, SkipFlashlight = { Value = false },
-            ArmWarnings = { Value = true }, ArmCheckKey = { IsHit = function() return world.key end } },
+            ArmWarnings = { Value = true }, ArmCheckAlt = { Value = true },
+            ArmCheckKey = { IsHit = function() return world.key end } },
     }
     ArmWheel = nil
     SettingControl = "ISettingControl"

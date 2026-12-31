@@ -1958,6 +1958,42 @@ test("Shift + the mode key puts the tool away at once: no tap, no wheel", functi
     eq("without Shift a tap cycles as in version 3", modes_set(), "0,1")
 end)
 
+test("a key handler can take a press: no tap, no wheel, no vanilla cycle; not with Shift, not past the gates", function()
+    local arm = wheel_world()
+    local asked, take = {}, true
+    eq("a handler must be a function", ArmWheel.add_key_handler("test", true), false)
+    eq("registered", ArmWheel.add_key_handler("test", function(item)
+        asked[#asked + 1] = item
+        return take
+    end), true)
+    press("left")
+    hold(0.5)
+    release("left")
+    eq("asked once", #asked, 1)
+    check("with the arm", asked[1] == arm)
+    eq("nothing set", #world.sets + #world.vanilla_sets, 0)
+    eq("no press", ArmWheel.press, nil)
+    world.shift = true
+    tap("left")
+    world.shift = false
+    eq("Shift does not ask", #asked, 1)
+    CharacterHealth.OpenHealthWindow = new_health(world.patient)
+    tap("left")
+    CharacterHealth.OpenHealthWindow = nil
+    eq("nor a closed gate", #asked, 1)
+    arm.fields.Mode = 0
+    world.sets = {}
+    take = false
+    tap("left")
+    eq("not taken: a tap cycles", modes_set(), "1")
+    ArmWheel.add_key_handler("test", function() error("broken", 0) end)
+    tap("left")
+    tap("left")
+    eq("one that raises is a no", modes_set(), "1,2,3")
+    eq("one line", logs_matching("key handler test skipped: broken"), 1)
+    eq("the wheel stays on", ArmWheel.active, true)
+end)
+
 test("Shift on the right arm's key, and Shift pressed only after the key went down", function()
     local arm = wheel_world()
     world.player.slots = {}
@@ -2462,6 +2498,34 @@ test("Shift + a mouse button: the bare hand on the way down, nothing on the rele
         world.shift = false
         mouse_click("left")
         eq(o .. "without Shift a click cycles once", modes_set(), "1,0,1")
+    end)
+end)
+
+test("a mouse button a key handler takes: asked on the way down, nothing on the release, also the first time", function()
+    in_both_orders(function(order)
+        local o = order.name .. ": "
+        wheel_world()
+        world.think_first = order.think_first
+        local asked, take = 0, true
+        ArmWheel.add_key_handler("test", function()
+            asked = asked + 1
+            return take
+        end)
+        for n = 1, 2 do
+            mouse_down("left")
+            eq(o .. "asked on the way down " .. n, asked, n)
+            eq(o .. "no press " .. n, ArmWheel.press, nil)
+            hold(0.5)
+            mouse_up("left")
+            hold(0.1)
+            eq(o .. "once " .. n, asked, n)
+            eq(o .. "no mode change " .. n, cycles(), 0)
+        end
+        eq(o .. "no wheel", #world.drawn + #world.draws, 0)
+        take = false
+        mouse_click("left")
+        eq(o .. "then a click cycles", modes_set(), "1")
+        ArmWheel.add_key_handler("test", function() return false end)
     end)
 end)
 

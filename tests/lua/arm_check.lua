@@ -280,8 +280,12 @@ local function load_mod(mode)
     for _, file in ipairs({ "core", "autohand", "battery", "armcheck", "armcheckui" }) do
         assert(loadfile(mod_dir .. "/Lua/" .. file .. ".lua"))()
     end
+    ArmWheel = { add_key_handler = function(_, handler) world.arm_key = handler return true end }
     ProstheticsPlus.Settings = {
-        get = function(name) return name == "ArmWarnings" and world.warnings end,
+        get = function(name)
+            if name == "ArmCheckAlt" then return world.alt_box ~= false end
+            return name == "ArmWarnings" and world.warnings
+        end,
         key_hit = function() return world.key == true end,
     }
     ProstheticsPlus.reset_state()
@@ -315,6 +319,7 @@ local function reset_world()
     }
     Keys = { Escape = "Escape", F9 = "F9" }
     PlayerInput = {
+        IsAltDown = function() return world.alt == true end,
         KeyHit = function(key) return world.hit == key end,
         PrimaryMouseButtonHeld = function() return world.held == true end,
         PrimaryMouseButtonClicked = function() return false end,
@@ -748,6 +753,37 @@ test("the key opens it with every tool, a swap by clicks, and the key closes it"
     eq("closed", ProstheticsPlus.ArmCheckUI.frame, nil)
     eq("off the screen", #GUI.Screen.Selected.Frame.children, 0)
     eq("no failure", #world.logs, 1)
+end)
+
+test("Alt + an arm's key opens and closes it, marks that arm and takes the press", function()
+    local _, U = load_mod()
+    local character, arm = utility()
+    local other = new_arm("securityarmprosthetic")
+    character.wear(other, "right")
+    eq("without Alt the key is the arm's", world.arm_key(other), false)
+    think()
+    eq("closed", U.frame, nil)
+    world.alt = true
+    eq("taken", world.arm_key(other), true)
+    eq("not inside the key's own call", U.frame, nil)
+    think(0.01)
+    check("open", U.frame ~= nil)
+    eq("that arm", U.marked, other.ID)
+    for _ = 1, 3 do
+        eq("the same turn of a mouse wheel: taken", world.arm_key(other), true)
+        think(0.01)
+    end
+    check("still open", U.frame ~= nil)
+    think(0.4)
+    eq("taken again", world.arm_key(arm), true)
+    think(0.01)
+    eq("closed again", U.frame, nil)
+    think(0.4)
+    world.alt_box = false
+    eq("box unticked: the arm's key", world.arm_key(arm), false)
+    world.alt_box = true
+    U.enabled = false
+    eq("window off: the arm's key", world.arm_key(arm), false)
 end)
 
 test("no spare says so; a full inventory says so", function()

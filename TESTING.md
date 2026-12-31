@@ -491,18 +491,18 @@ Not run in game: no row is confirmed. Rows ST1-ST9 (1.0.10). Single player, LuaC
 | # | Area | Do | Expect |
 |---|---|---|---|
 | ST1 | Load | Start a round and scroll through the console. | `[ProstheticsPlus] settings page on`, `[ArmWheel] tool wheel on (v6): ...`, and every other `on` line of rows U0 and M0 as before. No `settings page unavailable` line. |
-| ST2 | The page | Esc, Settings, **Mod Settings**, Prosthetics Plus. Hover all four rows. | **Arm in front**, ticked; **Skip the flashlight when cycling**, not ticked; **Arm check key**, F9; **Warn about my arms**, ticked. Readable names and tooltips, no raw `Prosthetics_x0020_Plus...` text. |
+| ST2 | The page | Esc, Settings, **Mod Settings**, Prosthetics Plus. Hover all five rows. | **Arm in front**, ticked; **Skip the flashlight when cycling**, not ticked; **Arm check key**, F9; **Alt + arm key opens the arm check**, ticked; **Warn about my arms**, ticked. Readable names and tooltips, no raw `Prosthetics_x0020_Plus...` text. |
 | ST3 | Nothing changed | Without touching the page: face right and left; tap through every mode. | Exactly as in 1.0.9: the left arm in front facing right, and every mode with the flashlight. |
 | ST4 | Arm in front off | Untick **Arm in front**, Apply, close the menu. Face right, then left, with a tool out in each arm, then with a two-handed item. Screenshot each. | Within half a second the right arm is in front in both facings and held items sit as without the mod. No `arm depth off` line. |
 | ST5 | On again | Tick it, Apply. Repeat twice. | The left arm is in front facing right again, each time. |
 | ST6 | Skip the flashlight | Tick **Skip the flashlight when cycling**, Apply. Tap the left key through all modes, then the right key. | Diver's Arm: harpoon gun, knife, sonar, flare launcher, bare hand. The other arm: no flashlight either. One step per tap. |
 | ST7 | The flashlight is still there | With the box ticked: hold the key, pick the flashlight, change its battery, then tap. | The wheel shows the flashlight and picks it; the battery goes in; the tap goes on to the next tool. |
-| ST8 | Kept | Change all four, quit the game and start it again. | The page and the game behave as you left them. |
+| ST8 | Kept | Change all five, quit the game and start it again. | The page and the game behave as you left them. |
 | ST9 | Multiplayer and server | A dedicated server with LuaCs and a joined client: the client repeats ST4, ST6 and ST7. Look at the server's console. | The client sees its own choice only. The server log has `[ProstheticsPlus] loaded (v1.0.10)` and no `settings page` line; an old save's arms still get their tools. |
 
 ## Arm check window
 
-Not run in game: no row is confirmed. Rows AC1-AC17 (1.0.10). Single player, LuaCs on, unless the row says otherwise. Restart the game after installing the build.
+Not run in game: no row is confirmed. Rows AC1-AC18 (1.0.10). Single player, LuaCs on, unless the row says otherwise. Restart the game after installing the build.
 
 | # | Area | Do | Expect |
 |---|---|---|---|
@@ -523,6 +523,7 @@ Not run in game: no row is confirmed. Rows AC1-AC17 (1.0.10). Single player, Lua
 | AC15 | A battery in the wrong tool | The save of AC10: take the flashlight's cell out in the window. Then a save made as in AC10 with a cell in the baton only. | The baton's cell moves to the flashlight at once and the arm light works. The second save: a banner says the battery is in the baton, not in the flashlight; **Put it back** fixes it. |
 | AC16 | Powered storage | Carry an Artifact Transport Case or Cargo Scooter with a battery in it. **Swap** the arm battery. | Its battery is not in the list, and nothing is put into it. |
 | AC17 | The other arms | Repeat AC5 on a Flamer, Steam Cannon and Propulsion arm, and AC9 on a Diver's Arm with the sonar. | Welding fuel or incendium for the first two, incendium only for the Propulsion arm; the sonar runs on the new cell. |
+| AC18 | Alt + arm key | Tool out in each arm. Hold Alt and click the left arm's key; again; then the right one's. Repeat with the cursor over the window, and with the keys on a keyboard key and on a mouse button. Then untick its box, Apply, and try once more. | It opens with the pressed arm's name green, then closes. No arm switches tools and no wheel opens. Unticked: the arm switches tools as usual. |
 
 ## Health key shortcut
 

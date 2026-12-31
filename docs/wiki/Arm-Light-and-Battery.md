@@ -84,7 +84,7 @@ Flashlight mode and tool lights always drain 0.2 per second at every quality lev
 
 Needs LuaCs (in multiplayer, on the server too for the buttons). New in 1.0.10, not run in game.
 
-Press **F9**, or type `pp_armcheck` in the console, to see what is in each arm you wear: its battery, the tank in each tool that burns one, and the ammo or medicine in the others. Change the key in [Settings](Install-and-Multiplayer.md#settings).
+Hold **Alt** and press either arm's mode key, press **F9**, or type `pp_armcheck` in the console, to see what is in each arm you wear: its battery, the tank in each tool that burns one, and the ammo or medicine in the others. Change the key, or turn Alt off, in [Settings](Install-and-Multiplayer.md#settings).
 
 - **Swap** or **Load** lists the batteries or tanks you carry that are right for that tool; **Use** puts one in, and the old one goes to your inventory or bag.
 - **Take out** puts it in your inventory or bag. With no room, nothing moves.
