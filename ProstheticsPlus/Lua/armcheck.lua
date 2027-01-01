@@ -13,19 +13,24 @@
 --     one. The battery tools are the flashlight and Battery.TOOLS (the baton, the sonar); an arm is meant to hold one
 --     cell, which Lua/battery.lua moves to the tool in use. One cell in another tool than that (stray) is
 --     a problem too, and every battery move ends by putting it where it belongs. All of that only while the shared
---     battery runs (C.shared): without it each tool uses its own cell, as in the game, and none is moved. Everything
---     else (harpoons, syringes, medicine, flares, HMG ammo, phosphorus, a mounted weapon) is listed and never moved.
+--     battery runs (C.shared): without it each tool uses its own cell, as in the game, and none is moved. C.AMMO are
+--     the tools whose ammo is moved a stack at a time, with the slots that hold it: the Diver's Arm's harpoon gun (not
+--     its gun slot) and both slots of its flare launcher. Everything else (a stored gun, syringes, medicine, HMG ammo,
+--     phosphorus, a mounted weapon) is listed and never moved.
 --   * Spares: what the character carries loose or in a hand, or inside a storage item it carries (tag
 --     mobilecontainer: a toolbelt, backpack or toolbox). Never from a diving suit, a mask or another tool, nor from
 --     storage that runs on a battery itself (C.POWERED_TAGS: the Artifact Transport Case, the Cargo Scooter), and
---     nothing is put away there. Only the right tank, and nothing empty.
+--     nothing is put away there. Only the right tank, or for ammo what the slot itself accepts, and nothing empty.
 --   * Moves (single player and a server process): the game's own puts, with their network events, so it syncs them. A
 --     spare alone in its slot trades places with the old item (Inventory.TrySwapping, Inventory.cs:785); one from a
 --     stack goes in after the old item was put away. That swap can drop an oxygen tank on the floor when the spare's
 --     slot does not take it (Inventory.cs:901, allowdroppingonswap), so the slot is asked first. With no room nothing
 --     moves. No item is spawned, dropped or deleted. The puts into items name no user, as Lua/battery.lua's do.
---   * Multiplayer: a client sends what it wants (C.NET_DO: the move and the IDs of the arm, the tool and the item) and
---     moves nothing. The server looks for all three only on the sender's own character, checks everything again and
+--   * Stacks of ammo: as much as fits goes onto a stack of the same kind. Else the stacks trade places when the whole
+--     new one fits the slot; a bigger one (up to 32 in a bag) fills the slot after the old one was put away, and what
+--     does not fit stays where it was. An old stack with room for only a part of it goes back in whole.
+--   * Multiplayer: a client sends what it wants (C.NET_DO: the move, the IDs of the arm, the tool and the item, and the slot)
+--     and moves nothing. The server looks for all three only on the sender's own character, checks everything again and
 --     answers with a result (C.NET_DONE) and the request's number, so a late answer is not taken for another's. A bad
 --     message never turns anything off. Once a round the client asks if the shared battery runs there (C.ASK); until
 --     the server says so, as one without LuaCs never does, two cells or a stray one are no problem.
@@ -41,6 +46,8 @@ C.FUELS = {
     steamcannonarm_cannon = "weldingtoolfuel",
     prosthetic_propulsionarm_propulsionitem = "incendiumfueltank", -- an identifier, not a tag
 }
+-- The slots of each tool that hold its ammo, 0-based (Items/diverarm.xml; slot 1 of the gun is the gun slot).
+C.AMMO = { diverarm_harpoongun = { 0 }, diverarm_flarelauncher = { 0, 1 } }
 C.CELL_TAG = "mobilebattery"
 C.STORAGE_TAG = "mobilecontainer"
 C.POWERED_TAGS = { "poweredcontainer", "scooter" }
@@ -94,6 +101,16 @@ local function contents_of(tool)
     return out
 end
 
+-- What the ammo slots of a tool hold: { slot, item, count, stack }, `item` nil for an empty one.
+local function loads_of(tool, slots)
+    local out = {}
+    for i, slot in ipairs(slots) do
+        local stack = tool.OwnInventory ~= nil and UAP.read_list(tool.OwnInventory.GetItemsAt(slot)) or {}
+        out[i] = { slot = slot, item = stack[1], count = #stack, stack = stack }
+    end
+    return out
+end
+
 local function read_tool(item, mode, held)
     local identifier = UAP.identifier_of(item)
     local entry = { item = item, id = item.ID, identifier = identifier, mode = mode, held = held,
@@ -102,9 +119,11 @@ local function read_tool(item, mode, held)
         entry.kind, entry.want = "fuel", C.FUELS[identifier]
     elseif identifier == UAP.Battery.FLASHLIGHT or UAP.Battery.TOOLS[identifier] then
         entry.kind, entry.want = "battery", C.CELL_TAG
+    elseif C.AMMO[identifier] ~= nil then
+        entry.kind, entry.loads = "ammo", loads_of(item, C.AMMO[identifier])
     end
     local first = entry.contents[1]
-    if entry.kind ~= nil and first ~= nil then
+    if entry.want ~= nil and first ~= nil then
         entry.loaded = first.item
         entry.wrong = not is_right(first.item, entry.want)
     end
@@ -218,20 +237,21 @@ local function storages_of(inventory)
     return out
 end
 
--- The spares the character carries for `tool`, most charge first: { item, id, count, storage, index }, `storage` nil for
--- one on the character itself. A stack is one entry.
-function C.spares(character, tool)
+-- The spares the character carries for `tool` (for ammo: for its slot `slot`), most charge first, then the bigger stack:
+-- { item, id, count, stack, storage, index }, `storage` nil for one on the character itself. A stack is one entry.
+function C.spares(character, tool, slot)
     local out, seen = {}, {}
     local target = tool.item.OwnInventory
-    if target == nil or tool.want == nil then return out end
+    if target == nil or (tool.want == nil and tool.kind ~= "ammo") then return out end
     local function look(inventory, storage)
         for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
             local item = inventory.GetItemAt(i)
-            if item ~= nil and not seen[item.ID] and item.Removed ~= true and is_right(item, tool.want)
-                and charge_of(item) > 0 and target.Container.CanBeContained(item, 0) == true then
+            if item ~= nil and not seen[item.ID] and item.Removed ~= true
+                and (tool.want == nil or is_right(item, tool.want))
+                and charge_of(item) > 0 and target.Container.CanBeContained(item, slot or 0) == true then
                 seen[item.ID] = true
-                local stack = UAP.read_list(inventory.GetItemsAt(i))
-                out[#out + 1] = { item = item, id = item.ID, count = stack and #stack or 0, storage = storage, index = i }
+                local stack = UAP.read_list(inventory.GetItemsAt(i)) or {}
+                out[#out + 1] = { item = item, id = item.ID, count = #stack, stack = stack, storage = storage, index = i }
             end
         end
     end
@@ -240,6 +260,7 @@ function C.spares(character, tool)
     table.sort(out, function(a, b)
         local charge_a, charge_b = charge_of(a.item), charge_of(b.item)
         if charge_a ~= charge_b then return charge_a > charge_b end
+        if tool.kind == "ammo" and a.count ~= b.count then return a.count > b.count end
         return a.id < b.id
     end)
     return out
@@ -301,6 +322,72 @@ local function swap(character, tool, spare)
     return C.EMPTIED
 end
 
+-- Ammo: puts items of `stack` into the slot until one is refused. How many went in.
+local function fill(inventory, slot, stack)
+    for i, item in ipairs(stack) do
+        if not put(inventory, slot, item, false) then return i - 1 end
+    end
+    return #stack
+end
+
+-- Puts a slot's whole stack back after a part of it was put away. True when all of it is in.
+local function put_back(tool, load, count)
+    local ok, done = pcall(function()
+        for i = 1, count do
+            if not put(tool.item.OwnInventory, load.slot, load.stack[i], false) then return false end
+        end
+        return true
+    end)
+    if ok and done then return true end
+    log_once("some of the " .. UAP.identifier_of(load.item) .. " did not go back into the " .. tool.identifier
+        .. (ok and "" or ": " .. tostring(done)))
+    return false
+end
+
+-- Puts a slot's whole stack away, or none of it: OK, NO_ROOM, or EMPTIED when a part stayed out.
+local function stow_stack(character, tool, load)
+    for i, item in ipairs(load.stack) do
+        local ok, done = pcall(stow, character, item)
+        if not ok then log_once(done) end
+        if not ok or not done then return put_back(tool, load, i - 1) and C.NO_ROOM or C.EMPTIED end
+    end
+    return C.OK
+end
+
+local function swap_stack(character, tool, load, spare)
+    local inventory = tool.item.OwnInventory
+    if fill(inventory, load.slot, spare.stack) > 0 then return C.OK end -- an empty slot, or more of the same
+    if load.item == nil then return C.REFUSED end
+    if spare.count <= (tonumber(inventory.Container.GetMaxStackSize(load.slot)) or 0) and (spare.storage == nil
+        or spare.storage.inventory.Container.CanBeContained(load.item, spare.index) == true) then
+        if put(inventory, load.slot, spare.item, true) then return C.OK end
+        local now = loads_of(tool.item, { load.slot })[1] -- a failed swap puts both back
+        if now.item == nil or now.item.ID ~= load.item.ID or now.count ~= load.count then return C.CHANGED end
+    end
+    local stowed = stow_stack(character, tool, load)
+    if stowed ~= C.OK then return stowed end
+    local ok, count = pcall(fill, inventory, load.slot, spare.stack)
+    if ok and count > 0 then return C.OK end
+    if not ok then log_once(count) end
+    return put_back(tool, load, load.count) and C.REFUSED or C.EMPTIED
+end
+
+local function act_on_ammo(character, op, tool, item_id, slot)
+    local load = nil
+    for _, entry in ipairs(tool.loads) do
+        if entry.slot == slot then load = entry end
+    end
+    if load == nil then return C.CHANGED end
+    if op == C.TAKE then
+        if load.item == nil or load.item.ID ~= item_id then return C.CHANGED end
+        return stow_stack(character, tool, load)
+    end
+    if op ~= C.SWAP then return C.REFUSED end
+    local spare = by_id(C.spares(character, tool, slot), item_id)
+    if spare == nil then return C.CHANGED end
+    return swap_stack(character, tool, load, spare)
+end
+
 -- Puts the arm's one cell where the arm uses it. True when it is there, or there is nothing to put.
 local function settle(arm)
     if not C.shared() then return true end -- each tool keeps its own
@@ -324,7 +411,8 @@ local function tidy(character, arm)
 end
 
 -- One move for `character`, everything looked up again on that character: the result code. Raises on an engine error.
-function C.act(character, op, arm_id, tool_id, item_id)
+-- `slot`: the ammo slot; not used for a tank or a cell.
+function C.act(character, op, arm_id, tool_id, item_id, slot)
     if op == C.ASK then return C.shared() and C.OK or C.REFUSED end
     if character == nil or character.IsDead == true or character.CanInteract ~= true or character.Inventory == nil
         or not UAP.is_round_running() then
@@ -335,6 +423,7 @@ function C.act(character, op, arm_id, tool_id, item_id)
     if op == C.TIDY then return C.shared() and tidy(character, arm) or C.REFUSED end
     local tool = by_id(arm.tools, tool_id)
     if tool == nil or tool.kind == nil then return C.CHANGED end
+    if tool.kind == "ammo" then return act_on_ammo(character, op, tool, item_id, slot) end
     if op == C.TAKE then
         if tool.loaded == nil or tool.loaded.ID ~= item_id then return C.CHANGED end
         if not stow(character, tool.loaded) then return C.NO_ROOM end
@@ -360,7 +449,7 @@ end
 -- Asking -------------------------------------------------------------------------------------------------
 
 -- Client: one message to the server. Its number, or nil when it could not be sent.
-local function send(op, arm_id, tool_id, item_id)
+local function send(op, arm_id, tool_id, item_id, slot)
     if not C.can_hear then return nil end -- the answer could not be received: ask for nothing
     local number = C.asked % 65535 + 1
     C.asked = number
@@ -371,6 +460,7 @@ local function send(op, arm_id, tool_id, item_id)
         message.WriteUInt16(arm_id or 0)
         message.WriteUInt16(tool_id or 0)
         message.WriteUInt16(item_id or 0)
+        message.WriteUInt16(slot or 0)
         Networking.Send(message, DeliveryMethod.Reliable)
     end)
     if ok then return number end
@@ -391,21 +481,22 @@ end
 
 -- The window's request for the player's own character: the result code, or nil and the request's number when the server
 -- will answer (then C.on_result gets both).
-function C.request(character, op, arm_id, tool_id, item_id)
-    if C.authoritative then return guarded_act(character, op, arm_id, tool_id or 0, item_id or 0) end
-    local number = send(op, arm_id, tool_id, item_id)
+function C.request(character, op, arm_id, tool_id, item_id, slot)
+    if C.authoritative then return guarded_act(character, op, arm_id, tool_id or 0, item_id or 0, slot or 0) end
+    local number = send(op, arm_id, tool_id, item_id, slot)
     if number == nil then return C.REFUSED end
     return nil, number
 end
 
 -- Server: a client's request, for the character that client controls and no other.
 function C.on_do_message(message, client)
-    local read, number, op, arm_id, tool_id, item_id = pcall(function()
-        return message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16()
+    local read, number, op, arm_id, tool_id, item_id, slot = pcall(function()
+        return message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16(), message.ReadUInt16(),
+            message.ReadUInt16(), message.ReadUInt16()
     end)
     if not read then return end
     local found, character = pcall(function() return client.Character end)
-    local result = found and guarded_act(character, op, arm_id, tool_id, item_id) or C.REFUSED
+    local result = found and guarded_act(character, op, arm_id, tool_id, item_id, slot) or C.REFUSED
     local ok, err = pcall(function()
         local reply = Networking.Start(C.NET_DONE)
         reply.WriteUInt16(number)

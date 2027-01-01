@@ -502,7 +502,7 @@ Not run in game: no row is confirmed. Rows ST1-ST9 (1.0.10). Single player, LuaC
 
 ## Arm check window
 
-Not run in game: no row is confirmed. Rows AC1-AC18 (1.0.10). Single player, LuaCs on, unless the row says otherwise. Restart the game after installing the build.
+Not run in game: no row is confirmed. Rows AC1-AC20 (1.0.10). Single player, LuaCs on, unless the row says otherwise. Restart the game after installing the build.
 
 | # | Area | Do | Expect |
 |---|---|---|---|
@@ -524,6 +524,8 @@ Not run in game: no row is confirmed. Rows AC1-AC18 (1.0.10). Single player, Lua
 | AC16 | Powered storage | Carry an Artifact Transport Case or Cargo Scooter with a battery in it. **Swap** the arm battery. | Its battery is not in the list, and nothing is put into it. |
 | AC17 | The other arms | Repeat AC5 on a Flamer, Steam Cannon and Propulsion arm, and AC9 on a Diver's Arm with the sonar. | Welding fuel or incendium for the first two, incendium only for the Propulsion arm; the sonar runs on the new cell. |
 | AC18 | Alt + arm key | Tool out in each arm. Hold Alt and click the left arm's key; again; then the right one's. Repeat with the cursor over the window, and with the keys on a keyboard key and on a mouse button. Then untick its box, Apply, and try once more. | It opens with the pressed arm's side (`Left arm:` or `Right arm:`) green, then closes. No arm switches tools and no wheel opens. Unticked: the arm switches tools as usual. |
+| AC19 | Harpoons | Diver's Arm with 3 harpoons loaded, and a Harpoon Gun or Coil-Rifle in its gun slot. Carry more of the same kind, a stack of another kind, and a stack bigger than 6 in a bag. **Swap** to each in turn, then **Take out**. Repeat with every inventory slot full. Count the harpoons before and after. | The same kind fills up to 6 and the rest stays where it was; another kind trades places; the big stack fills the gun and keeps the rest. No harpoon is lost or dropped. With no room, `No room: ...` and nothing moved. The stored gun has its own row without buttons and stays in. |
+| AC20 | Flares | Diver's Arm: **Load** flares into slot 1 and glowsticks into slot 2, with the launcher away and with it out. **Take out** slot 2. Fire. In multiplayer, repeat as a client. | Each row shows its own stack; only the clicked slot changes. The launcher fires the loaded flares, slot 1 first. |
 
 ## Health key shortcut
 

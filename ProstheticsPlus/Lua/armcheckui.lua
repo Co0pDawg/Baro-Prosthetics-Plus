@@ -42,7 +42,7 @@ local RESULT_TEXT = {
     [C.NO_ROOM] = "No room: free a slot in your inventory or bag first.",
     [C.CHANGED] = "That changed in the meantime. Try again.",
     [C.REFUSED] = "That can't be moved right now.",
-    [C.EMPTIED] = "The new one didn't go in. The old one is in your inventory or bag, and the tool is empty.",
+    [C.EMPTIED] = "That didn't fit. What was loaded is in your inventory or bag: check the tool.",
     [C.STRAY] = "Done, but the arm's battery is still in a tool that doesn't use it.",
 }
 local NO_ANSWER = "No answer from the server, which needs Lua For Barotrauma and this version of the mod. "
@@ -98,6 +98,7 @@ local function reset_window()
     U.shown = nil      -- the signature the rows were built for
     U.updaters = {}    -- write the charges into the rows
     U.picking = nil    -- the ID of the tool whose spares are listed
+    U.picking_slot = nil -- and its ammo slot, nil for a tank or a cell
     U.todo = nil       -- the move clicked, done at the next think
     U.waiting = nil    -- { text, left, number }: a request the server has not answered
     U.message = ""
@@ -223,7 +224,8 @@ local function move(op, arm, tool, item, done)
         local character = own_character()
         if character == nil then return end
         U.picking = nil
-        local result, number = C.request(character, op, arm.id, tool and tool.id, item and item.ID)
+        local result, number = C.request(character, op, arm.id, tool and tool.id, item and item.ID,
+            tool and tool.slot)
         if result == nil then
             U.waiting = { text = done, left = U.ANSWER_TIME, number = number }
             set_message("Asking the server...")
@@ -235,7 +237,26 @@ end
 
 local function toggle_picker(tool)
     return function()
-        U.picking = U.picking ~= tool.id and tool.id or nil
+        local open = U.picking == tool.id and U.picking_slot == tool.slot
+        U.picking = not open and tool.id or nil
+        U.picking_slot = not open and tool.slot or nil
+    end
+end
+
+-- Ammo: "Flare x8", with the charge of one that is not full (a flare that burned for a while), kept up to date.
+local function stack_line(parent, item, count, palette, color, where)
+    local function text()
+        local percent = C.percent(item)
+        return name_of(item) .. (count > 1 and " x" .. count or "") .. (percent < 100 and " " .. percent .. "%" or "")
+            .. (where or "")
+    end
+    local last = text()
+    local block = label(parent, 1, 1, last, color or palette.dim)
+    U.updaters[#U.updaters + 1] = function()
+        local now = text()
+        if now == last then return end
+        last = now
+        block.Text = now
     end
 end
 
@@ -250,19 +271,23 @@ local function add_spares(list, arm, tool, spares, palette, name)
         local middle = GUI.LayoutGroup(rect(0.8, 1, line), true, GUI.Anchor.CenterLeft)
         middle.Stretch = true
         local where = spare.storage ~= nil and name_of(spare.storage.item) or "Inventory"
-        local text = name_of(spare.item) .. (spare.count > 1 and " x" .. spare.count or "") .. " (" .. where .. ")"
-        charge(middle, spare.item, palette, text, palette.text)
+        if tool.kind == "ammo" then
+            stack_line(middle, spare.item, spare.count, palette, palette.text, " (" .. where .. ")")
+        else
+            local text = name_of(spare.item) .. (spare.count > 1 and " x" .. spare.count or "") .. " (" .. where .. ")"
+            charge(middle, spare.item, palette, text, palette.text)
+        end
         button(line, 0.2, 0.9, "Use", move(C.SWAP, arm, tool, spare.item,
             name_of(spare.item) .. " is now in the " .. name .. "."))
     end
 end
 
--- One tool, or the arm's battery (`title`): its name, what it holds and its buttons.
+-- One tool, one of its ammo slots, or the arm's battery (`title`): its name, what it holds and its buttons.
 local function add_tool(list, arm, tool, spares, palette, title)
-    local name = tool_name(arm, tool)
+    local name = tool_name(arm, tool) .. (tool.label or "")
     local line = row(list, 1, U.ROW)
     icon(line, title ~= nil and tool.loaded or tool.item)
-    local loadable = title ~= nil or tool.kind == "fuel"
+    local loadable = title ~= nil or tool.kind == "fuel" or tool.kind == "ammo"
     local middle = GUI.LayoutGroup(rect(loadable and 0.55 or 0.89, 1, line))
     middle.Stretch = true
     local heading = name .. (tool.held and "  (in hand)" or "")
@@ -270,7 +295,9 @@ local function add_tool(list, arm, tool, spares, palette, title)
     label(middle, 1, 0.5, heading, palette.text, GUI.Style.Font)
     local below = GUI.LayoutGroup(rect(1, 0.5, middle), true, GUI.Anchor.CenterLeft)
     below.Stretch = true
-    if loadable and tool.loaded ~= nil then
+    if tool.kind == "ammo" and tool.loaded ~= nil then
+        stack_line(below, tool.loaded, tool.count, palette)
+    elseif loadable and tool.loaded ~= nil then
         charge(below, tool.loaded, palette, name_of(tool.loaded), tool.wrong and palette.bad or palette.dim)
     elseif loadable then
         label(below, 1, 1, "Empty", palette.low)
@@ -294,7 +321,28 @@ local function add_tool(list, arm, tool, spares, palette, title)
         button(line, 0.2, 0.7, "Take out", move(C.TAKE, arm, tool, item,
             name_of(item) .. " taken out of the " .. name .. "."))
     end
-    if U.picking == tool.id then add_spares(list, arm, tool, spares, palette, name) end
+    if U.picking == tool.id and U.picking_slot == tool.slot then add_spares(list, arm, tool, spares, palette, name) end
+end
+
+-- A tool with ammo: a row for each ammo slot, and one without buttons for anything else in it (the stored gun).
+local function add_ammo(list, arm, tool, spares, palette)
+    for i, load in ipairs(tool.loads) do
+        add_tool(list, arm, { item = tool.item, id = tool.id, mode = tool.mode, held = tool.held, kind = "ammo",
+            slot = load.slot, loaded = load.item, count = load.count,
+            label = #tool.loads > 1 and ", slot " .. i or nil }, spares, palette)
+    end
+    for _, held in ipairs(tool.contents) do
+        local is_ammo = false
+        for _, load in ipairs(tool.loads) do is_ammo = is_ammo or load.slot == held.slot end
+        if not is_ammo then
+            local line = row(list, 1, U.ROW)
+            icon(line, held.item)
+            local middle = GUI.LayoutGroup(rect(0.89, 1, line))
+            middle.Stretch = true
+            label(middle, 1, 0.5, name_of(held.item), palette.text, GUI.Style.Font)
+            label(middle, 1, 0.5, "Stored in the " .. tool_name(arm, tool), palette.dim)
+        end
+    end
 end
 
 local function add_problem(list, arm, problem, palette)
@@ -313,7 +361,7 @@ local function add_problem(list, arm, problem, palette)
         button(line, 0.32, 0.6, "Put it back", move(C.TIDY, arm, nil, nil, "The battery is back where the arm uses it."))
     else
         local tool = problem.tool
-        button(line, 0.32, 0.6, "Swap tank", function() U.picking = tool.id end).ToolTip =
+        button(line, 0.32, 0.6, "Swap tank", function() U.picking, U.picking_slot = tool.id, nil end).ToolTip =
             "Lists each " .. (RIGHT_TANK[tool.want] or "tank") .. " you carry"
     end
 end
@@ -340,12 +388,14 @@ local function add_arm(parent, width, arm, spares, palette)
     U.lists[arm.id] = list
     for _, problem in ipairs(C.problems(arm)) do add_problem(list.Content, arm, problem, palette) end
     if arm.battery ~= nil then add_tool(list.Content, arm, arm.battery, spares, palette, "Arm battery") end
-    for _, tool in ipairs(arm.tools) do add_tool(list.Content, arm, tool, spares, palette) end
+    for _, tool in ipairs(arm.tools) do
+        (tool.kind == "ammo" and add_ammo or add_tool)(list.Content, arm, tool, spares, palette)
+    end
 end
 
 -- What the rows show apart from the charges: another signature means building them again.
 function U.signature(arms, spares)
-    local parts = { tostring(U.picking), tostring(U.waiting ~= nil), tostring(C.shared()) }
+    local parts = { tostring(U.picking), tostring(U.picking_slot), tostring(U.waiting ~= nil), tostring(C.shared()) }
     local n = #parts
     local function add(value)
         n = n + 1
@@ -355,7 +405,7 @@ function U.signature(arms, spares)
         add("arm") add(arm.id) add(arm.side) add(arm.item.Quality) add(arm.battery and arm.battery.id)
         for _, tool in ipairs(arm.tools) do
             add("tool") add(tool.id) add(tool.held)
-            for _, held in ipairs(tool.contents) do add(held.item.ID) add(held.count) end
+            for _, held in ipairs(tool.contents) do add(held.slot) add(held.item.ID) add(held.count) end
         end
     end
     for _, spare in ipairs(spares) do
@@ -410,7 +460,7 @@ local function refresh(character)
                 if tool.id == U.picking then found = tool end
             end
         end
-        if found ~= nil then spares = C.spares(character, found) else U.picking = nil end
+        if found ~= nil then spares = C.spares(character, found, U.picking_slot) else U.picking = nil end
     end
     local signature = U.signature(arms, spares)
     if signature ~= U.shown then

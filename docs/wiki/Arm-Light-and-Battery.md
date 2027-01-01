@@ -91,7 +91,8 @@ Hold **Alt** and press either arm's mode key, press **F9**, or type `pp_armcheck
 - **More than one battery in an arm:** the window and a message on screen say so. **Keep the fullest** puts the others in your inventory.
 - **A battery in the wrong tool:** alone in a stowed stun baton or wrist sonar it does not power the arm. The window says so, and **Put it back** fixes it. In multiplayer the battery warnings need LuaCs and this version on the server.
 - **Wrong tank:** a welding tool with an oxygen tank, or a plasma cutter with a welding fuel tank, explodes when used. The window and a message on screen say so.
-- Ammo, medicine, flares and a mounted weapon are only listed.
+- **Harpoons and flares** (Diver's Arm) have the same buttons and move as stacks; each of the flare launcher's two slots has its own row. Using more of the same kind tops the stack up.
+- Other ammo, medicine, a stored gun and a mounted weapon are only listed.
 
 ## Compared with vanilla
 
