@@ -29,8 +29,8 @@ local TAGS = {
     weldingfueltank = { "weldingtoolfuel", "smallitem" }, incendiumfueltank = { "weldingtoolfuel", "smallitem" },
     oxygentank = { "oxygensource", "smallitem" }, batterycell = { "mobilebattery", "smallitem" },
     fulguriumbatterycell = { "mobilebattery", "smallitem" }, backpack = { "mobilecontainer" },
-    divingsuit = { "diving" }, harpoon = { "harpoonammo", "smallitem" },
-    alienharpoon = { "harpoonammo", "smallitem" },
+    divingsuit = { "diving" }, harpoon = { "harpoonammo" },
+    alienharpoon = { "harpoonammo" },
     cargoscooter = { "scooter", "mobilecontainer" },
     artifacttransportcase = { "mobilecontainer", "poweredcontainer" },
 }
@@ -93,7 +93,9 @@ local function new_inventory(capacity, accepts, stack)
         local old = inv.slots[i][1]
         if not swapping or old == nil or not accepts(item, i) then return false end
         local from, index = item.ParentInventory, nil
-        for n = 0, from.Capacity - 1 do if has(from.slots[n], item) then index = index or n end end
+        for n = 0, from.Capacity - 1 do -- the stack's slot before the hand
+            if has(from.slots[n], item) and (index == nil or #from.slots[n] > #from.slots[index]) then index = n end
+        end
         -- the whole stacks first (Inventory.cs, TrySwapping with swapWholeStack), all put back when one item has no place
         local ours, theirs = inv.slots[i], from.slots[index]
         if #ours > 1 or #theirs > 1 then
@@ -107,7 +109,10 @@ local function new_inventory(capacity, accepts, stack)
             end
             if not done then
                 inv.slots[i], from.slots[index] = ours, theirs
-                if #ours > 1 then return false end
+                if #ours > 1 then -- one for one fails too, and puts the first old one back last (ItemSlot.Add)
+                    table.insert(ours, table.remove(ours, 1))
+                    return false
+                end
                 for other = 0, from.Capacity - 1 do -- then one for one, the old one into any slot
                     if from.fits(old, other) then
                         from.place(old, other)
@@ -141,7 +146,7 @@ end
 local function new_item(kind, percent, full)
     next_id = next_id + 1
     local item = {
-        ID = next_id, kind = kind, Name = kind, Removed = false, Quality = 0,
+        ID = next_id, kind = kind, Name = kind, Removed = false, Quality = 0, IsFullCondition = (percent or 100) == 100,
         Prefab = { Identifier = kind, Sprite = "sprite" }, ConditionPercentage = percent or 100,
         Condition = (percent or 100) * (full or 100) / 100,
     }
@@ -196,11 +201,13 @@ end
 
 -- Slots 0-4 plain, 5 right hand, 6 left hand, 7 bag, 8 left arm, 9 right arm.
 local TYPES = { [0] = "Any", "Any", "Any", "Any", "Any", "RightHand", "LeftHand", "Bag", "LeftHandProsthetic",
-    "RightHandProsthetic" }
+    "RightHandProsthetic", "Any" } -- slot 10: an Any slot read after the hands, as every one is in the game (Human.xml)
 
 local function new_character()
     next_id = next_id + 1
-    local inv = new_inventory(10, function() return true end, function(_, item) return STACKS[item.kind] or 1 end)
+    local inv = new_inventory(11, function() return true end, function(i, item)
+        return i ~= 5 and i ~= 6 and STACKS[item.kind] or 1 -- a hand holds one
+    end)
     local character = { ID = next_id, IsDead = false, Removed = false, CanInteract = true, Inventory = inv }
     inv.Container = nil
     inv.GetItemInLimbSlot = function(slot)
@@ -228,6 +235,14 @@ local function new_character()
     character.wear = function(arm, side) inv.place(arm, side == "right" and 9 or 8) end
     character.hold = function(item, side) inv.place(item, side == "right" and 5 or 6) end
     character.carry = function(item, i) inv.place(item, i or free()) end
+    -- Held and still in its stack's slot (CharacterInventory.cs, TryPutItem).
+    character.equip = function(item, side) table.insert(inv.slots[side == "right" and 5 or 6], item) end
+    character.bandolier = function(capacity)
+        local belt = new_item("backpack")
+        belt.OwnInventory = new_inventory(capacity, accepting("harpoonammo"), 32)
+        inv.place(belt, 7)
+        return belt.OwnInventory
+    end
     character.bag = function(capacity, stack)
         local bag = new_item("backpack")
         bag.OwnInventory = new_inventory(capacity, accepting("smallitem"), stack)
@@ -534,6 +549,11 @@ test("swap: alone, from a stack, into an empty tool, out of a hand", function()
     eq("in too", inside(welder), a)
     eq("the 90% one is kept", new.ParentInventory, character.Inventory)
     eq("its stack mate stays", bag.GetItemAt(0), b)
+    local c, d = new_item("weldingfueltank"), new_item("weldingfueltank")
+    bag.place(c, 1)
+    bag.place(d, 1)
+    eq("by any of the stack", C.act(character, C.SWAP, arm.ID, welder.ID, d.ID), C.OK)
+    eq("one of them", inside(welder), c)
     local tank = new_item("oxygentank", 50)
     character.hold(tank, "right")
     eq("into the empty cutter", C.act(character, C.SWAP, arm.ID, cutter.ID, tank.ID), C.OK)
@@ -800,7 +820,7 @@ end)
 test("ammo: a stack bigger than the slot fills it after the old one was put away", function()
     local C = load_mod()
     local character, arm, gun = diver()
-    local bag = character.bag(1, 32)
+    local bag = character.bandolier(1)
     stack_in(gun.OwnInventory, 0, "harpoon", 5)
     local new = stack_in(bag, 0, "alienharpoon", 20)
     eq("swap", C.act(character, C.SWAP, arm.ID, gun.ID, new[1].ID, 0), C.OK)
@@ -809,11 +829,95 @@ test("ammo: a stack bigger than the slot fills it after the old one was put away
     eq("the old one is carried", held_in(character.Inventory, 0), "harpoon x5")
 end)
 
+test("ammo: more of the same onto a full slot moves nothing; a worn or better one still trades places", function()
+    local C, U = load_mod()
+    local character, arm, gun = diver()
+    stack_in(gun.OwnInventory, 0, "harpoon", 5)
+    local more = stack_in(character.Inventory, 0, "harpoon", 3)
+    eq("tops up", C.act(character, C.SWAP, arm.ID, gun.ID, more[1].ID, 0), C.OK)
+    eq("full", C.act(character, C.SWAP, arm.ID, gun.ID, more[2].ID, 0), C.FULL)
+    eq("still six", held_in(gun.OwnInventory, 0), "harpoon x6")
+    eq("two left", held_in(character.Inventory, 0), "harpoon x2")
+    press_key()
+    click("Swap")
+    click("Use")
+    check("says so", shows("It is already full of these."), texts())
+    U.close()
+    for name, item in pairs({ worn = new_item("harpoon", 50), better = new_item("harpoon") }) do
+        if name == "better" then item.Quality = 2 end
+        character.carry(item, 3)
+        local real = gun.OwnInventory.fits
+        gun.OwnInventory.fits = function(new, i) return not (new == item and #gun.OwnInventory.slots[i] > 0) and real(new, i) end
+        eq(name, C.act(character, C.SWAP, arm.ID, gun.ID, item.ID, 0), C.OK)
+        eq(name .. " is in", inside(gun), item)
+        gun.OwnInventory.fits = real
+        C.act(character, C.TAKE, arm.ID, gun.ID, item.ID, 0)
+        take_from(item)
+        for i = 0, 4 do for _, old in ipairs(character.Inventory.GetItemsAt(i)) do take_from(old) end end
+        stack_in(gun.OwnInventory, 0, "harpoon", 6)
+    end
+end)
+
+test("ammo: one in the hand replaces a stack, and the stack in hand is used whole", function()
+    local C = load_mod()
+    local character, arm, _, launcher = diver()
+    stack_in(launcher.OwnInventory, 0, "glowstick", 8)
+    local flare = new_item("flare")
+    character.hold(flare, "right")
+    eq("a single one in the hand", C.act(character, C.SWAP, arm.ID, launcher.ID, flare.ID, 0), C.OK)
+    eq("in", held_in(launcher.OwnInventory, 0), "flare x1")
+    eq("the old ones are carried", held_in(character.Inventory, 0), "glowstick x8")
+    for _, slot in ipairs({ 1, 10 }) do -- read before and after the hand
+        local stack = stack_in(character.Inventory, slot, "alienflare", 8)
+        character.equip(stack[1], "right")
+        local spares, n = C.spares(character, C.read(character)[1].tools[5], 1), 0
+        for _, spare in ipairs(spares) do if spare.item.kind == "alienflare" then n = n + spare.count end end
+        eq("listed once, as eight", n, 8)
+        eq("loaded whole", C.act(character, C.SWAP, arm.ID, launcher.ID, stack[1].ID, 1), C.OK)
+        eq("eight", held_in(launcher.OwnInventory, 1), "alienflare x8")
+        eq("the hand is empty", #character.Inventory.slots[5], 0)
+        for _, item in ipairs(stack) do take_from(item) end
+    end
+end)
+
+test("ammo: a stack that changed its order is still that stack", function()
+    local C = load_mod()
+    local character, arm, gun = diver()
+    local old = stack_in(gun.OwnInventory, 0, "harpoon", 6)
+    stack_in(character.Inventory, 0, "harpoon", 3)
+    character.fill()
+    eq("no room", C.act(character, C.TAKE, arm.ID, gun.ID, old[1].ID, 0), C.NO_ROOM)
+    check("another order", inside(gun) ~= old[1])
+    take_from(character.Inventory.GetItemAt(1))
+    eq("the same request", C.act(character, C.TAKE, arm.ID, gun.ID, old[1].ID, 0), C.OK)
+    eq("out", held_in(gun.OwnInventory, 0), "empty")
+    eq("and in again by any of them", C.act(character, C.SWAP, arm.ID, gun.ID, character.Inventory.GetItemsAt(1)[2].ID, 0), C.OK)
+end)
+
+test("ammo: a slot that refuses the old kind is not traded with", function()
+    local C = load_mod()
+    local character, arm, gun = diver()
+    stack_in(gun.OwnInventory, 0, "harpoon", 1)
+    local belt = character.bandolier(1)
+    local new = stack_in(belt, 0, "alienharpoon", 2)
+    local asked = false
+    belt.Container.CanBeContained = function(item) return item.kind == "alienharpoon" end
+    local real = gun.OwnInventory.TryPutItem
+    gun.OwnInventory.TryPutItem = function(item, i, swapping, ...)
+        asked = asked or swapping
+        return real(item, i, swapping, ...)
+    end
+    eq("swap", C.act(character, C.SWAP, arm.ID, gun.ID, new[1].ID, 0), C.OK)
+    eq("without the game's swap", asked, false)
+    eq("in", held_in(gun.OwnInventory, 0), "alienharpoon x2")
+    eq("the old one is on the body", held_in(character.Inventory, 0), "harpoon x1")
+end)
+
 test("ammo: a single old one is not traded for one of a big stack", function()
     local C = load_mod()
     local character, arm, gun = diver()
     stack_in(gun.OwnInventory, 0, "harpoon", 1)
-    local many = stack_in(character.bag(3, 32), 0, "alienharpoon", 20)
+    local many = stack_in(character.bandolier(3), 0, "alienharpoon", 20)
     eq("swap", C.act(character, C.SWAP, arm.ID, gun.ID, many[1].ID, 0), C.OK)
     eq("full", held_in(gun.OwnInventory, 0), "alienharpoon x6")
 end)
@@ -823,7 +927,7 @@ test("ammo: with room for only a part of the old stack nothing moves", function(
     local character, arm, gun = diver()
     local old = stack_in(gun.OwnInventory, 0, "harpoon", 6)
     stack_in(character.Inventory, 0, "harpoon", 4)
-    local bag = character.bag(1, 32)
+    local bag = character.bandolier(1)
     local new = stack_in(bag, 0, "alienharpoon", 20)
     character.fill()
     eq("take out", C.act(character, C.TAKE, arm.ID, gun.ID, old[1].ID, 0), C.NO_ROOM)

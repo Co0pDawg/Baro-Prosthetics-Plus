@@ -27,7 +27,7 @@
 --     slot does not take it (Inventory.cs:901, allowdroppingonswap), so the slot is asked first. With no room nothing
 --     moves. No item is spawned, dropped or deleted. The puts into items name no user, as Lua/battery.lua's do.
 --   * Stacks of ammo: as much as fits goes onto a stack of the same kind. Else the stacks trade places when the whole
---     new one fits the slot; a bigger one (up to 32 in a bag) fills the slot after the old one was put away, and what
+--     new one fits the slot; a bigger one (up to 32 in a bandolier) fills the slot after the old one was put away, and what
 --     does not fit stays where it was. An old stack with room for only a part of it goes back in whole.
 --   * Multiplayer: a client sends what it wants (C.NET_DO: the move, the IDs of the arm, the tool and the item, and the slot)
 --     and moves nothing. The server looks for all three only on the sender's own character, checks everything again and
@@ -56,6 +56,7 @@ C.NET_DONE = "ProstheticsPlus.armCheck.done"
 C.SWAP, C.TAKE, C.TIDY, C.ASK = 1, 2, 3, 4
 C.OK, C.NO_ROOM, C.CHANGED, C.REFUSED = 0, 1, 2, 3
 C.EMPTIED = 4 -- the new one did not go in and the old one did not go back: it is carried, the tool is empty
+C.FULL = 6    -- ammo: the slot is full of the same already, nothing moved
 C.STRAY = 5   -- done, but the arm's one cell is still in a tool that does not use it
 C.asked = C.asked or 0 -- the number of the last request sent; never set back, so an old answer stays old
 
@@ -240,18 +241,27 @@ end
 -- The spares the character carries for `tool` (for ammo: for its slot `slot`), most charge first, then the bigger stack:
 -- { item, id, count, stack, storage, index }, `storage` nil for one on the character itself. A stack is one entry.
 function C.spares(character, tool, slot)
-    local out, seen = {}, {}
+    local out, found = {}, {}
     local target = tool.item.OwnInventory
     if target == nil or (tool.want == nil and tool.kind ~= "ammo") then return out end
     local function look(inventory, storage)
         for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
             local item = inventory.GetItemAt(i)
-            if item ~= nil and not seen[item.ID] and item.Removed ~= true
-                and (tool.want == nil or is_right(item, tool.want))
+            if item ~= nil and item.Removed ~= true and (tool.want == nil or is_right(item, tool.want))
                 and charge_of(item) > 0 and target.Container.CanBeContained(item, slot or 0) == true then
-                seen[item.ID] = true
                 local stack = UAP.read_list(inventory.GetItemsAt(i)) or {}
-                out[#out + 1] = { item = item, id = item.ID, count = #stack, stack = stack, storage = storage, index = i }
+                -- A held item can be in the hand and in its stack's slot too: one entry, the whole stack.
+                local entry = nil
+                for _, member in ipairs(stack) do entry = entry or found[member.ID] end
+                if entry == nil then
+                    entry = { count = 0 }
+                    out[#out + 1] = entry
+                end
+                if #stack > entry.count then
+                    entry.item, entry.id, entry.count, entry.stack = item, item.ID, #stack, stack
+                    entry.storage, entry.index = storage, i
+                end
+                for _, member in ipairs(stack) do found[member.ID] = entry end
             end
         end
     end
@@ -264,6 +274,21 @@ function C.spares(character, tool, slot)
         return a.id < b.id
     end)
     return out
+end
+
+-- True when `id` is one of the stack. A stack's order differs between the client and the server, so any member names it.
+local function has_member(stack, id)
+    for _, item in ipairs(stack) do
+        if item.ID == id then return true end
+    end
+    return false
+end
+
+local function spare_with(character, tool, slot, id)
+    for _, spare in ipairs(C.spares(character, tool, slot)) do
+        if has_member(spare.stack, id) then return spare end
+    end
+    return nil
 end
 
 -- What is wrong with an arm: { key, kind = "cells" | "stray" | "tank", tool }, the key naming the occurrence.
@@ -322,6 +347,13 @@ local function swap(character, tool, spare)
     return C.EMPTIED
 end
 
+-- True when the slot holds as many as it takes and the spare is more of the same, which the game would stack with it.
+local function is_full_of(load, spare, most)
+    return load.count >= most and UAP.identifier_of(load.item) == UAP.identifier_of(spare.item)
+        and load.item.Quality == spare.item.Quality
+        and load.item.IsFullCondition == true and spare.item.IsFullCondition == true
+end
+
 -- Ammo: puts items of `stack` into the slot until one is refused. How many went in.
 local function fill(inventory, slot, stack)
     for i, item in ipairs(stack) do
@@ -358,11 +390,14 @@ local function swap_stack(character, tool, load, spare)
     local inventory = tool.item.OwnInventory
     if fill(inventory, load.slot, spare.stack) > 0 then return C.OK end -- an empty slot, or more of the same
     if load.item == nil then return C.REFUSED end
-    if spare.count <= (tonumber(inventory.Container.GetMaxStackSize(load.slot)) or 0) and (spare.storage == nil
+    local most = tonumber(inventory.Container.GetMaxStackSize(load.slot)) or 0
+    if is_full_of(load, spare, most) then return C.FULL end
+    if spare.count <= most and (spare.storage == nil
         or spare.storage.inventory.Container.CanBeContained(load.item, spare.index) == true) then
         if put(inventory, load.slot, spare.item, true) then return C.OK end
-        local now = loads_of(tool.item, { load.slot })[1] -- a failed swap puts both back
-        if now.item == nil or now.item.ID ~= load.item.ID or now.count ~= load.count then return C.CHANGED end
+        local now = loads_of(tool.item, { load.slot })[1] -- a failed swap puts both back, maybe in another order
+        if now.count ~= load.count or not has_member(now.stack, load.item.ID) then return C.CHANGED end
+        load = now
     end
     local stowed = stow_stack(character, tool, load)
     if stowed ~= C.OK then return stowed end
@@ -379,13 +414,12 @@ local function act_on_ammo(character, op, tool, item_id, slot)
     end
     if load == nil then return C.CHANGED end
     if op == C.TAKE then
-        if load.item == nil or load.item.ID ~= item_id then return C.CHANGED end
+        if not has_member(load.stack, item_id) then return C.CHANGED end
         return stow_stack(character, tool, load)
     end
     if op ~= C.SWAP then return C.REFUSED end
-    local spare = by_id(C.spares(character, tool, slot), item_id)
-    if spare == nil then return C.CHANGED end
-    return swap_stack(character, tool, load, spare)
+    local spare = spare_with(character, tool, slot, item_id)
+    return spare ~= nil and swap_stack(character, tool, load, spare) or C.CHANGED
 end
 
 -- Puts the arm's one cell where the arm uses it. True when it is there, or there is nothing to put.
@@ -432,7 +466,7 @@ function C.act(character, op, arm_id, tool_id, item_id, slot)
     if op ~= C.SWAP then return C.REFUSED end
     -- A cell goes only where the arm's battery is, never into a second tool.
     if tool.kind == "battery" and tool ~= arm.battery then return C.CHANGED end
-    local spare = by_id(C.spares(character, tool), item_id)
+    local spare = spare_with(character, tool, nil, item_id)
     if spare == nil then return C.CHANGED end
     local result = swap(character, tool, spare)
     if result == C.OK and tool.kind == "battery" and not settle(arm) then return C.STRAY end

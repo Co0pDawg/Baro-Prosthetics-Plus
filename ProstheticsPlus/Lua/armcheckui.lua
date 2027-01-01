@@ -43,6 +43,7 @@ local RESULT_TEXT = {
     [C.CHANGED] = "That changed in the meantime. Try again.",
     [C.REFUSED] = "That can't be moved right now.",
     [C.EMPTIED] = "That didn't fit. What was loaded is in your inventory or bag: check the tool.",
+    [C.FULL] = "It is already full of these.",
     [C.STRAY] = "Done, but the arm's battery is still in a tool that doesn't use it.",
 }
 local NO_ANSWER = "No answer from the server, which needs Lua For Barotrauma and this version of the mod. "
