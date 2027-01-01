@@ -30,6 +30,8 @@ U.REFRESH = 0.25
 U.WARN_EVERY = 1.0
 U.ANSWER_TIME = 3.0
 U.QUALITY = { "Normal", "Good", "Excellent", "Masterwork" }
+-- The colors the game writes item names in (Content/UI/style.xml, ItemQualityColor*).
+U.QUALITY_COLORS = { { 255, 255, 255 }, { 144, 238, 144 }, { 173, 216, 230 }, { 147, 112, 219 } }
 U.WIDTH = { 0.34, 0.56 } -- of the screen, with one arm and with two
 U.HEIGHT = 0.62
 -- Row heights, of the list's height.
@@ -196,8 +198,8 @@ end
 
 -- A tank's or cell's name, bar and charge; the bar and the charge are kept up to date.
 local function charge(parent, item, palette, text, color)
-    label(parent, 0.52, 1, text, color)
-    local back = GUI.Frame(rect(0.28, 0.35, parent), nil, palette.back)
+    label(parent, 0.6, 1, text, color)
+    local back = GUI.Frame(rect(0.2, 0.35, parent), nil, palette.back)
     back.CanBeFocused = false
     local bar = GUI.Frame(rect(1, 1, back, GUI.Anchor.CenterLeft), nil, palette.good)
     bar.CanBeFocused = false
@@ -263,14 +265,13 @@ local function add_tool(list, arm, tool, spares, palette, title)
     local loadable = title ~= nil or tool.kind == "fuel"
     local middle = GUI.LayoutGroup(rect(loadable and 0.55 or 0.89, 1, line))
     middle.Stretch = true
-    label(middle, 1, 0.5, (title or name) .. (title == nil and tool.held and "  (in hand)" or ""), palette.text,
-        GUI.Style.Font)
+    local heading = name .. (tool.held and "  (in hand)" or "")
+    if title ~= nil then heading = title .. (tool.loaded ~= nil and " (" .. name .. ")" or "") end
+    label(middle, 1, 0.5, heading, palette.text, GUI.Style.Font)
     local below = GUI.LayoutGroup(rect(1, 0.5, middle), true, GUI.Anchor.CenterLeft)
     below.Stretch = true
     if loadable and tool.loaded ~= nil then
-        local text = name_of(tool.loaded)
-        if title ~= nil then text = text .. " (" .. name .. ")" end
-        charge(below, tool.loaded, palette, text, tool.wrong and palette.bad or palette.dim)
+        charge(below, tool.loaded, palette, name_of(tool.loaded), tool.wrong and palette.bad or palette.dim)
     elseif loadable then
         label(below, 1, 1, "Empty", palette.low)
     elseif tool.kind == "battery" and tool.loaded ~= nil and tool ~= arm.battery then -- a cell of its own
@@ -317,12 +318,24 @@ local function add_problem(list, arm, problem, palette)
     end
 end
 
+-- "Left arm: <name> (<quality>)": the name in the quality's color, the side green on the arm whose key was pressed.
+local function add_heading(column, arm, palette)
+    local level = (tonumber(arm.item.Quality) or 0) + 1
+    local color = U.QUALITY_COLORS[level] or U.QUALITY_COLORS[1]
+    local side = side_name(arm) .. ":"
+    local rest = " " .. name_of(arm.item) .. " (" .. (U.QUALITY[level] or "") .. ")"
+    local block = label(column, 1, 0.08, side .. rest, Color(color[1], color[2], color[3], 255), GUI.Style.Font)
+    pcall(function() -- without the side's own color it is still a heading
+        local own = U.marked == arm.id and palette.good or palette.text
+        block.Text = RichString.Rich("‖color:" .. own.R .. "," .. own.G .. "," .. own.B .. "‖" .. side .. "‖color:end‖"
+            .. rest)
+    end)
+end
+
 local function add_arm(parent, width, arm, spares, palette)
     local column = GUI.LayoutGroup(rect(width, 1, parent))
     column.Stretch = true
-    local quality = U.QUALITY[(tonumber(arm.item.Quality) or 0) + 1] or ""
-    label(column, 1, 0.08, side_name(arm) .. ": " .. name_of(arm.item) .. " (" .. quality .. ")",
-        U.marked == arm.id and palette.good or palette.text, GUI.Style.Font)
+    add_heading(column, arm, palette)
     local list = GUI.ListBox(rect(1, 0.92, column))
     U.lists[arm.id] = list
     for _, problem in ipairs(C.problems(arm)) do add_problem(list.Content, arm, problem, palette) end

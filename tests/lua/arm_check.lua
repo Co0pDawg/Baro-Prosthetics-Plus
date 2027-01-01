@@ -194,9 +194,10 @@ end
 -- Widgets ----------------------------------------------------------------------------------------------------
 
 local function widget(kind)
-    return function(rt, a)
+    return function(rt, a, b)
         if world.gui_fails then error("no style", 0) end
-        local made = { kind = kind, children = {}, Text = kind ~= "Image" and a or nil, Enabled = true, BarScroll = 0 }
+        local made = { kind = kind, children = {}, Text = kind ~= "Image" and a or nil, Enabled = true, BarScroll = 0,
+            color = kind == "TextBlock" and b or nil }
         made.RectTransform = rt
         rt.widget = made
         made.Parent = rt.parent and rt.parent.widget
@@ -298,7 +299,7 @@ end
 local function reset_world()
     next_id = 0
     world = { hooks = {}, patches = {}, logs = {}, puts = 0, said = {}, sent = {}, receives = {}, commands = {},
-        warnings = true }
+        warnings = true, rich = {} }
     Game = {
         RoundStarted = true, Paused = false,
         AddCommand = function(name, _, fn) world.commands[name] = fn end,
@@ -329,7 +330,12 @@ local function reset_world()
             ["armwheel.utilityarmprosthetic.mode4"] = "Plasma Cutter" })[key] or "" }
     end }
     Vector2 = function(x, y) return { X = x, Y = y } end
-    Color = function(...) return { ... } end
+    Color = function(r, g, b, a) return { R = r, G = g, B = b, A = a } end
+    RichString = { Rich = function(text) -- keeps the text a player reads, and the colored parts
+        if world.no_rich then error("no rich text", 0) end
+        for color, part in text:gmatch("‖color:([%d,]+)‖(.-)‖color:end‖") do world.rich[part] = color end
+        return (text:gsub("‖color:[%d,]+‖(.-)‖color:end‖", "%1"))
+    end }
     GUI = {
         GUI = { PauseMenuOpen = false, SettingsMenuOpen = false, KeyboardDispatcher = {},
             AddMessage = function(text) world.said[#world.said + 1] = text end },
@@ -1010,6 +1016,45 @@ test("two arms: two columns, their quality, the tool in hand and a warning each"
     take_from(welder)
     think()
     eq("the tool is gone: the list closes", U.picking, nil)
+end)
+
+-- The color a whole text was made with, as "r,g,b".
+local function color_of(text)
+    local found = nil
+    each(ProstheticsPlus.ArmCheckUI.frame, function(node)
+        if node.kind == "TextBlock" and node.Text == text then
+            found = node.color.R .. "," .. node.color.G .. "," .. node.color.B
+        end
+    end)
+    return found
+end
+
+test("an arm's name has its quality's color, and the pressed arm's side is green", function()
+    local _, U = load_mod()
+    local character, arm = utility()
+    local other = new_arm("securityarmprosthetic")
+    character.wear(other, "right")
+    for level, color in pairs({ [0] = "255,255,255", "144,238,144", "173,216,230", "147,112,219", [7] = "255,255,255" }) do
+        arm.Quality = level
+        U.open(other.ID)
+        eq("level " .. level, color_of("Left arm: utilityarmprosthetic (" .. (U.QUALITY[level + 1] or "") .. ")"), color)
+    end
+    eq("not the arm pressed", world.rich["Left arm:"], "220,225,215")
+    eq("the arm pressed", world.rich["Right arm:"], "111,208,140")
+    world.no_rich = true
+    U.open(other.ID)
+    eq("without rich text", color_of("Right arm: securityarmprosthetic (Normal)"), "255,255,255")
+    eq("still on", U.enabled, true)
+end)
+
+test("the battery's row names the tool it is in beside the title, so the cell's own name has its line", function()
+    load_mod()
+    local _, _, _, flashlight = security()
+    press_key()
+    check("none: no tool named", shows("|Arm battery|Empty|"), texts())
+    load_into(flashlight, new_item("batterycell", 64))
+    think()
+    check("one", shows("|Arm battery (armflashlight)|batterycell|64%|"), texts())
 end)
 
 test("without an arm the key says so", function()

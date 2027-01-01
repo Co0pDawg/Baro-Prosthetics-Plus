@@ -175,6 +175,17 @@ class InstalledBatteryTest(unittest.TestCase):
         assert found == lua_battery_tools(), found
         assert takes_a_battery(self.built(FLASHLIGHT)), "the flashlight holds the arm's battery"
 
+    def test_arm_check_names_have_the_games_quality_colors(self) -> None:
+        """U.QUALITY_COLORS of Lua/armcheckui.lua are the colors of the game's style.xml, level by level."""
+        window = (PACKAGE / "Lua" / "armcheckui.lua").read_text(encoding="utf-8")
+        line = re.search(r"^U\.QUALITY_COLORS = (.*)$", window, re.MULTILINE).group(1)
+        style = (GAME_DIR / "Content" / "UI" / "style.xml").read_text(encoding="utf-8-sig")
+        expected = [
+            re.search(rf'<ItemQualityColor{name} color="(\d+,\d+,\d+),255"', style).group(1)
+            for name in ("Normal", "Good", "Excellent", "Masterwork")
+        ]
+        assert [found.replace(" ", "") for found in re.findall(r"\{ (\d+, \d+, \d+) \}", line)] == expected
+
     def test_arm_check_fuels_are_the_tools_that_take_a_tank(self) -> None:
         """Of every arm's own tools, those that take a tank are C.FUELS, each with a tank it takes."""
         tanks = {"weldingtoolfuel", "oxygensource", "incendiumfueltank"}

@@ -544,7 +544,7 @@ Needs LuaCs on your own game (see [Requirements](#requirements)). New in 1.0.10;
 
 ## Arm check
 
-Needs LuaCs on your own game, and in multiplayer on the server too for the buttons (see [Requirements](#requirements)). New in 1.0.10; not run in game. **Alt + an arm's mode key** (either Alt; the arm keeps its tool, and its name is green in the window), **F9** (change it in the [settings](#settings)) or the console command `pp_armcheck` opens and closes a window with one column per arm of this mod you wear.
+Needs LuaCs on your own game, and in multiplayer on the server too for the buttons (see [Requirements](#requirements)). New in 1.0.10; not run in game. **Alt + an arm's mode key** (either Alt; the arm keeps its tool, and its side is green in the window), **F9** (change it in the [settings](#settings)) or the console command `pp_armcheck` opens and closes a window with one column per arm of this mod you wear, each arm's name in the color of its quality.
 
 - **Arm battery:** the arm's one cell, its charge and the tool it is in now ([one battery per arm](wiki/Arm-Light-and-Battery.md)). A cell in another of the arm's tools shows in that tool's row.
 - **Tanks:** the welding tool, plasma cutter, flamer, steam cannon and propulsor each show their own tank.
