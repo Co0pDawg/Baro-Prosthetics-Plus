@@ -93,9 +93,7 @@ local function new_inventory(capacity, accepts, stack)
         local old = inv.slots[i][1]
         if not swapping or old == nil or not accepts(item, i) then return false end
         local from, index = item.ParentInventory, nil
-        for n = 0, from.Capacity - 1 do -- the stack's slot before the hand
-            if has(from.slots[n], item) and (index == nil or #from.slots[n] > #from.slots[index]) then index = n end
-        end
+        for n = 0, from.Capacity - 1 do if has(from.slots[n], item) then index = index or n end end
         -- the whole stacks first (Inventory.cs, TrySwapping with swapWholeStack), all put back when one item has no place
         local ours, theirs = inv.slots[i], from.slots[index]
         if #ours > 1 or #theirs > 1 then
@@ -702,7 +700,7 @@ test("the new one is refused and the old one does not go back: it says the tool 
     local C = load_mod()
     for _, how in ipairs({ "refused", "error" }) do
         local character, arm, welder = utility()
-        local old, new = load_into(welder, new_item("weldingfueltank", 10)), new_item("weldingfueltank", 90)
+        local old, new = load_into(welder, new_item("weldingfueltank", 10)), new_item("weldingfueltank")
         character.bag(2, 8).place(new, 0)
         new.ParentInventory.place(new_item("weldingfueltank"), 0)
         world.refuse = function(item, inv)
@@ -877,6 +875,29 @@ test("ammo: one in the hand replaces a stack, and the stack in hand is used whol
         eq("eight", held_in(launcher.OwnInventory, 1), "alienflare x8")
         eq("the hand is empty", #character.Inventory.slots[5], 0)
         for _, item in ipairs(stack) do take_from(item) end
+    end
+end)
+
+test("ammo: from a stack with one in the hand the full ones go in, not the held one alone", function()
+    local cases = { -- loaded before, charge of the held one, result, loaded after
+        { "glowstick", 1, 100, "OK", 8 }, { "flare", 8, 60, "FULL", 8 }, { "flare", 3, 60, "OK", 8 },
+        { "flare", 0, 60, "OK", 7 }, { "glowstick", 8, 60, "OK", 7 }, { "glowstick", 1, 0, "OK", 7 }, { "glowstick", 1, 60, "OK", 7 },
+        { "flare", 0, 60, "OK", 7, put_away = true },
+    }
+    for _, slot in ipairs({ 1, 10 }) do
+        for n, case in ipairs(cases) do
+            local C = load_mod()
+            local character, arm, _, launcher = diver()
+            stack_in(launcher.OwnInventory, 0, case[1], case[2])
+            local held = new_item("flare", case[3])
+            character.Inventory.place(held, slot) -- the lowest charge comes first (ItemSlot.Add)
+            stack_in(character.Inventory, slot, "flare", 7)
+            if not case.put_away then character.equip(held, "right") end
+            local name = "slot " .. slot .. ", case " .. n
+            eq(name, C.act(character, C.SWAP, arm.ID, launcher.ID, held.ID, 0), C[case[4]])
+            eq(name .. ": loaded", held_in(launcher.OwnInventory, 0), "flare x" .. case[5])
+            if case[3] < 100 then eq(name .. ": not the lit one", held.ParentInventory, character.Inventory) end
+        end
     end
 end)
 

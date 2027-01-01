@@ -238,35 +238,66 @@ local function storages_of(inventory)
     return out
 end
 
+local function has_charge(stack)
+    for _, item in ipairs(stack) do
+        if charge_of(item) > 0 then return true end
+    end
+    return false
+end
+
+-- The order a stack is used in: full ones first, then one that is also in a hand (`twice`), then a used one. The game
+-- trades only the held one for a slot's stack, and a lit flare in the hand would keep the full ones out.
+local function in_use_order(stack, twice)
+    local parts = { {}, {}, {} }
+    for _, item in ipairs(stack) do
+        local part = parts[item.IsFullCondition ~= true and 3 or (twice[item.ID] and 2 or 1)]
+        part[#part + 1] = item
+    end
+    local out = {}
+    for _, part in ipairs(parts) do
+        for _, item in ipairs(part) do out[#out + 1] = item end
+    end
+    return out
+end
+
 -- The spares the character carries for `tool` (for ammo: for its slot `slot`), most charge first, then the bigger stack:
 -- { item, id, count, stack, storage, index }, `storage` nil for one on the character itself. A stack is one entry.
 function C.spares(character, tool, slot)
-    local out, found = {}, {}
+    local all, out, found, twice = {}, {}, {}, {}
     local target = tool.item.OwnInventory
     if target == nil or (tool.want == nil and tool.kind ~= "ammo") then return out end
     local function look(inventory, storage)
         for i = 0, (tonumber(inventory.Capacity) or 0) - 1 do
             local item = inventory.GetItemAt(i)
             if item ~= nil and item.Removed ~= true and (tool.want == nil or is_right(item, tool.want))
-                and charge_of(item) > 0 and target.Container.CanBeContained(item, slot or 0) == true then
+                and target.Container.CanBeContained(item, slot or 0) == true then
                 local stack = UAP.read_list(inventory.GetItemsAt(i)) or {}
+                if #stack == 0 then stack = { item } end
                 -- A held item can be in the hand and in its stack's slot too: one entry, the whole stack.
                 local entry = nil
                 for _, member in ipairs(stack) do entry = entry or found[member.ID] end
                 if entry == nil then
                     entry = { count = 0 }
-                    out[#out + 1] = entry
+                    all[#all + 1] = entry
                 end
                 if #stack > entry.count then
-                    entry.item, entry.id, entry.count, entry.stack = item, item.ID, #stack, stack
-                    entry.storage, entry.index = storage, i
+                    entry.count, entry.stack, entry.storage, entry.index = #stack, stack, storage, i
                 end
-                for _, member in ipairs(stack) do found[member.ID] = entry end
+                for _, member in ipairs(stack) do
+                    twice[member.ID] = found[member.ID] ~= nil
+                    found[member.ID] = entry
+                end
             end
         end
     end
     look(character.Inventory, nil)
     for _, storage in ipairs(storages_of(character.Inventory)) do look(storage.inventory, storage) end
+    for _, entry in ipairs(all) do
+        entry.stack = in_use_order(entry.stack, twice)
+        entry.item = entry.stack[1]
+        entry.id = entry.item.ID
+        if has_charge(entry.stack) then out[#out + 1] = entry end
+    end
     table.sort(out, function(a, b)
         local charge_a, charge_b = charge_of(a.item), charge_of(b.item)
         if charge_a ~= charge_b then return charge_a > charge_b end
@@ -392,7 +423,9 @@ local function swap_stack(character, tool, load, spare)
     if load.item == nil then return C.REFUSED end
     local most = tonumber(inventory.Container.GetMaxStackSize(load.slot)) or 0
     if is_full_of(load, spare, most) then return C.FULL end
-    if spare.count <= most and (spare.storage == nil
+    -- The last in use order is a used one when any is: then the stack does not go in whole, and the game would trade one.
+    local whole = spare.count == 1 or spare.stack[spare.count].IsFullCondition == true
+    if whole and spare.count <= most and (spare.storage == nil
         or spare.storage.inventory.Container.CanBeContained(load.item, spare.index) == true) then
         if put(inventory, load.slot, spare.item, true) then return C.OK end
         local now = loads_of(tool.item, { load.slot })[1] -- a failed swap puts both back, maybe in another order
