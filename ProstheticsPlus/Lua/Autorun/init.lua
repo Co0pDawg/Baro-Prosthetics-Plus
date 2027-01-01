@@ -1,10 +1,10 @@
 -- Prosthetics Plus: the arms, their tools, the arm flashlight, the tools' beams, the arms' glows and the texts are
--- XML. This one start-up file loads fifteen Lua features; without LuaCs the rest of the mod works (the
+-- XML. This one start-up file loads sixteen Lua features; without LuaCs the rest of the mod works (the
 -- flashlight mode too; the beams and glows stay off; the Security Arm's weapon mount and the Diver's Arm gun's gun
 -- slot stay closed; the flare launcher loads and unloads flares but fires nothing; tools keep their own
 -- quality and their own battery slot at the full cost; a prosthetic arm is drawn as the game draws it; the
 -- harness implant and a worn Safety Harness reach the game's 100% flow resistance; the Mag-Lock leg is a plain
--- Cybernetic Leg; bots leave their leg batteries alone; a campaign that finished a gating research before
+-- Cybernetic Leg; bots leave their leg batteries alone; there is no arm check window; a campaign that finished a gating research before
 -- 1.0.6 must buy the items it gates):
 --   * the upgrade step (Lua/core.lua): an arm of the package saved with fewer tools gets the missing
 --     ones it gained since (the utility arms' plasma cutter, crowbar and flashlight, every other arm's
@@ -37,6 +37,8 @@
 --     thrown by a submarine impact, at a cost to the leg's battery per absorbed impact;
 --   * the leg battery (Lua/legbattery.lua): a bot wearing a leg prosthetic whose battery cell is below 20% swaps in
 --     the fullest spare it carries;
+--   * the arm check (Lua/armcheck.lua, Lua/armcheckui.lua): a window (F9, pp_armcheck) with the tank in each tool and
+--     the battery of each worn arm, to swap them or take them out, and a warning for two batteries or a wrong tank;
 --   * the health key shortcut (Lua/healthkey.lua): Shift + the health key opens the health window on its
 --     "Augments and prostheses" view, and flips the player's own open health window between its two views;
 --   * the research step (Lua/research.lua): once a round in a campaign it starts the mod's event
@@ -45,8 +47,9 @@
 --     (the Subdermal Regenerator and Immuno-Enhancer, the Medic Arm, the Security Arm); its console command
 --     pp_research shows what it sees and changes nothing.
 --
--- Two of them follow the player's own choices on the game's Mod Settings page (Lua/settings.lua, ModConfig.xml,
--- Config/Settings.xml): the arm in front can be turned off, and a tap of a mode key can pass over the flashlight.
+-- Three of them follow the player's own choices on the game's Mod Settings page (Lua/settings.lua, ModConfig.xml,
+-- Config/Settings.xml): the arm in front can be turned off, a tap of a mode key can pass over the flashlight, and the arm check has
+-- its key and its warnings' box.
 --
 -- ModConfig.xml lists this file as LuaCs's autorun, so it runs only while the mod is enabled (STANDARDS.md); with
 -- that file LuaCs no longer scans Lua/Autorun by itself. CLIENT is true in single player and
@@ -74,22 +77,24 @@
 --   mag-lock leg: impact patch       yes            yes            yes               both processes
 --   mag-lock leg: battery cost       yes            no             yes               server process
 --   leg battery (think)              yes            no             yes               server process
+--   arm check: window, warnings      yes            yes            no                game (client)
+--   arm check: moves                 yes (direct)   no (message)   yes (message)     server process
 --   health key shortcut              yes            yes            no                game (client)
 --   settings page, flashlight skip   yes            yes            no                game (client)
 --   research step (think, hooks)     yes            no             yes               server process
 --   pp_armquality command            yes            to the server  yes (admins)      server process
 --   pp_research command              yes            to the server  yes (admins)      server process
 --
--- Order: the fifteen scripts only define functions while they load (core, settings, auto hand, mount, quality, saw,
--- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, leg battery, health key, research
--- step; nothing calls the game). Then the settings are read and the features register: auto hand, the mount, arm
+-- Order: the scripts only define functions while they load (core, settings, auto hand, mount, quality, saw,
+-- arm light, arm battery, arm in front, flare launcher, harness cap, mag-lock leg, leg battery, arm check and its window, health
+-- key, research step; nothing calls the game). Then the settings are read and the features register: auto hand, the mount, arm
 -- quality, saw surgery, the tool wheel (and the flashlight skip, its cycle filter), the arm light (after the wheel,
 -- whose light provider it registers), the arm battery, the arm in front, the flare launcher, the harness cap, the
--- mag-lock leg, the leg battery, the health key shortcut and the research step, whose installs are wrapped and never
+-- mag-lock leg, the leg battery, the arm check, the health key shortcut and the research step, whose installs are wrapped and never
 -- raise; then the multiplayer-client return; then the upgrade step's own hooks. Those Hook.Add calls are not
 -- wrapped, so they come last: a failure there cannot keep the client-side features from loading, and a joined client
 -- reaches the mount, arm quality, the saw, the wheel, the arm light's slice, the arm in front, the harness cap, the
--- mag-lock leg and the health key shortcut before the return (tests/lua/bundle.lua checks both).
+-- mag-lock leg, the arm check and the health key shortcut before the return (tests/lua/bundle.lua checks both).
 
 ProstheticsPlus = {}
 ProstheticsPlus.Path = ...
@@ -114,6 +119,8 @@ dofile(PAP.Path .. "/Lua/flare.lua")
 dofile(PAP.Path .. "/Lua/chest.lua")
 dofile(PAP.Path .. "/Lua/maglock.lua")
 dofile(PAP.Path .. "/Lua/legbattery.lua")
+dofile(PAP.Path .. "/Lua/armcheck.lua")
+dofile(PAP.Path .. "/Lua/armcheckui.lua")
 dofile(PAP.Path .. "/Lua/healthkey.lua")
 dofile(PAP.Path .. "/Lua/research.lua")
 
@@ -178,6 +185,11 @@ PAP.MagLock.install(is_mp_client ~= true)
 -- The leg battery: where the game is authoritative (single player, a server process); a multiplayer client
 -- registers nothing (the server's moves are synced). Its install never raises.
 PAP.LegBattery.install(is_mp_client ~= true)
+
+-- The arm check: the moves where the game is authoritative, with a server's message handler; the window and the
+-- warnings on a client. Neither install raises.
+PAP.ArmCheck.install(is_mp_client ~= true, CLIENT == true)
+PAP.ArmCheckUI.install(CLIENT == true)
 
 -- The health key shortcut: client-side (single player or a multiplayer client); a dedicated server registers
 -- nothing. Its install never raises.

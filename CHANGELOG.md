@@ -4,13 +4,20 @@
 
 For Barotrauma 1.15.41.0. **Not run in game yet.** Asked for by the owner, after Workshop comments on how the arms are drawn and on the flashlight mode.
 
-- **A settings page** in the game's **Settings > Mod Settings > Prosthetics Plus** (needs LuaCs on your own game). Two boxes; a change counts when you press Apply. They change only your own game and are not synced: each player chooses for themselves, and a server has no say.
+- **An arm check window** (needs LuaCs on your own game; in multiplayer on the server too for its buttons; `Lua/armcheck.lua`, `Lua/armcheckui.lua`). **Alt + an arm's mode key**, **F9**, or `pp_armcheck` in the console, shows what is in each arm you wear: the arm's battery, the tank in its welding tool, plasma cutter, flamer, steam cannon or propulsor, and the ammo or medicine in its other tools.
+  - **Swap**, **Load** and **Take out** move a battery or tank without taking the tool out. Swap lists only what fits and is right for that tool, from your inventory and the bags you carry. With no free slot nothing moves; nothing is dropped.
+  - **Warnings**, in the window and once on screen: more than one battery in an arm (**Keep the fullest** puts the others in your inventory), a battery left in another tool than the one using it (**Put it back**), and a welding tool or plasma cutter with the wrong tank, which explodes when used.
+  - The Diver's Arm's **harpoons and flares** have the same buttons and move as stacks: more of the same kind tops the stack up, another kind replaces it. Each of the flare launcher's two slots has its own row.
+  - Other ammo, medicine, a stored gun and a mounted weapon are only listed.
+- **A settings page** in the game's **Settings > Mod Settings > Prosthetics Plus** (needs LuaCs on your own game). A change counts when you press Apply. They change only your own game and are not synced: each player chooses for themselves, and a server has no say.
   - **Arm in front** (on by default, so nothing changes unless you untick it): off draws every character's arms and held items as the game does without the mod. It can be switched mid-round.
-  - **Skip the flashlight when cycling** (off by default): tapping an arm's mode key passes over the arm's flashlight. The flashlight stays in the arm and on the tool wheel (hold the key), because most arms take their battery only through the held flashlight. Leave it off if your mode key is the mouse wheel, which cannot open the tool wheel.
-- If the page cannot be read, both settings keep their defaults and the console says `settings page unavailable, using the defaults: <reason>` once.
+  - **Skip the flashlight when cycling** (off by default): tapping an arm's mode key passes over the arm's flashlight. The flashlight stays in the arm and on the tool wheel (hold the key), because without the arm check window most arms take their battery only through the held flashlight. Leave it off if your mode key is the mouse wheel, which cannot open the tool wheel.
+  - **Alt + arm key opens the arm check** (on by default): off, Alt does nothing to the mode keys.
+  - **Arm check key** (F9) and **Warn about my arms** (on by default): the arm check window's key and its on-screen warnings.
+- If the page cannot be read, the settings keep their defaults and the console says `settings page unavailable, using the defaults: <reason>` once.
 - **`ModConfig.xml` is new.** With it LuaCs runs the start-up file that the file lists instead of scanning `Lua/Autorun`, so it lists `Lua/Autorun/init.lua`, for clients and servers alike. Without LuaCs nothing reads it.
-- **Version 6 of the shared tool wheel** (`Lua/armwheel.lua`): `ArmWheel.add_cycle_filter(name, filter)` lets a mod pass over a tool when cycling. Nothing else in its contract changes. Version 5 is kept for the tests as `tests/lua/armwheel_v5.lua`, byte for byte.
-- No item, recipe, mode number or saved state changes, so there is no upgrade step and old saves are not touched. TESTING.md rows ST1-ST9.
+- **Version 6 of the shared tool wheel** (`Lua/armwheel.lua`): `ArmWheel.add_cycle_filter(name, filter)` lets a mod pass over a tool when cycling, and `ArmWheel.add_key_handler(name, handler)` lets one take a press of an arm's mode key. Nothing else in its contract changes. Version 5 is kept for the tests as `tests/lua/armwheel_v5.lua`, byte for byte.
+- No item, recipe, mode number or saved state changes, so there is no upgrade step and old saves are not touched. TESTING.md rows ST1-ST9 and AC1-AC20.
 
 ## 1.0.9 (published 2026-12-25)
 

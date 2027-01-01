@@ -10,7 +10,7 @@ Download it from the [Steam Workshop](https://steamcommunity.com/sharedfiles/fil
 - Adds five new multi-mode arms: **Medic Arm Prosthetic**, **Advanced Medic Arm Prosthetic**, **Diver's Arm Prosthetic**, **Security Arm Prosthetic**, and (1.0.6) **Steam Cannon Arm Prosthetic**, a Flamer Arm rebuilt around a Prototype Steam Cannon.
 - Gives five DLC weapon arms (**Flamer Arm**, **HMG Arm**, **Kinetic Hammer**, **Armblade**, and **Propulsion Arm**) a flashlight mode, and gives the Flamer, HMG, and Kinetic Hammer arms a bare hand.
 - Adds three eye prosthetics (**Ocular Thermal Illuminators**, **Ocular Medical Scanners**, **Ocular Omni-Peepers**), three chest implants (**Subdermal Body Armor**, **Subdermal Descendant Armor**, **Integrated Safety Harness**), four medical implants (**Subdermal Regenerator** and **Subdermal Immuno-Enhancer**, which since 1.0.6 need the Sterile Facilities research or a Descendant medical merchant, **Tracheal Calyxanide Infuser**, **Subdermal Panacea Weave**), and two legs (**Cybernetic Descendant Scooter Leg**, **Mag-Lock Cybernetic Leg**).
-- Gives every arm in the mod a built-in flashlight mode and quality levels. With LuaCs, every arm also gets tool lights and a glow in the bare hand, one shared battery, a tool wheel, an automatic hand, and arm-in-front drawing.
+- Gives every arm in the mod a built-in flashlight mode and quality levels. With LuaCs, every arm also gets tool lights and a glow in the bare hand, one shared battery, an arm check window (1.0.10), a tool wheel, an automatic hand, and arm-in-front drawing.
 - With LuaCs, single arms get their own features: the Security Arm's weapon mount, the Diver's Arm's gun slot and flare launcher, the medic arms' bone saw surgery, and upgrades for arms already in a save.
 - With LuaCs, **Shift + health key: straight to Augments and prostheses**: the health window opens on the view where prostheses, eyes and implants are worn, and with your own window open the same keys flip between that view and the health view. Not run in game; see [Install and Multiplayer](Install-and-Multiplayer.md).
 
@@ -43,7 +43,7 @@ Prosthetics Plus is the continuation of two earlier mods by the same author, Uti
 ### Arm features
 
 - [Tool Wheel](Tool-Wheel.md) — Radial mode wheel, Shift quick-stow, automatic hand, and arm-in-front drawing.
-- [Arm Light and Battery](Arm-Light-and-Battery.md) — Flashlight mode, tool beams and glows, light switch, and one battery per arm.
+- [Arm Light and Battery](Arm-Light-and-Battery.md) — Flashlight mode, tool beams and glows, light switch, one battery per arm, and the arm check window.
 - [Quality](Quality.md) — Crafting quality on arms, tool bonuses, battery savings, and the quality console command.
 
 ### Setup and reference

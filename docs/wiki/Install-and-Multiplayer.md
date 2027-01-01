@@ -6,7 +6,7 @@ This page covers requirements, installation, what requires Lua For Barotrauma (L
 
 - **Barotrauma** with the **Home & Harbor** DLC. The mod uses the DLC's art and will not load without it. (The package targets Barotrauma 1.15.41.0; vanilla and DLC numbers in this wiki were read from 1.15.38.1.)
 - **Load order: keep Prosthetics Plus above Home & Harbor.** The mod declares the DLC as a dependency in its filelist, because its research unlock is a content type that the DLC adds. The game loads the mod list from the bottom up, so the DLC must sit below the mod. With the game's auto order setting on (the default), the game puts the mod above the DLC by itself when it starts and when you press Apply. With auto order off and the DLC above the mod, the game refuses to load Prosthetics Plus. Read from the game's source, not run in game.
-- **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while fifteen extra features use Lua.
+- **Optional: Lua For Barotrauma (LuaCs)**, Steam Workshop id `2559634234`. Only Lua is required; **Enable CSharp** can stay off. Every item in the mod loads and works without LuaCs, while sixteen extra features use Lua.
 
 ## Installing the mod
 
@@ -33,7 +33,7 @@ Saves made with those older mods keep their arms because the item identifiers di
 
 ## With LuaCs vs. without LuaCs
 
-Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthetic, leg, and chest implant still loads and works (the Mag-Lock leg as a plain Cybernetic Leg). The fifteen features below require LuaCs:
+Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthetic, leg, and chest implant still loads and works (the Mag-Lock leg as a plain Cybernetic Leg). The sixteen features below require LuaCs:
 
 | Feature | With LuaCs | Without LuaCs | Page |
 |---|---|---|---|
@@ -47,6 +47,7 @@ Without LuaCs, every new prosthetic, built-in tool, flashlight mode, eye prosthe
 | Diver's Arm flare launcher | Fires loaded flares, alien flares, or glow sticks (hold shoot up to 1 s for longer range) | Launcher loads and unloads flares, but fires nothing | [Diver's Arm](Divers-Arm.md) |
 | Security Arm weapon mount | Opens the mount slot so one supported one-handed weapon becomes mode 2, before the flashlight | Security Arm has Stun Baton and Flashlight only; a weapon already mounted stays a mode and cannot be removed until LuaCs is enabled again | [Security Arm](Security-Arm.md) |
 | Arm in front | Draws the left prosthetic arm in front when facing right and the right arm in front when facing left | Game always draws the left arm behind the body | [Tool Wheel](Tool-Wheel.md) |
+| Arm check window (1.0.10) | **Alt** + an arm's mode key, or **F9**, shows the battery and tanks in each arm, swaps them, and warns of two batteries or a wrong tank. In multiplayer the buttons and battery warnings need LuaCs on the server too. Not run in game | Change a battery or tank with its tool in your hand | [Arm Light and Battery](Arm-Light-and-Battery.md#arm-check-window) |
 | Harness cap | Caps Integrated Safety Harness plus a worn vanilla Safety Harness at 95% water-flow resistance | Wearing both reaches 100% water-flow resistance | [Chest Implants](Chest-Implants.md) |
 | Shift + health key: straight to Augments and prostheses | Shift + the health key (your binding; either Shift) opens the health window as the key alone does, already on **Augments and prostheses** (when you may reach those slots); with your own health window open it flips between that view and the health view without closing it; another character's window closes as with the key alone; not while typing, paused or stunned. Not run in game. Unrelated to Shift + an arm's mode key (bare hand) | Tick **Augments and prostheses** in the health window yourself | - |
 | Mag-Lock leg hold | A Mag-Lock Cybernetic Leg wearer standing on a deck is not thrown by a submarine impact, at 5 to 15 battery charge per impact (a full normal cell holds 100) (not on a ladder or at a station, where the game already holds you) | A plain Cybernetic Leg with an unused battery slot | [Leg](Leg.md) |
@@ -63,8 +64,11 @@ Requires LuaCs on your own game. New in 1.0.10, not run in game. Open **Settings
 |---|---|---|
 | Arm in front | On | With an arm prosthetic worn, the left arm is drawn in front when facing right and the right arm when facing left ([Arm in Front](Tool-Wheel.md#arm-in-front)). Off: arms are drawn as in the game without the mod |
 | Skip the flashlight when cycling | Off | Tapping an arm's mode key passes over the flashlight. Hold the key to pick it from the [Tool Wheel](Tool-Wheel.md), for example to change the arm's battery. Leave it off if your mode key is the mouse wheel: a scroll cannot open the Tool Wheel, so you could not reach the flashlight |
+| Alt + arm key opens the arm check | On | Alt + an arm's mode key opens and closes the [arm check window](Arm-Light-and-Battery.md#arm-check-window); the arm does not switch tools. Alt is also the game's default key for item labels |
+| Arm check key | F9 | Opens and closes the [arm check window](Arm-Light-and-Battery.md#arm-check-window) |
+| Warn about my arms | On | A message on screen when an arm holds more than one battery or one in the wrong tool, or a welding tool or plasma cutter holds the wrong tank |
 
-Both change only your own game. They are saved on your computer and not sent to the server, so each player chooses for themselves.
+They change only your own game. They are saved on your computer and not sent to the server, so each player chooses for themselves.
 If the page cannot be read, the defaults are used and the console says `settings page unavailable`.
 
 ### Console command: `pp_armquality`
@@ -78,6 +82,10 @@ pp_armquality <0-3|normal|good|excellent|masterwork> [character name]
 - **What it does:** Sets the quality level of every Prosthetics Plus arm worn by the named character (or your own character if no name is given) and passes that level down to its built-in tools.
 - **Levels:** `0` (`normal`), `1` (`good`), `2` (`excellent`), or `3` (`masterwork`), case-insensitive.
 - **Multiplayer:** Runs on the server. The host can use it, as can a player given permission with `givecommandperm`. Every client (including yours) sees the new quality level starting on the next round or campaign load.
+
+### Console command: `pp_armcheck`
+
+Requires LuaCs on your own game. New in 1.0.10, not run in game. Type `pp_armcheck` with no arguments. It opens or closes the [arm check window](Arm-Light-and-Battery.md#arm-check-window), as the **F9** key does.
 
 ### Console command: `pp_research`
 
@@ -109,6 +117,7 @@ Multiplayer has not been played in game yet. The table below reflects how the mo
 | Harness cap | Yes | Yes | Every machine applies the 95% cap locally from worn items |
 | Mag-Lock leg hold | Yes | Yes | The impact patch runs on every machine, so a joined player's game does not show a throw the server skipped; only the server charges the battery cell, and the game syncs the charge |
 | Bots' leg batteries | Yes | No | Server moves the cells; the game syncs them |
+| Arm check window and warnings (1.0.10) | For the buttons | Yes | The window asks; the server checks the arm and the item are yours and moves it |
 | `pp_armquality` command | Yes | No (needs permission) | Runs on the server; clients see the change from the next round or load |
 | Research step and `pp_research` | Yes | No | Server starts the event, which unlocks the recipes, and the game sends them to the clients; the command needs permission like `pp_armquality` |
 

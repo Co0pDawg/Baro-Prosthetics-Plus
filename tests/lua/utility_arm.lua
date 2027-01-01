@@ -1075,7 +1075,7 @@ end)
 
 -- The registered patches as "identifier=class.method:kind(params)", without the weapon mount's
 -- (Lua/mount.lua), arm quality's (Lua/quality.lua), the arm in front's (Lua/armdepth.lua), the arm battery's
--- (Lua/battery.lua) and the Mag-Lock leg's (Lua/maglock.lua), whose registrations per game mode
+-- (Lua/battery.lua), the arm check's (Lua/armcheckui.lua) and the Mag-Lock leg's (Lua/maglock.lua), whose registrations per game mode
 -- tests/lua/bundle.lua pins.
 local MOUNT_PATCHES = {
     ["ProstheticsPlus.mountCanPut"] = true, ["ProstheticsPlus.mountSellable"] = true,
@@ -1085,6 +1085,7 @@ local MOUNT_PATCHES = {
     ["ProstheticsPlus.mountSlotPlace"] = true,
     ["ProstheticsPlus.mountFindGuard"] = true, ["ProstheticsPlus.mountFindOrder"] = true,
     ["ProstheticsPlus.armDepthHeld"] = true,
+    ["ProstheticsPlus.armCheckDraw"] = true, ["ProstheticsPlus.armCheckEscape"] = true,
     ["ProstheticsPlus.qualityCanPut"] = true, ["ProstheticsPlus.qualitySellable"] = true,
     ["ProstheticsPlus.qualityContained"] = true, ["ProstheticsPlus.qualityRemoved"] = true,
     ["ProstheticsPlus.qualitySaveAndQuit"] = true, ["ProstheticsPlus.qualityUse"] = true,
@@ -1093,8 +1094,9 @@ local MOUNT_PATCHES = {
     ["ProstheticsPlus.batteryUseBefore"] = true, ["ProstheticsPlus.batteryUseAfter"] = true,
     ["ProstheticsPlus.maglockImpact"] = true,
 }
--- The arm in front's client hooks (Lua/armdepth.lua), left out of the counts below.
+-- The client hooks of the arm in front (Lua/armdepth.lua) and the arm check (Lua/armcheckui.lua), left out of the counts below.
 local DEPTH_HOOKS = {
+    ["ProstheticsPlus.armCheckThink"] = true, ["ProstheticsPlus.armCheckRoundEnd"] = true,
     ["ProstheticsPlus.armDepthThink"] = true, ["ProstheticsPlus.armDepthRoundStart"] = true,
     ["ProstheticsPlus.armDepthRoundEnd"] = true, ["ProstheticsPlus.armDepthStop"] = true,
 }
@@ -1115,7 +1117,7 @@ end
 scenario("the multiplayer-client guard queues nothing and registers only the inventory-move patch", function()
     load_mod({ client = true, multiplayer = true, setup = function() new_arm("utilityarmprosthetic", ORIGINALS) end })
     -- On a client the only thinks are saw surgery's (tests/lua/medic_arm.lua), the health key shortcut's
-    -- (tests/lua/healthkey.lua) and the arm in front's: none of the upgrade or auto hand.
+    -- (tests/lua/healthkey.lua), the arm in front's and the arm check's: none of the upgrade or auto hand.
     local others = 0
     for name in pairs(world.hooks.think or {}) do
         if name ~= "ProstheticsPlus.sawThink" and name ~= "ProstheticsPlus.qualityThink"

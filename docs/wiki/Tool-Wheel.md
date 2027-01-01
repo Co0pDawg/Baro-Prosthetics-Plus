@@ -16,6 +16,7 @@ It runs on your own game only; multiplayer servers do not need LuaCs for mode sw
 | Tap arm mode key | Cycles to the next mode when you release the key. With **Skip the flashlight when cycling** ticked in [Settings](Install-and-Multiplayer.md#settings), it passes over the flashlight. |
 | Hold arm mode key (`0.25` s or longer) | Opens the radial Tool Wheel around your mouse cursor. Move toward a slice and release to switch directly. |
 | **Shift** + arm mode key | Immediately stows the arm's tool back to bare hand (mode 0) on key press. |
+| **Alt** + arm mode key | Opens or closes the [arm check window](Arm-Light-and-Battery.md#arm-check-window) (1.0.10, not run in game). Turn it off in [Settings](Install-and-Multiplayer.md#settings). |
 | Release in center hub | Cancels and keeps your current mode. |
 
 The left arm uses Previous Fire Mode and the right arm uses Next Fire Mode.

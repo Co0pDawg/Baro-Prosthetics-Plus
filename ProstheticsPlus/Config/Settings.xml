@@ -2,10 +2,13 @@
 <!-- The Prosthetics Plus page in Settings > Mod Settings (LuaCs). Shape: SettingsFileParserService.cs:72-125.
      Names become XML element names in the saved file, so they have no spaces. Texts: Texts/English.xml, keys
      Prosthetics_x0020_Plus.<Name>.DisplayName / .Tooltip / .DisplayCategory. Read by Lua/settings.lua, whose
-     DEFAULTS must equal the values here (tests/test_settings.py). Client only (ModConfig.xml), never synced. -->
+     DEFAULTS and KEY_DEFAULT must equal the values here (tests/test_settings.py). Client only (ModConfig.xml), never synced. -->
 <Configuration>
   <Settings>
     <Setting Name="ArmInFront" Type="bool" Value="true" />
     <Setting Name="SkipFlashlight" Type="bool" Value="false" />
+    <Setting Name="ArmCheckKey" Type="control" Value="F9" />
+    <Setting Name="ArmCheckAlt" Type="bool" Value="true" />
+    <Setting Name="ArmWarnings" Type="bool" Value="true" />
   </Settings>
 </Configuration>

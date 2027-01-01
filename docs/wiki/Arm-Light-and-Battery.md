@@ -14,7 +14,7 @@ Every arm in this mod includes **Arm Flashlight** as a built-in mode:
 
 The flashlight starts empty. Switch to flashlight mode and drag a **Battery Cell** (100 charge) or **Fulgurium Battery Cell** (200 charge) onto the held flashlight in your hand slot.
 
-- To cycle past the flashlight, tick **Skip the flashlight when cycling** in [Settings](Install-and-Multiplayer.md#settings) (needs LuaCs, new in 1.0.10, not run in game). It stays on the [Tool Wheel](Tool-Wheel.md), which is how you reach it to change the battery.
+- To cycle past the flashlight, tick **Skip the flashlight when cycling** in [Settings](Install-and-Multiplayer.md#settings) (needs LuaCs, new in 1.0.10, not run in game). It stays on the [Tool Wheel](Tool-Wheel.md), where you can still pick it to change the battery; the [arm check window](#arm-check-window) changes it too.
 - Directional cone, range 800 (same as a vanilla Flashlight).
 - Drains 0.2 condition per second while held (~500 seconds on a full Battery Cell; ~1000 seconds on a Fulgurium Battery Cell).
 - Without LuaCs nothing lights while the arm is in bare hand mode. With LuaCs the arm itself can glow there (below).
@@ -80,6 +80,20 @@ Flashlight mode and tool lights always drain 0.2 per second at every quality lev
 | Excellent (2) | 70% | 8.75 | 0.70 | 5.81 | 0.2 |
 | Masterwork (3) | 50% | 6.25 | 0.50 | 4.15 | 0.2 |
 
+## Arm check window
+
+Needs LuaCs (in multiplayer, on the server too for the buttons). New in 1.0.10, not run in game.
+
+Hold **Alt** and press either arm's mode key, press **F9**, or type `pp_armcheck` in the console, to see what is in each arm you wear: its battery, the tank in each tool that burns one, and the ammo or medicine in the others. Change the key, or turn Alt off, in [Settings](Install-and-Multiplayer.md#settings).
+
+- **Swap** or **Load** lists the batteries or tanks you carry that are right for that tool; **Use** puts one in, and the old one goes to your inventory or bag.
+- **Take out** puts it in your inventory or bag. With no room, nothing moves.
+- **More than one battery in an arm:** the window and a message on screen say so. **Keep the fullest** puts the others in your inventory.
+- **A battery in the wrong tool:** alone in a stowed stun baton or wrist sonar it does not power the arm. The window says so, and **Put it back** fixes it. In multiplayer the battery warnings need LuaCs and this version on the server.
+- **Wrong tank:** a welding tool with an oxygen tank, or a plasma cutter with a welding fuel tank, explodes when used. The window and a message on screen say so.
+- **Harpoons and flares** (Diver's Arm) have the same buttons and move as stacks; each of the flare launcher's two slots has its own row. Using more of the same kind tops the stack up.
+- Other ammo, medicine, a stored gun and a mounted weapon are only listed.
+
 ## Compared with vanilla
 
 | Stat | Vanilla or DLC | This mod | Why |
@@ -95,4 +109,4 @@ Flashlight mode and tool lights always drain 0.2 per second at every quality lev
 - The game recalculates moving-light shadows every frame only for the vanilla flashlight item, so shadows from Arm Flashlight and tool beams may update slightly less often while moving.
 - Earlier tool beams were run once in single player (which led to changing swinging and hanging tools to glows). Flashlight mode, tool glows, battery drain, one battery per arm, quality battery savings, and multiplayer syncing have not been tested in game.
 
-Source: ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Texts/English.xml
+Source: ProstheticsPlus/Items/armlight.xml, ProstheticsPlus/Items/utilityarm.xml, ProstheticsPlus/Items/medicarm.xml, ProstheticsPlus/Items/diverarm.xml, ProstheticsPlus/Items/securityarm.xml, ProstheticsPlus/Items/descendantarms.xml, ProstheticsPlus/Lua/armlight.lua, ProstheticsPlus/Lua/battery.lua, ProstheticsPlus/Lua/armcheck.lua, ProstheticsPlus/Lua/armcheckui.lua, ProstheticsPlus/Texts/English.xml

@@ -5,20 +5,27 @@
 --
 --   ArmInFront      (on)   the arm in front (Lua/armdepth.lua)
 --   SkipFlashlight  (off)  a tap of an arm's mode key passes over the arm's flashlight; the tool wheel still
---                          offers it, since most arms take their battery only through the held flashlight
+--                          offers it, since without the arm check window most arms take their battery only
+--                          through the held flashlight
+--   ArmWarnings     (on)   the arm check's on-screen warnings (Lua/armcheckui.lua)
+--   ArmCheckAlt     (on)   Alt + an arm's mode key opens the arm check window too
+--   ArmCheckKey     (F9)   opens the arm check window; a key, not a box, so it is looked up on its own: a page
+--                          that cannot give it leaves the boxes working and the key on F9
 --
 -- Values are read live (Settings.get), so a change counts once the player presses Apply. Without the page (a
 -- LuaCs without ConfigService, a setting that is missing or cannot be read) every setting keeps its default,
--- with one line in the log; nothing here raises.
+-- with one line in the log for the boxes and one for the key; nothing here raises.
 
 local UAP = ProstheticsPlus
 local S = UAP.Settings or {}
 UAP.Settings = S
 
 S.PACKAGE_NAME = "Prosthetics Plus" -- filelist.xml's name; settings are looked up per package
-S.DEFAULTS = { ArmInFront = true, SkipFlashlight = false } -- as Config/Settings.xml
+S.DEFAULTS = { ArmInFront = true, SkipFlashlight = false, ArmWarnings = true, ArmCheckAlt = true } -- as Config/Settings.xml
 S.FLASHLIGHT = "armflashlight" -- the flashlight's item identifier, on every arm of the package
 S.FILTER_NAME = "ProstheticsPlus"
+S.KEY_NAME, S.KEY_DEFAULT = "ArmCheckKey", "F9" -- as Config/Settings.xml
+S.key = nil -- LuaCs's key setting, or nil while the default key is in force
 S.entries = nil -- name -> LuaCs setting object, or nil while the defaults are in force
 
 -- Back to the defaults for the session, with one line.
@@ -63,6 +70,30 @@ function S.get(name)
     return S.DEFAULTS[name]
 end
 
+-- The arm check key's setting (SettingControl, client only), polled once so a key that cannot be read is found here.
+local function load_key()
+    if ConfigService == nil or SettingControl == nil then error("this LuaCs has no key settings", 0) end
+    local found, setting = ConfigService.TryGetConfig(SettingControl, find_package(), S.KEY_NAME)
+    if not found or setting == nil then error("setting " .. S.KEY_NAME .. " not found", 0) end
+    setting:IsHit()
+    return setting
+end
+
+local function use_default_key(err)
+    S.key = nil
+    UAP.Log("arm check key setting unavailable, using " .. S.KEY_DEFAULT .. ": " .. tostring(err))
+end
+
+-- True in the frame the arm check key goes down.
+function S.key_hit()
+    if S.key ~= nil then
+        local ok, hit = pcall(function() return S.key:IsHit() end)
+        if ok then return hit == true end
+        use_default_key(hit)
+    end
+    return PlayerInput.KeyHit(Keys[S.KEY_DEFAULT]) == true
+end
+
 -- The tool wheel's cycle filter: true when a tap should pass over this tool. By identifier, not by mode number,
 -- which differs between arms and moves with a mounted weapon.
 function S.skips(_, tool)
@@ -70,8 +101,10 @@ function S.skips(_, tool)
 end
 
 function S.install(client)
-    S.entries, S.failed = nil, nil
+    S.entries, S.failed, S.key = nil, nil, nil
     if client ~= true then return end
+    local has_key, key = pcall(load_key)
+    if has_key then S.key = key else use_default_key(key) end
     local ok, result = pcall(load_entries)
     if not ok then
         S.fail(result)

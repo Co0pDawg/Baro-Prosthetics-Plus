@@ -27,9 +27,14 @@ local world
 local function reset_world()
     world = {
         logs = {}, packages = { "Vanilla", "Prosthetics Plus" }, asked = {},
-        settings = { ArmInFront = { Value = true }, SkipFlashlight = { Value = false } },
+        key = false, settings = { ArmInFront = { Value = true }, SkipFlashlight = { Value = false },
+            ArmWarnings = { Value = true }, ArmCheckAlt = { Value = true },
+            ArmCheckKey = { IsHit = function() return world.key end } },
     }
     ArmWheel = nil
+    SettingControl = "ISettingControl"
+    Keys = { F9 = "F9" }
+    PlayerInput = { KeyHit = function(key) return world.f9 == true and key == "F9" end }
     SettingBase = { Boolean = "ISettingBase<bool>" }
     ContentPackageManager = { EnabledPackages = setmetatable({}, { __index = function(_, key)
         assert(key == "All")
@@ -40,7 +45,7 @@ local function reset_world()
         end
     end }) }
     ConfigService = { TryGetConfig = function(kind, package, name)
-        eq("asked for a boolean", kind, "ISettingBase<bool>")
+        eq("asked by kind", kind, name == "ArmCheckKey" and "ISettingControl" or "ISettingBase<bool>")
         eq("of this package", package.Name, "Prosthetics Plus")
         world.asked[name] = true
         return world.settings[name] ~= nil, world.settings[name]
@@ -120,6 +125,24 @@ test("a value that is no longer a boolean falls back to the default, with one li
     world.settings.SkipFlashlight.Value = "yes"
     eq("the default", S.get("SkipFlashlight"), false)
     eq("one line", logs_matching(OFF .. "setting SkipFlashlight is not a boolean"), 1)
+end)
+
+test("the key is the page's; without one it is F9, and the boxes stay", function()
+    local S = load_settings()
+    eq("up", S.key_hit(), false)
+    world.key = true
+    eq("down", S.key_hit(), true)
+    world.key, world.f9 = false, true
+    eq("not F9 as well", S.key_hit(), false)
+    S.key = { IsHit = function() error("disposed") end }
+    eq("F9 once it raises", S.key_hit(), true)
+    eq("one line", logs_matching("arm check key setting unavailable, using F9"), 1)
+    reset_world()
+    world.settings.ArmCheckKey, world.f9 = nil, true
+    world.settings.ArmInFront.Value = false
+    S = load_settings()
+    eq("F9 with none", S.key_hit(), true)
+    eq("the boxes still count", S.get("ArmInFront"), false)
 end)
 
 test("a dedicated server reads nothing", function()

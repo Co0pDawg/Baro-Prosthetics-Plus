@@ -65,6 +65,13 @@ def own_tools() -> set[str]:
     return set(re.findall(r'"(\w+)"', body))
 
 
+def lua_fuels() -> dict[str, str]:
+    """Return ``C.FUELS`` of Lua/armcheck.lua: each fuel tool and the tank that is right for it."""
+    text = (PACKAGE / "Lua" / "armcheck.lua").read_text(encoding="utf-8")
+    body = text[text.index("C.FUELS = {"):text.index("\n}", text.index("C.FUELS = {"))]
+    return dict(re.findall(r'^    (\w+) = "(\w+)"', body, re.MULTILINE))
+
+
 def suite_cost(name: str) -> float:
     """Return one ``local NAME = <number>`` of tests/lua/battery.lua."""
     found = re.search(r"^local " + name + r" = (-?[\d.]+)$", LUA_SUITE.read_text(encoding="utf-8"), re.MULTILINE)
@@ -93,6 +100,16 @@ def takes_a_battery(item: ET.Element) -> bool:
             if BATTERY in engine.split_list(engine.attr(containable, "items")):
                 return True
     return False
+
+
+def accepted(item: ET.Element) -> set[str]:
+    """Return every tag and identifier the item's containers take, their sub containers' too."""
+    out = set()
+    for container in engine.children(item, "ItemContainer"):
+        for element in container.iter():
+            if element.tag.lower() == "containable":
+                out.update(engine.split_list(engine.attr(element, "items")))
+    return out
 
 
 def battery_costs(item: ET.Element, component: str) -> list[float]:
@@ -157,6 +174,33 @@ class InstalledBatteryTest(unittest.TestCase):
         }
         assert found == lua_battery_tools(), found
         assert takes_a_battery(self.built(FLASHLIGHT)), "the flashlight holds the arm's battery"
+
+    def test_arm_check_names_have_the_games_quality_colors(self) -> None:
+        """U.QUALITY_COLORS of Lua/armcheckui.lua are the colors of the game's style.xml, level by level."""
+        window = (PACKAGE / "Lua" / "armcheckui.lua").read_text(encoding="utf-8")
+        line = re.search(r"^U\.QUALITY_COLORS = (.*)$", window, re.MULTILINE).group(1)
+        style = (GAME_DIR / "Content" / "UI" / "style.xml").read_text(encoding="utf-8-sig")
+        expected = [
+            re.search(rf'<ItemQualityColor{name} color="(\d+,\d+,\d+),255"', style).group(1)
+            for name in ("Normal", "Good", "Excellent", "Masterwork")
+        ]
+        assert [found.replace(" ", "") for found in re.findall(r"\{ (\d+, \d+, \d+) \}", line)] == expected
+
+    def test_arm_check_fuels_are_the_tools_that_take_a_tank(self) -> None:
+        """Of every arm's own tools, those that take a tank are C.FUELS, each with a tank it takes."""
+        tanks = {"weldingtoolfuel", "oxygensource", "incendiumfueltank"}
+        core = (PACKAGE / "Lua" / "core.lua").read_text(encoding="utf-8")
+        body = re.search(r"^UAP\.ALL_TOOLS = \{(.*?)^\}", core, re.MULTILINE | re.DOTALL)
+        assert body is not None
+        takes = {}
+        for tool in own_tools() | set(re.findall(r'"(\w+)"', body.group(1))):
+            item = self.built(tool) if tool in self.defined else engine.resolve_item(tool, self.index.items)
+            assert item is not None, tool
+            takes[tool] = accepted(item) & tanks
+        fuels = lua_fuels()
+        assert {tool for tool, found in takes.items() if found} == set(fuels), takes
+        for tool, want in fuels.items():
+            assert want in takes[tool], (tool, takes[tool])
 
     def test_suite_costs_are_the_installed_ones(self) -> None:
         """tests/lua/battery.lua's baton and sonar costs are the installed items' and the tools'."""
